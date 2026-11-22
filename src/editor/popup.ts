@@ -80,6 +80,12 @@ export class PopupController {
     return area.contains(target);
   }
 
+  /** 開いているものを、トリガーの位置に合わせて配置し直す(文字の方向や大きさが変わった場合) */
+  reposition(): void {
+    const c = this.#current;
+    if (c && c.anchored !== false) this.#place(c.el, c.trigger);
+  }
+
   /** トリガーの下に、エディタの範囲からはみ出さないように配置する */
   #place(el: HTMLElement, trigger: HTMLElement): void {
     const root = this.root.getBoundingClientRect();

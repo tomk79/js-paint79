@@ -25,4 +25,6 @@ export declare class PopupController {
      * ため true を返す(呼び出し側でイベントの伝播を止める)
      */
     handlePointerDown(target: Node, area: HTMLElement): boolean;
+    /** 開いているものを、トリガーの位置に合わせて配置し直す(文字の方向や大きさが変わった場合) */
+    reposition(): void;
 }

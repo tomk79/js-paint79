@@ -1,7 +1,7 @@
 // Paint79Editor の読み取り専用モード・言語・配色・表示の独立性
 // (docs/specs/editor.md の「読み取り専用モード」「言語」「配色」「表示の独立性」)
 import { expect, test, type Page } from '@playwright/test';
-import { setupEditor, STANDARD } from './helpers/editor';
+import { resizeContainer, setupEditor, STANDARD } from './helpers/editor';
 import { BLACK, expectColor, pixel, TRANSPARENT, WHITE } from './helpers/paint';
 import { drawStroke } from './helpers/pointer';
 
@@ -121,6 +121,43 @@ test.describe('言語', () => {
     expect(await dir()).toBe('rtl');
     await page.evaluate(() => window.editor.setLocale('ja'));
     expect(await dir()).toBe('ltr');
+  });
+
+  test('ポップオーバーを開いたまま文字の方向を切り替えても、ボタンの位置に合わせて配置し直す', async ({
+    page,
+  }) => {
+    await setupEditor(page, {}, STANDARD);
+    await toolbar(page).getByRole('button', { name: '線の太さ' }).click();
+    const edges = () =>
+      page.evaluate(() => {
+        const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+        const trigger = root.querySelector('[aria-haspopup="dialog"]')!.getBoundingClientRect();
+        const popup = root.querySelector('.popup:not([hidden])')!.getBoundingClientRect();
+        return { left: popup.left - trigger.left, right: popup.right - trigger.right };
+      });
+    // 左から右に書く言語では、ボタンの左端に揃える
+    expect(Math.abs((await edges()).left)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => window.editor.setLocale('ar'));
+    // 右から左に書く言語では、ボタンの右端に揃える
+    expect(Math.abs((await edges()).right)).toBeLessThanOrEqual(1);
+  });
+
+  test('ポップオーバーを開いたまま大きさが変わっても、ボタンの位置に合わせて配置し直す', async ({
+    page,
+  }) => {
+    // 右から左に書く言語では、親要素の幅が変わるとボタンの位置が変わる
+    await setupEditor(page, { locale: 'ar' }, STANDARD);
+    await page.getByRole('button', { name: 'سُمك الخط' }).click();
+    const right = () =>
+      page.evaluate(() => {
+        const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+        const trigger = root.querySelector('[aria-haspopup="dialog"]')!.getBoundingClientRect();
+        const popup = root.querySelector('.popup:not([hidden])')!.getBoundingClientRect();
+        return popup.right - trigger.right;
+      });
+    expect(Math.abs(await right())).toBeLessThanOrEqual(1);
+    await resizeContainer(page, { width: STANDARD.width + 100, height: STANDARD.height });
+    await expect.poll(async () => Math.abs(await right())).toBeLessThanOrEqual(1);
   });
 
   test('setLocale() の不正な引数は TypeError / RangeError', async ({ page }) => {

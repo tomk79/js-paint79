@@ -101,6 +101,56 @@ test.describe('レイヤーパネル', () => {
     expect(await page.evaluate(() => window.paint79.getLayers()[0]!.blendMode)).toBe('multiply');
   });
 
+  test('閉じた Shadow DOM の中に置いた場合も、パネルの中は操作でき、外を押すと閉じる', async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      // 利用者の Web Component の、閉じた Shadow DOM の中にエディタを置く
+      const outer = document.createElement('div');
+      document.body.prepend(outer);
+      const shadow = outer.attachShadow({ mode: 'closed' });
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display: flex; align-items: flex-start';
+      const container = document.createElement('div');
+      container.style.cssText = 'width: 360px; height: 640px; flex: none';
+      const other = document.createElement('div');
+      other.style.cssText = 'width: 200px; height: 200px; flex: none';
+      wrap.append(container, other);
+      shadow.append(wrap);
+      window.editor.destroy();
+      window.editor = new window.Paint79Editor(container, { locale: 'ja', pixelRatio: 1 });
+      window.paint79 = window.editor.getPaint79();
+    });
+    /** エディタの中の要素の中央の座標 */
+    const center = (selector: string) =>
+      page.evaluate((sel) => {
+        const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+        const r = root.querySelector(sel)!.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }, selector);
+    const isOpen = () =>
+      page.evaluate(() => {
+        const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+        return root.querySelector('[aria-controls="layer-panel"]')!.getAttribute('aria-expanded');
+      });
+    const click = async (p: { x: number; y: number }) => page.mouse.click(p.x, p.y);
+
+    await click(await center('[aria-controls="layer-panel"]'));
+    expect(await isOpen()).toBe('true');
+    // パネルの中を押しても閉じず、操作が届く
+    await click(await center('.layer-props input[type="range"]'));
+    expect(await isOpen()).toBe('true');
+    expect(await page.evaluate(() => window.paint79.getLayers()[0]!.opacity)).toBeCloseTo(0.5, 1);
+    // 同じ Shadow DOM の中の、エディタの外を押すと閉じる
+    await click({ x: 360 + 100, y: 100 });
+    expect(await isOpen()).toBe('false');
+    // 利用者の Web Component の外を押しても閉じる
+    await click(await center('[aria-controls="layer-panel"]'));
+    expect(await isOpen()).toBe('true');
+    await click({ x: 900, y: 600 });
+    expect(await isOpen()).toBe('false');
+  });
+
   test('エディタの外を押しても閉じる', async ({ page }) => {
     await layersButton(page).click();
     await expect(dialog(page)).toBeVisible();

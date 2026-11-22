@@ -48,6 +48,9 @@ test('広色域・他の色空間の描画色も、sRGB の近似色を表示す
   const cases: [string, [number, number, number]][] = [
     ['color(display-p3 1 0 0)', [255, 0, 0]],
     ['oklch(0.6 0.2 30 / 0.5)', [0xde, 0x3e, 0x2d]],
+    // 透明度は除いて表示する(完全に透明、ごく薄い場合も)
+    ['color(display-p3 1 0 0 / 0)', [255, 0, 0]],
+    ['oklch(0.6 0.2 30 / 0.01)', [0xde, 0x3e, 0x2d]],
   ];
   for (const [css, [r, g, b]] of cases) {
     await page.evaluate((c) => window.paint79.setColor(c), css);

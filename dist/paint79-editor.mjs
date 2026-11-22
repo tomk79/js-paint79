@@ -925,6 +925,10 @@ var k = class {
 		let n = this.#e;
 		return !n || n.el.contains(e) || n.trigger.contains(e) ? !1 : (this.close(), t.contains(e));
 	}
+	reposition() {
+		let e = this.#e;
+		e && e.anchored !== !1 && this.#t(e.el, e.trigger);
+	}
 	#t(e, t) {
 		let n = this.root.getBoundingClientRect(), r = t.getBoundingClientRect(), i = getComputedStyle(this.root).direction === "rtl";
 		e.style.top = `${r.bottom - n.top + 4}px`, e.style.left = "0px";
@@ -1069,7 +1073,7 @@ var M = class e {
 		t.fillStyle = "#000000", t.fillStyle = e;
 		let n = String(t.fillStyle);
 		if (/^(#|rgba?\()/i.test(n)) return x(n);
-		t.clearRect(0, 0, 1, 1), t.fillRect(0, 0, 1, 1);
+		t.fillStyle = "#000000", t.fillStyle = `color(from ${e} srgb r g b / 1)`, String(t.fillStyle) === "#000000" && (t.fillStyle = n), t.clearRect(0, 0, 1, 1), t.fillRect(0, 0, 1, 1);
 		let [r = 0, i = 0, a = 0, o = 0] = t.getImageData(0, 0, 1, 1).data;
 		return o === 0 ? "#000000" : x(`rgb(${r}, ${i}, ${a})`);
 	}
@@ -1148,7 +1152,7 @@ var L = class {
 			throw this.#e.remove(), e;
 		}
 		this.#C(), this.#g(), this.#b(), this.#v(), this.#y(), this.#i = new ResizeObserver(() => {
-			this.#v(), this.#y();
+			this.#v(), this.#y(), this.#s.reposition();
 		}), this.#i.observe(this.#t), this.#i.observe(this.#n);
 	}
 	getPaint79() {
@@ -1192,10 +1196,15 @@ var L = class {
 			let t = e.composedPath()[0];
 			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault());
 		}, !0);
-		let r = this.#e.ownerDocument, i = (e) => {
-			e.composedPath().includes(this.#e) || this.#s.close();
-		};
-		r.addEventListener("pointerdown", i, !0), this.#u.push(() => r.removeEventListener("pointerdown", i, !0)), n(this.#n, "pointerdown", () => this.#n.focus({ preventScroll: !0 })), n(this.#t, "keydown", (e) => this.#_(e)), n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
+		let r = this.#e;
+		for (;;) {
+			let e = r.getRootNode(), t = r, n = (e) => {
+				e.composedPath().includes(t) || this.#s.close();
+			};
+			if (e.addEventListener("pointerdown", n, !0), this.#u.push(() => e.removeEventListener("pointerdown", n, !0)), !(e instanceof ShadowRoot)) break;
+			r = e.host;
+		}
+		n(this.#n, "pointerdown", () => this.#n.focus({ preventScroll: !0 })), n(this.#t, "keydown", (e) => this.#_(e)), n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
 			anchored: !1,
 			focus: this.#l.firstFocusable()
 		})), n(this.#l.closeButton, "click", () => this.#s.close());
@@ -1254,7 +1263,7 @@ var L = class {
 	}
 	#C() {
 		let e = this.#f;
-		this.#t.lang = e, this.#t.dir = i(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", O(e, "drawingArea")), this.#c.applyLocale(), this.#l.applyLocale();
+		this.#t.lang = e, this.#t.dir = i(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", O(e, "drawingArea")), this.#c.applyLocale(), this.#l.applyLocale(), this.#s.reposition();
 	}
 	#w() {
 		this.#t.dataset.scheme = this.#p;

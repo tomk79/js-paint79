@@ -135,6 +135,7 @@ export default class Paint79Editor {
     this.#resizeObserver = new ResizeObserver(() => {
       this.#updateLayout();
       this.#fit();
+      this.#popups.reposition();
     });
     this.#resizeObserver.observe(this.#root);
     this.#resizeObserver.observe(this.#area);
@@ -228,13 +229,22 @@ export default class Paint79Editor {
       },
       true,
     );
-    // エディタの外を押した場合も閉じる(押した先へのフォーカスの移動は、ブラウザの既定の動作に任せる)
-    const doc = this.#host.ownerDocument;
-    const onDocumentPointerDown = (e: PointerEvent) => {
-      if (!e.composedPath().includes(this.#host)) this.#popups.close();
-    };
-    doc.addEventListener('pointerdown', onDocumentPointerDown, true);
-    this.#unbind.push(() => doc.removeEventListener('pointerdown', onDocumentPointerDown, true));
+    // エディタの外を押した場合も閉じる(押した先へのフォーカスの移動は、ブラウザの既定の動作に任せる)。
+    // エディタが利用者の閉じた Shadow DOM の中にある場合、document の側の composedPath() には
+    // エディタが現れず、エディタの中の押下と区別できない。そのため、エディタを含むツリーの根
+    // (Shadow Root、最後は document)ごとに、その根の中でエディタを含む要素を経由しない押下を外とみなす
+    let inner: Node = this.#host;
+    for (;;) {
+      const root = inner.getRootNode();
+      const boundary = inner;
+      const onOutsidePointerDown = (e: Event) => {
+        if (!e.composedPath().includes(boundary)) this.#popups.close();
+      };
+      root.addEventListener('pointerdown', onOutsidePointerDown, true);
+      this.#unbind.push(() => root.removeEventListener('pointerdown', onOutsidePointerDown, true));
+      if (!(root instanceof ShadowRoot)) break;
+      inner = root.host;
+    }
     // 描画エリアを押したら、描画エリアにフォーカスを移す(Paint79 が既定の動作を抑止するため)
     listen(this.#area, 'pointerdown', () => this.#area.focus({ preventScroll: true }));
     listen(this.#root, 'keydown', (e) => this.#onKeyDown(e));
@@ -359,6 +369,8 @@ export default class Paint79Editor {
     this.#area.setAttribute('aria-label', message(l, 'drawingArea'));
     this.#toolbar.applyLocale();
     this.#panel.applyLocale();
+    // 文字の方向と文言の長さが変わると、トリガーの位置が変わる
+    this.#popups.reposition();
   }
 
   #applyColorScheme(): void {
