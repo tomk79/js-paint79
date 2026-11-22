@@ -18,6 +18,8 @@ interface OpenPopup extends PopupOptions {
 
 export class PopupController {
   #current: OpenPopup | null = null;
+  /** エディタの外の押下の監視を解除する(開いている間だけ監視する) */
+  #unwatch: (() => void)[] = [];
 
   constructor(
     private readonly root: HTMLElement,
@@ -44,6 +46,7 @@ export class PopupController {
     el.dataset.open = '';
     trigger.setAttribute('aria-expanded', 'true');
     if (options.anchored !== false) this.#place(el, trigger);
+    this.#watchOutside();
     // 移す先が無効等でフォーカスを受け取れない場合は、開いた要素自体に移す。
     // フォーカスがエディタの外に残ると、Esc で閉じられないため
     options.focus?.focus();
@@ -55,6 +58,8 @@ export class PopupController {
     const c = this.#current;
     if (!c) return;
     this.#current = null;
+    this.#unwatch.forEach((fn) => fn());
+    this.#unwatch = [];
     if (c.anchored !== false) c.el.hidden = true;
     delete c.el.dataset.open;
     c.trigger.setAttribute('aria-expanded', 'false');
@@ -78,6 +83,28 @@ export class PopupController {
     if (c.el.contains(target) || c.trigger.contains(target)) return false;
     this.close();
     return area.contains(target);
+  }
+
+  /**
+   * エディタの外を押した場合も閉じる(押した先へのフォーカスの移動は、ブラウザの既定の動作に任せる)。
+   * エディタが利用者の閉じた Shadow DOM の中にある場合、document の側の composedPath() には
+   * エディタが現れず、エディタの中の押下と区別できない。そのため、エディタを含むツリーの根
+   * (Shadow Root、最後は document)ごとに、その根の中でエディタを含む要素を経由しない押下を外とみなす。
+   * エディタを作った後に DOM へ接続される場合があるため、ツリーの根は開くたびにたどる
+   */
+  #watchOutside(): void {
+    let inner: Node = this.shadow.host;
+    for (;;) {
+      const root = inner.getRootNode();
+      const boundary = inner;
+      const onPointerDown = (e: Event) => {
+        if (!e.composedPath().includes(boundary)) this.close();
+      };
+      root.addEventListener('pointerdown', onPointerDown, true);
+      this.#unwatch.push(() => root.removeEventListener('pointerdown', onPointerDown, true));
+      if (!(root instanceof ShadowRoot)) break;
+      inner = root.host;
+    }
   }
 
   /** 開いているものを、トリガーの位置に合わせて配置し直す(文字の方向や大きさが変わった場合) */

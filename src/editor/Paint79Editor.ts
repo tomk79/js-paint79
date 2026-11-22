@@ -175,6 +175,8 @@ export default class Paint79Editor {
     this.#unbind.forEach((fn) => fn());
     this.#unbind.length = 0;
     this.#abort.abort();
+    // 開いているものがあれば閉じ、エディタの外の押下の監視を解除する
+    this.#popups.close({ restoreFocus: false });
     this.#resizeObserver.disconnect();
     try {
       this.#paint79.destroy();
@@ -229,22 +231,6 @@ export default class Paint79Editor {
       },
       true,
     );
-    // エディタの外を押した場合も閉じる(押した先へのフォーカスの移動は、ブラウザの既定の動作に任せる)。
-    // エディタが利用者の閉じた Shadow DOM の中にある場合、document の側の composedPath() には
-    // エディタが現れず、エディタの中の押下と区別できない。そのため、エディタを含むツリーの根
-    // (Shadow Root、最後は document)ごとに、その根の中でエディタを含む要素を経由しない押下を外とみなす
-    let inner: Node = this.#host;
-    for (;;) {
-      const root = inner.getRootNode();
-      const boundary = inner;
-      const onOutsidePointerDown = (e: Event) => {
-        if (!e.composedPath().includes(boundary)) this.#popups.close();
-      };
-      root.addEventListener('pointerdown', onOutsidePointerDown, true);
-      this.#unbind.push(() => root.removeEventListener('pointerdown', onOutsidePointerDown, true));
-      if (!(root instanceof ShadowRoot)) break;
-      inner = root.host;
-    }
     // 描画エリアを押したら、描画エリアにフォーカスを移す(Paint79 が既定の動作を抑止するため)
     listen(this.#area, 'pointerdown', () => this.#area.focus({ preventScroll: true }));
     listen(this.#root, 'keydown', (e) => this.#onKeyDown(e));

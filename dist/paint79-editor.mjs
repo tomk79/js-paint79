@@ -894,6 +894,7 @@ var k = class {
 	root;
 	shadow;
 	#e = null;
+	#t = [];
 	constructor(e, t) {
 		this.root = e, this.shadow = t;
 	}
@@ -912,11 +913,11 @@ var k = class {
 			trigger: t,
 			previousFocus: this.shadow.activeElement,
 			...n
-		}, e.hidden = !1, e.dataset.open = "", t.setAttribute("aria-expanded", "true"), n.anchored !== !1 && this.#t(e, t), n.focus?.focus(), e.contains(this.shadow.activeElement) || e.focus();
+		}, e.hidden = !1, e.dataset.open = "", t.setAttribute("aria-expanded", "true"), n.anchored !== !1 && this.#r(e, t), this.#n(), n.focus?.focus(), e.contains(this.shadow.activeElement) || e.focus();
 	}
 	close({ restoreFocus: e = !0 } = {}) {
 		let t = this.#e;
-		if (t && (this.#e = null, t.anchored !== !1 && (t.el.hidden = !0), delete t.el.dataset.open, t.trigger.setAttribute("aria-expanded", "false"), t.onClose?.(), e)) {
+		if (t && (this.#e = null, this.#t.forEach((e) => e()), this.#t = [], t.anchored !== !1 && (t.el.hidden = !0), delete t.el.dataset.open, t.trigger.setAttribute("aria-expanded", "false"), t.onClose?.(), e)) {
 			let e = t.previousFocus instanceof HTMLElement ? t.previousFocus : t.trigger, n = this.shadow.activeElement;
 			(!n || t.el.contains(n) || n === t.trigger) && e.focus();
 		}
@@ -925,11 +926,21 @@ var k = class {
 		let n = this.#e;
 		return !n || n.el.contains(e) || n.trigger.contains(e) ? !1 : (this.close(), t.contains(e));
 	}
+	#n() {
+		let e = this.shadow.host;
+		for (;;) {
+			let t = e.getRootNode(), n = e, r = (e) => {
+				e.composedPath().includes(n) || this.close();
+			};
+			if (t.addEventListener("pointerdown", r, !0), this.#t.push(() => t.removeEventListener("pointerdown", r, !0)), !(t instanceof ShadowRoot)) break;
+			e = t.host;
+		}
+	}
 	reposition() {
 		let e = this.#e;
-		e && e.anchored !== !1 && this.#t(e.el, e.trigger);
+		e && e.anchored !== !1 && this.#r(e.el, e.trigger);
 	}
-	#t(e, t) {
+	#r(e, t) {
 		let n = this.root.getBoundingClientRect(), r = t.getBoundingClientRect(), i = getComputedStyle(this.root).direction === "rtl";
 		e.style.top = `${r.bottom - n.top + 4}px`, e.style.left = "0px";
 		let a = e.offsetWidth, o = i ? r.right - n.left - a : r.left - n.left;
@@ -1172,7 +1183,7 @@ var L = class {
 	}
 	destroy() {
 		if (!this.#m) {
-			this.#m = !0, this.#u.forEach((e) => e()), this.#u.length = 0, this.#d.abort(), this.#i.disconnect();
+			this.#m = !0, this.#u.forEach((e) => e()), this.#u.length = 0, this.#d.abort(), this.#s.close({ restoreFocus: !1 }), this.#i.disconnect();
 			try {
 				this.#o.destroy();
 			} catch {}
@@ -1195,16 +1206,7 @@ var L = class {
 		n(this.#t, "pointerdown", (e) => {
 			let t = e.composedPath()[0];
 			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault());
-		}, !0);
-		let r = this.#e;
-		for (;;) {
-			let e = r.getRootNode(), t = r, n = (e) => {
-				e.composedPath().includes(t) || this.#s.close();
-			};
-			if (e.addEventListener("pointerdown", n, !0), this.#u.push(() => e.removeEventListener("pointerdown", n, !0)), !(e instanceof ShadowRoot)) break;
-			r = e.host;
-		}
-		n(this.#n, "pointerdown", () => this.#n.focus({ preventScroll: !0 })), n(this.#t, "keydown", (e) => this.#_(e)), n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
+		}, !0), n(this.#n, "pointerdown", () => this.#n.focus({ preventScroll: !0 })), n(this.#t, "keydown", (e) => this.#_(e)), n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
 			anchored: !1,
 			focus: this.#l.firstFocusable()
 		})), n(this.#l.closeButton, "click", () => this.#s.close());

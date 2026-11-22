@@ -151,6 +151,21 @@ test.describe('レイヤーパネル', () => {
     expect(await isOpen()).toBe('false');
   });
 
+  test('DOM に接続する前の親要素に作った場合も、接続した後に外を押すと閉じる', async ({ page }) => {
+    await page.evaluate(() => {
+      window.editor.destroy();
+      const container = document.createElement('div');
+      container.style.cssText = 'width: 360px; height: 640px';
+      window.editor = new window.Paint79Editor(container, { locale: 'ja', pixelRatio: 1 });
+      window.paint79 = window.editor.getPaint79();
+      document.body.prepend(container);
+    });
+    await layersButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.mouse.click(COMPACT.width + 100, 100);
+    await expect(dialog(page)).toBeHidden();
+  });
+
   test('エディタの外を押しても閉じる', async ({ page }) => {
     await layersButton(page).click();
     await expect(dialog(page)).toBeVisible();
