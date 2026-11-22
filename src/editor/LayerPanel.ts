@@ -1,12 +1,13 @@
 // レイヤーパネル(DOM 依存)。仕様: docs/specs/editor.md の「レイヤーパネル」
-import { BLEND_MODES } from '../format/paint79-chunk.js';
 import type Paint79 from '../index.js';
-import { find, h, icon, ICONS } from './dom.js';
-import { layerActions, opacityToPercent, percentToOpacity } from './logic.js';
+import { find, h, icon, ICONS, listen } from './dom.js';
+import { BLEND_MODE_OPTIONS, layerActions, opacityToPercent, percentToOpacity } from './logic.js';
 import type { MessageKey } from './messages.js';
 
 export interface LayerPanelContext {
   paint79: Paint79;
+  /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
+  signal: AbortSignal;
   t: (key: MessageKey, params?: Record<string, string>) => string;
 }
 
@@ -39,24 +40,40 @@ export class LayerPanel {
 
   constructor(private readonly ctx: LayerPanelContext) {
     const p = () => ctx.paint79;
+    const on = <K extends keyof HTMLElementEventMap>(
+      el: HTMLElement,
+      type: K,
+      fn: (e: HTMLElementEventMap[K]) => void,
+    ) => listen(ctx.signal, el, type, fn);
     const iconButton = (cls: string, d: string) =>
       h('button', { type: 'button', class: `btn icon-only ${cls}` }, [icon(d)]);
 
     this.#heading = h('h2', { id: 'layer-panel-heading' });
     this.closeButton = iconButton('close compact-only', ICONS.close);
     this.#list = h('ul', { class: 'layer-list' });
+    // 一覧の行は render() のたびに組み立て直すため、行ごとではなく一覧でまとめて受け取る
+    on(this.#list, 'change', (e) => {
+      const el = e.target;
+      if (el instanceof HTMLInputElement && el.dataset.part === 'visible' && el.dataset.layerId) {
+        p().setLayerProperties(el.dataset.layerId, { visible: el.checked });
+      }
+    });
+    on(this.#list, 'click', (e) => {
+      const el = e.target instanceof Element ? e.target.closest('[data-part="select"]') : null;
+      if (el instanceof HTMLElement && el.dataset.layerId) p().setActiveLayer(el.dataset.layerId);
+    });
 
     const actionBar = h('div', { class: 'layer-actions' });
     for (const [name, , d] of ACTIONS) {
       const button = iconButton(name, d);
-      button.addEventListener('click', () => this.#runAction(name));
+      on(button, 'click', () => this.#runAction(name));
       this.#actions.set(name, button);
       actionBar.append(button);
     }
     this.#rename = iconButton('rename', ICONS.rename);
-    this.#rename.addEventListener('click', () => this.#openRename());
+    on(this.#rename, 'click', () => this.#openRename());
     this.#lock = iconButton('lock', ICONS.lock);
-    this.#lock.addEventListener('click', () => {
+    on(this.#lock, 'click', () => {
       const id = p().getActiveLayerId();
       p().setLayerProperties(id, { locked: !p().getLayer(id)!.locked });
     });
@@ -65,10 +82,10 @@ export class LayerPanel {
     this.#opacity = h('input', { type: 'range', min: 0, max: 100, step: 1 });
     this.#opacityOutput = h('output');
     // ドラッグ中は表示だけを更新し、確定したときに 1 回だけ反映する(1 回の操作で多数の履歴を残さないため)
-    this.#opacity.addEventListener('input', () => {
+    on(this.#opacity, 'input', () => {
       this.#opacityOutput.textContent = `${this.#opacity.value}%`;
     });
-    this.#opacity.addEventListener('change', () => {
+    on(this.#opacity, 'change', () => {
       p().setLayerProperties(p().getActiveLayerId(), {
         opacity: percentToOpacity(Number(this.#opacity.value)),
       });
@@ -76,10 +93,10 @@ export class LayerPanel {
     this.#blend = h(
       'select',
       {},
-      BLEND_MODES.map((mode) => h('option', { value: mode })),
+      BLEND_MODE_OPTIONS.map((mode) => h('option', { value: mode })),
     );
-    this.#blend.addEventListener('change', () => {
-      const blendMode = BLEND_MODES.find((m) => m === this.#blend.value);
+    on(this.#blend, 'change', () => {
+      const blendMode = BLEND_MODE_OPTIONS.find((m) => m === this.#blend.value);
       if (blendMode) p().setLayerProperties(p().getActiveLayerId(), { blendMode });
     });
     const props = h('div', { class: 'layer-props' }, [
@@ -104,12 +121,12 @@ export class LayerPanel {
         h('button', { type: 'submit', class: 'btn primary ok' }),
       ]),
     ]);
-    this.#renameForm.addEventListener('submit', (e) => {
+    on(this.#renameForm, 'submit', (e) => {
       e.preventDefault();
       this.#closeRename(true);
     });
-    find(this.#renameForm, '.cancel').addEventListener('click', () => this.#closeRename(false));
-    this.#renameInput.addEventListener('keydown', (e) => {
+    on(find(this.#renameForm, '.cancel'), 'click', () => this.#closeRename(false));
+    on(this.#renameInput, 'keydown', (e) => {
       if (e.key !== 'Escape' || e.isComposing) return;
       // 名前の変更だけを取り消し、パネルは閉じない
       e.stopPropagation();
@@ -183,9 +200,10 @@ export class LayerPanel {
 
     // 組み立て直しても、フォーカスのあった項目にフォーカスを戻す
     const focused = (this.el.getRootNode() as ShadowRoot | Document).activeElement;
-    const focusKey =
+    // ID は任意の文字列のため、部位と連結せずに別々に保持する
+    const focusTarget =
       focused instanceof HTMLElement && this.#list.contains(focused)
-        ? `${focused.dataset.layerId}:${focused.dataset.part}`
+        ? { id: focused.dataset.layerId, part: focused.dataset.part }
         : null;
 
     this.#list.replaceChildren(
@@ -199,9 +217,6 @@ export class LayerPanel {
           disabled: !can.edit,
         });
         visible.checked = layer.visible;
-        visible.addEventListener('change', () =>
-          p.setLayerProperties(layer.id, { visible: visible.checked }),
-        );
         const select = h(
           'button',
           {
@@ -213,7 +228,6 @@ export class LayerPanel {
           },
           [h('span', {}, [layer.name])],
         );
-        select.addEventListener('click', () => p.setActiveLayer(layer.id));
         return h('li', { class: 'layer', 'data-active': active }, [
           // 44 x 44 の範囲全体を押せるよう、ラベルで包む
           h('label', { class: 'visible' }, [visible]),
@@ -226,10 +240,9 @@ export class LayerPanel {
         ]);
       }),
     );
-    if (focusKey) {
-      const [id, part] = focusKey.split(':');
-      this.#list
-        .querySelector<HTMLElement>(`[data-layer-id="${CSS.escape(id!)}"][data-part="${part}"]`)
+    if (focusTarget) {
+      [...this.#list.querySelectorAll<HTMLElement>('[data-layer-id]')]
+        .find((el) => el.dataset.layerId === focusTarget.id && el.dataset.part === focusTarget.part)
         ?.focus();
     }
 

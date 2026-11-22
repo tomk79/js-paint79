@@ -20,7 +20,13 @@ var t = [
 ];
 function n(e) {
 	let [n = "", ...r] = e.trim().toLowerCase().split(/[-_]/);
-	return n === "zh" ? r.some((e) => e === "hant" || e === "tw" || e === "hk" || e === "mo") ? "zh-TW" : "zh-CN" : t.find((e) => e === n) ?? "en";
+	if (n === "zh") {
+		let e = 0;
+		for (; e < 3 && /^[a-z]{3}$/.test(r[e] ?? "");) e++;
+		let t = /^[a-z]{4}$/.test(r[e] ?? "") ? r[e++] : void 0, n = /^([a-z]{2}|\d{3})$/.test(r[e] ?? "") ? r[e] : void 0;
+		return t === "hant" || n === "tw" || n === "hk" || n === "mo" ? "zh-TW" : "zh-CN";
+	}
+	return t.find((e) => e === n) ?? "en";
 }
 function r(e, t = "locale") {
 	if (typeof e != "string") throw TypeError(`${t} には文字列を指定してください`);
@@ -65,8 +71,14 @@ var l = {
 	lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z",
 	close: "M6 6l12 12M18 6L6 18"
 };
-new TextEncoder().encode("paint79\0");
-var u = [
+function u(e, t, n, r, i = !1) {
+	t.addEventListener(n, r, {
+		signal: e,
+		capture: i
+	});
+}
+// src/editor/logic.ts
+var d = [
 	"normal",
 	"multiply",
 	"screen",
@@ -74,25 +86,25 @@ var u = [
 	"darken",
 	"lighten"
 ];
-function d(e, t) {
+function f(e, t) {
 	return e >= 640 && t >= 480 ? "standard" : "compact";
 }
-function f(e, t, n, r) {
+function p(e, t, n, r) {
 	return Math.max(0, Math.min(1, e / n, t / r));
 }
-function p(e) {
+function m(e) {
 	if (/^[a-z]$/i.test(e.key)) return e.key.toLowerCase();
 	let t = /^Key([A-Z])$/.exec(e.code);
 	return t ? t[1].toLowerCase() : null;
 }
-function m(e, t) {
+function h(e, t) {
 	if (e.isComposing || e.inTextField || e.altKey) return null;
 	let n = t ? e.metaKey : e.ctrlKey, r = t ? e.ctrlKey : e.metaKey;
 	if (e.key === "Escape") return n || r || e.shiftKey ? null : "escape";
-	let i = p(e);
+	let i = m(e);
 	return i === null ? null : !t && e.ctrlKey && !e.metaKey && !e.shiftKey && i === "y" ? "redo" : r ? null : n ? i === "z" ? e.shiftKey ? "redo" : "undo" : null : e.shiftKey ? null : i === "b" ? "pen" : i === "e" ? "eraser" : null;
 }
-function h(e, t, n) {
+function g(e, t, n) {
 	let r = e.findIndex((e) => e.id === t), i = !n && r >= 0, a = i && r > 0;
 	return {
 		add: !n,
@@ -104,40 +116,40 @@ function h(e, t, n) {
 		edit: i
 	};
 }
-function g(e) {
+function _(e) {
 	return Math.min(100, Math.max(1, Math.round(e)));
 }
-function _(e) {
+function v(e) {
 	return Math.round(e * 100);
 }
-function v(e) {
+function y(e) {
 	return e / 100;
 }
-var y = (e) => e.toString(16).padStart(2, "0");
-function b(e) {
+var b = (e) => e.toString(16).padStart(2, "0");
+function x(e) {
 	if (/^#[0-9a-f]{6}$/i.test(e)) return e.toLowerCase();
 	let t = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(e);
 	return t ? `#${[
 		t[1],
 		t[2],
 		t[3]
-	].map((e) => y(Math.min(255, Number(e)))).join("")}` : "#000000";
+	].map((e) => b(Math.min(255, Number(e)))).join("")}` : "#000000";
 }
-var x = [
+var S = [
 	"auto",
 	"light",
 	"dark"
 ];
-function S(e, t = "colorScheme") {
+function C(e, t = "colorScheme") {
 	if (typeof e != "string") throw TypeError(`${t} には文字列を指定してください`);
-	if (!x.includes(e)) throw RangeError(`${t} には auto, light, dark のいずれかを指定してください: ${e}`);
+	if (!S.includes(e)) throw RangeError(`${t} には auto, light, dark のいずれかを指定してください: ${e}`);
 	return e;
 }
-function C(e, t, n, r) {
+function w(e, t, n, r) {
 	return n === "Home" ? 0 : n === "End" ? t - 1 : n === (r ? "ArrowLeft" : "ArrowRight") ? (e + 1) % t : n === (r ? "ArrowRight" : "ArrowLeft") ? (e - 1 + t) % t : null;
 }
 // src/editor/LayerPanel.ts
-var w = [
+var T = [
 	[
 		"add",
 		"addLayer",
@@ -168,7 +180,7 @@ var w = [
 		"moveDown",
 		l.moveDown
 	]
-], T = class {
+], E = class {
 	ctx;
 	el;
 	closeButton;
@@ -185,33 +197,39 @@ var w = [
 	#u = null;
 	constructor(e) {
 		this.ctx = e;
-		let t = () => e.paint79, n = (e, t) => a("button", {
+		let t = () => e.paint79, n = (t, n, r) => u(e.signal, t, n, r), r = (e, t) => a("button", {
 			type: "button",
 			class: `btn icon-only ${e}`
 		}, [s(t)]);
-		this.#e = a("h2", { id: "layer-panel-heading" }), this.closeButton = n("close compact-only", l.close), this.#t = a("ul", { class: "layer-list" });
-		let r = a("div", { class: "layer-actions" });
-		for (let [e, , t] of w) {
-			let i = n(e, t);
-			i.addEventListener("click", () => this.#d(e)), this.#n.set(e, i), r.append(i);
+		this.#e = a("h2", { id: "layer-panel-heading" }), this.closeButton = r("close compact-only", l.close), this.#t = a("ul", { class: "layer-list" }), n(this.#t, "change", (e) => {
+			let n = e.target;
+			n instanceof HTMLInputElement && n.dataset.part === "visible" && n.dataset.layerId && t().setLayerProperties(n.dataset.layerId, { visible: n.checked });
+		}), n(this.#t, "click", (e) => {
+			let n = e.target instanceof Element ? e.target.closest("[data-part=\"select\"]") : null;
+			n instanceof HTMLElement && n.dataset.layerId && t().setActiveLayer(n.dataset.layerId);
+		});
+		let i = a("div", { class: "layer-actions" });
+		for (let [e, , t] of T) {
+			let a = r(e, t);
+			n(a, "click", () => this.#d(e)), this.#n.set(e, a), i.append(a);
 		}
-		this.#r = n("rename", l.rename), this.#r.addEventListener("click", () => this.#f()), this.#i = n("lock", l.lock), this.#i.addEventListener("click", () => {
+		this.#r = r("rename", l.rename), n(this.#r, "click", () => this.#f()), this.#i = r("lock", l.lock), n(this.#i, "click", () => {
 			let e = t().getActiveLayerId();
 			t().setLayerProperties(e, { locked: !t().getLayer(e).locked });
-		}), r.append(this.#r, this.#i), this.#a = a("input", {
+		}), i.append(this.#r, this.#i), this.#a = a("input", {
 			type: "range",
 			min: 0,
 			max: 100,
 			step: 1
-		}), this.#o = a("output"), this.#a.addEventListener("input", () => {
+		}), this.#o = a("output"), n(this.#a, "input", () => {
 			this.#o.textContent = `${this.#a.value}%`;
-		}), this.#a.addEventListener("change", () => {
-			t().setLayerProperties(t().getActiveLayerId(), { opacity: v(Number(this.#a.value)) });
-		}), this.#s = a("select", {}, u.map((e) => a("option", { value: e }))), this.#s.addEventListener("change", () => {
-			let e = u.find((e) => e === this.#s.value);
+		}), n(this.#a, "change", () => {
+			t().setLayerProperties(t().getActiveLayerId(), { opacity: y(Number(this.#a.value)) });
+		}), this.#s = a("select", {}, d.map((e) => a("option", { value: e }))), n(this.#s, "change", () => {
+			let e = d.find((e) => e === this.#s.value);
 			e && t().setLayerProperties(t().getActiveLayerId(), { blendMode: e });
 		});
-		let i = a("div", { class: "layer-props" }, [a("div", { class: "field" }, [a("span", {
+		let o = a("div", { class: "layer-props" }, [a("div", { class: "field" }, [a("span", {
 			class: "field-label",
 			"aria-hidden": "true"
 		}, [a("span", { class: "opacity-label" }), this.#o]), this.#a]), a("div", { class: "field" }, [a("span", {
@@ -230,9 +248,9 @@ var w = [
 		}), a("button", {
 			type: "submit",
 			class: "btn primary ok"
-		})])]), this.#c.addEventListener("submit", (e) => {
+		})])]), n(this.#c, "submit", (e) => {
 			e.preventDefault(), this.#p(!0);
-		}), c(this.#c, ".cancel").addEventListener("click", () => this.#p(!1)), this.#l.addEventListener("keydown", (e) => {
+		}), n(c(this.#c, ".cancel"), "click", () => this.#p(!1)), n(this.#l, "keydown", (e) => {
 			e.key !== "Escape" || e.isComposing || (e.stopPropagation(), this.#p(!1));
 		}), this.el = a("section", {
 			class: "panel",
@@ -242,9 +260,9 @@ var w = [
 		}, [
 			a("div", { class: "panel-header" }, [this.#e, this.closeButton]),
 			this.#t,
-			r,
+			i,
 			this.#c,
-			i
+			o
 		]);
 	}
 	focusables() {
@@ -260,50 +278,50 @@ var w = [
 			t.setAttribute("aria-label", e(n)), t.title = e(n);
 		};
 		t(this.closeButton, "close");
-		for (let [e, n] of w) t(this.#n.get(e), n);
+		for (let [e, n] of T) t(this.#n.get(e), n);
 		t(this.#r, "rename"), t(this.#i, "lock"), this.#a.setAttribute("aria-label", e("opacity")), c(this.el, ".opacity-label").textContent = e("opacity"), this.#s.setAttribute("aria-label", e("blendMode")), c(this.el, ".blend-label").textContent = e("blendMode");
 		for (let t of this.#s.options) t.textContent = e(`blend.${t.value}`);
 		this.#l.setAttribute("aria-label", e("layerName")), c(this.#c, ".ok").textContent = e("ok"), c(this.#c, ".cancel").textContent = e("cancel"), this.render();
 	}
 	render() {
-		let e = this.ctx.paint79, t = this.ctx.t, n = e.getLayers(), r = e.getActiveLayerId(), i = e.isReadOnly(), o = h(n, r, i), c = this.el.getRootNode().activeElement, u = c instanceof HTMLElement && this.#t.contains(c) ? `${c.dataset.layerId}:${c.dataset.part}` : null;
-		if (this.#t.replaceChildren(...[...n].reverse().map((n) => {
-			let i = n.id === r, c = a("input", {
+		let e = this.ctx.paint79, t = this.ctx.t, n = e.getLayers(), r = e.getActiveLayerId(), i = e.isReadOnly(), o = g(n, r, i), c = this.el.getRootNode().activeElement, u = c instanceof HTMLElement && this.#t.contains(c) ? {
+			id: c.dataset.layerId,
+			part: c.dataset.part
+		} : null;
+		this.#t.replaceChildren(...[...n].reverse().map((e) => {
+			let n = e.id === r, i = a("input", {
 				type: "checkbox",
-				"aria-label": t("showLayer", { name: n.name }),
-				"data-layer-id": n.id,
+				"aria-label": t("showLayer", { name: e.name }),
+				"data-layer-id": e.id,
 				"data-part": "visible",
 				disabled: !o.edit
 			});
-			c.checked = n.visible, c.addEventListener("change", () => e.setLayerProperties(n.id, { visible: c.checked }));
-			let u = a("button", {
+			i.checked = e.visible;
+			let c = a("button", {
 				type: "button",
 				class: "btn select",
-				"aria-current": i ? "true" : null,
-				"data-layer-id": n.id,
+				"aria-current": n ? "true" : null,
+				"data-layer-id": e.id,
 				"data-part": "select"
-			}, [a("span", {}, [n.name])]);
-			return u.addEventListener("click", () => e.setActiveLayer(n.id)), a("li", {
+			}, [a("span", {}, [e.name])]);
+			return a("li", {
 				class: "layer",
-				"data-active": i
+				"data-active": n
 			}, [
-				a("label", { class: "visible" }, [c]),
-				u,
-				n.locked ? a("span", {
+				a("label", { class: "visible" }, [i]),
+				c,
+				e.locked ? a("span", {
 					class: "locked",
 					role: "img",
 					"aria-label": t("lock")
 				}, [s(l.lock)]) : ""
 			]);
-		})), u) {
-			let [e, t] = u.split(":");
-			this.#t.querySelector(`[data-layer-id="${CSS.escape(e)}"][data-part="${t}"]`)?.focus();
-		}
-		for (let [e] of w) this.#n.get(e).disabled = !o[e];
+		})), u && [...this.#t.querySelectorAll("[data-layer-id]")].find((e) => e.dataset.layerId === u.id && e.dataset.part === u.part)?.focus();
+		for (let [e] of T) this.#n.get(e).disabled = !o[e];
 		this.#r.disabled = !o.edit, this.#i.disabled = !o.edit, this.#a.disabled = !o.edit, this.#s.disabled = !o.edit;
 		let d = n.find((e) => e.id === r);
 		this.#i.setAttribute("aria-pressed", String(d.locked));
-		let f = String(_(d.opacity));
+		let f = String(v(d.opacity));
 		this.#a.value = f, this.#o.textContent = `${f}%`, this.#s.value = d.blendMode, this.#u !== null && (i || !e.getLayer(this.#u)) && this.#p(!1);
 	}
 	#d(e) {
@@ -338,7 +356,7 @@ var w = [
 		let n = this.#l.value.trim(), r = this.ctx.paint79;
 		e && n !== "" && r.getLayer(t) && r.setLayerProperties(t, { name: n }), this.#r.focus();
 	}
-}, E = {
+}, D = {
 	ja: {
 		toolbar: "ツールバー",
 		pen: "ペン",
@@ -868,11 +886,11 @@ var w = [
 		"blend.lighten": "Sáng hơn"
 	}
 };
-function D(e, t, n = {}) {
-	return E[e][t].replace(/\{(\w+)\}/g, (e, t) => n[t] ?? e);
+function O(e, t, n = {}) {
+	return D[e][t].replace(/\{(\w+)\}/g, (e, t) => n[t] ?? e);
 }
 // src/editor/popup.ts
-var O = class {
+var k = class {
 	root;
 	shadow;
 	#e = null;
@@ -905,7 +923,7 @@ var O = class {
 	}
 	handlePointerDown(e, t) {
 		let n = this.#e;
-		return !n || n.el.contains(e) || n.trigger.contains(e) ? !1 : (this.close({ restoreFocus: !1 }), t.contains(e));
+		return !n || n.el.contains(e) || n.trigger.contains(e) ? !1 : (this.close(), t.contains(e));
 	}
 	#t(e, t) {
 		let n = this.root.getBoundingClientRect(), r = t.getBoundingClientRect(), i = getComputedStyle(this.root).direction === "rtl";
@@ -913,13 +931,13 @@ var O = class {
 		let a = e.offsetWidth, o = i ? r.right - n.left - a : r.left - n.left;
 		e.style.left = `${Math.max(4, Math.min(o, n.width - a - 4))}px`;
 	}
-}, k = "\n:host {\n  all: initial;\n  display: block;\n  width: 100%;\n  height: 100%;\n  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは継承する */\n  font-family: inherit;\n}\n\n.root {\n  --bg: #f3f3f5;\n  --surface: #ffffff;\n  --text: #1f1f24;\n  --muted: #5f6068;\n  --border: #d0d0d7;\n  --accent: #2563eb;\n  --accent-text: #ffffff;\n  --selected: #dbe6fd;\n  --hover: rgba(0, 0, 0, 0.06);\n  --area: #e2e2e7;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);\n  color-scheme: light;\n  container-type: size;\n  position: relative;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  box-sizing: border-box;\n  color: var(--text);\n  background: var(--bg);\n  font-size: 14px;\n  line-height: 1.4;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.root[data-scheme='dark'] {\n  --bg: #1e1f24;\n  --surface: #2a2b31;\n  --text: #ececf1;\n  --muted: #a3a4ad;\n  --border: #44454e;\n  --accent: #7aa2ff;\n  --accent-text: #10131a;\n  --selected: #2c3a5e;\n  --hover: rgba(255, 255, 255, 0.08);\n  --area: #141518;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n  color-scheme: dark;\n}\n\n@media (prefers-color-scheme: dark) {\n  .root[data-scheme='auto'] {\n    --bg: #1e1f24;\n    --surface: #2a2b31;\n    --text: #ececf1;\n    --muted: #a3a4ad;\n    --border: #44454e;\n    --accent: #7aa2ff;\n    --accent-text: #10131a;\n    --selected: #2c3a5e;\n    --hover: rgba(255, 255, 255, 0.08);\n    --area: #141518;\n    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n    color-scheme: dark;\n  }\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\nbutton,\ninput,\nselect {\n  font: inherit;\n  color: inherit;\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.editor {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: auto minmax(0, 1fr);\n  grid-template-areas:\n    'toolbar toolbar'\n    'area panel';\n}\n\n/* ---- ツールバー ---- */\n\n.toolbar {\n  grid-area: toolbar;\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-height: 52px;\n  padding: 4px;\n  overflow-x: auto;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.toolbar .separator {\n  width: 1px;\n  height: 28px;\n  margin-inline: 4px;\n  background: var(--border);\n  flex: none;\n}\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 8px;\n  background: transparent;\n  cursor: pointer;\n  flex: none;\n}\n\n.btn.icon-only {\n  padding: 0;\n}\n\n.btn:hover:not(:disabled) {\n  background: var(--hover);\n}\n\n.btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.btn[aria-pressed='true'],\n.btn[aria-expanded='true'] {\n  background: var(--selected);\n  color: var(--accent);\n}\n\n.btn svg {\n  width: 22px;\n  height: 22px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.8;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 1px;\n}\n\n.color {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.color input {\n  width: 30px;\n  height: 30px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 50%;\n  background: none;\n  cursor: pointer;\n}\n\n.color input::-webkit-color-swatch-wrapper {\n  padding: 0;\n}\n\n.color input::-webkit-color-swatch {\n  border: 0;\n  border-radius: 50%;\n}\n\n.color input::-moz-color-swatch {\n  border: 0;\n  border-radius: 50%;\n}\n\n.width-value {\n  min-width: 2ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.compact-only {\n  display: none !important;\n}\n\n/* ---- 描画エリア ---- */\n\n.area {\n  grid-area: area;\n  position: relative;\n  overflow: hidden;\n  background: var(--area);\n  touch-action: none;\n}\n\n.area:focus-visible {\n  outline-offset: -2px;\n}\n\n.stage {\n  position: absolute;\n  inset-block-start: 0;\n  left: 0;\n  transform-origin: 0 0;\n  box-shadow: 0 0 0 1px var(--border);\n  /* キャンバスの内容は、右から左の言語でも反転しない */\n  direction: ltr;\n}\n\n/* ---- レイヤーパネル ---- */\n\n.panel {\n  grid-area: panel;\n  display: flex;\n  flex-direction: column;\n  width: 280px;\n  min-height: 0;\n  background: var(--surface);\n  border-inline-start: 1px solid var(--border);\n}\n\n.panel-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 44px;\n  padding: 0 4px 0 12px;\n  padding-inline: 12px 4px;\n  border-block-end: 1px solid var(--border);\n}\n\n.panel-header h2 {\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.layer-list {\n  flex: 1 1 auto;\n  min-height: 88px;\n  margin: 0;\n  padding: 4px;\n  overflow-y: auto;\n  list-style: none;\n}\n\n.layer {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  border-radius: 8px;\n}\n\n.layer[data-active] {\n  background: var(--selected);\n}\n\n.layer .visible {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.layer .visible input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.layer .select {\n  flex: 1 1 auto;\n  min-width: 0;\n  justify-content: flex-start;\n  padding-inline: 4px;\n  text-align: start;\n}\n\n.layer .select span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.layer .locked {\n  display: inline-flex;\n  width: 28px;\n  justify-content: center;\n  color: var(--muted);\n  flex: none;\n}\n\n.layer .locked svg {\n  width: 16px;\n  height: 16px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 2;\n}\n\n.layer-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 2px;\n  padding: 4px;\n  border-block-start: 1px solid var(--border);\n}\n\n.layer-props {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.field {\n  display: grid;\n  gap: 4px;\n}\n\n.field-label {\n  display: flex;\n  justify-content: space-between;\n  color: var(--muted);\n}\n\n.field input[type='range'] {\n  width: 100%;\n  min-height: 44px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.field select {\n  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */\n  appearance: none;\n  -webkit-appearance: none;\n  min-height: 44px;\n  padding-block: 0;\n  padding-inline: 8px 28px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background-color: var(--surface);\n  /* 開閉を示す矢印 */\n  background-image:\n    linear-gradient(45deg, transparent 50%, currentColor 50%),\n    linear-gradient(135deg, currentColor 50%, transparent 50%);\n  background-position:\n    calc(100% - 16px) 50%,\n    calc(100% - 11px) 50%;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n}\n\n.root[dir='rtl'] .field select {\n  background-position:\n    11px 50%,\n    16px 50%;\n}\n\n.rename-form {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.rename-form input {\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.rename-buttons {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n.rename-buttons .btn {\n  border: 1px solid var(--border);\n}\n\n.rename-buttons .btn.primary {\n  border-color: var(--accent);\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n/* ---- ポップオーバー・メニュー ---- */\n\n.popup {\n  position: absolute;\n  z-index: 20;\n  min-width: 200px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 10px;\n  background: var(--surface);\n  box-shadow: var(--shadow);\n}\n\n.menu {\n  min-width: 160px;\n  padding: 4px;\n}\n\n.menu .btn {\n  width: 100%;\n  justify-content: flex-start;\n}\n\n/* ---- コンパクトレイアウト ---- */\n\n@container (width < 640px) or (height < 480px) {\n  .editor {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'toolbar'\n      'area';\n  }\n\n  .toolbar {\n    gap: 0;\n  }\n\n  .toolbar .separator,\n  .standard-only {\n    display: none !important;\n  }\n\n  .compact-only {\n    display: inline-flex !important;\n  }\n\n  .panel {\n    position: absolute;\n    z-index: 10;\n    inset-block: 52px 0;\n    inset-inline-end: 0;\n    width: min(320px, 100%);\n    border-inline-start: 1px solid var(--border);\n    box-shadow: var(--shadow);\n  }\n\n  .panel:not([data-open]) {\n    display: none;\n  }\n}\n";
-function A() {
+}, A = "\n/* ホスト要素には、利用者のページの CSS(#container > * 等)も当たる。通常の宣言では外側の CSS が\n   優先されるが、!important の宣言は Shadow DOM の内側が優先されるため、すべて !important にする */\n:host {\n  all: initial !important;\n  display: block !important;\n  width: 100% !important;\n  height: 100% !important;\n  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは container から継承する */\n  font-family: inherit !important;\n}\n\n.root {\n  --bg: #f3f3f5;\n  --surface: #ffffff;\n  --text: #1f1f24;\n  --muted: #5f6068;\n  --border: #d0d0d7;\n  --accent: #2563eb;\n  --accent-text: #ffffff;\n  --selected: #dbe6fd;\n  --hover: rgba(0, 0, 0, 0.06);\n  --area: #e2e2e7;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);\n  color-scheme: light;\n  container-type: size;\n  position: relative;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  box-sizing: border-box;\n  color: var(--text);\n  background: var(--bg);\n  font-size: 14px;\n  line-height: 1.4;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.root[data-scheme='dark'] {\n  --bg: #1e1f24;\n  --surface: #2a2b31;\n  --text: #ececf1;\n  --muted: #a3a4ad;\n  --border: #44454e;\n  --accent: #7aa2ff;\n  --accent-text: #10131a;\n  --selected: #2c3a5e;\n  --hover: rgba(255, 255, 255, 0.08);\n  --area: #141518;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n  color-scheme: dark;\n}\n\n@media (prefers-color-scheme: dark) {\n  .root[data-scheme='auto'] {\n    --bg: #1e1f24;\n    --surface: #2a2b31;\n    --text: #ececf1;\n    --muted: #a3a4ad;\n    --border: #44454e;\n    --accent: #7aa2ff;\n    --accent-text: #10131a;\n    --selected: #2c3a5e;\n    --hover: rgba(255, 255, 255, 0.08);\n    --area: #141518;\n    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n    color-scheme: dark;\n  }\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\nbutton,\ninput,\nselect {\n  font: inherit;\n  color: inherit;\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.editor {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: auto minmax(0, 1fr);\n  grid-template-areas:\n    'toolbar toolbar'\n    'area panel';\n}\n\n/* ---- ツールバー ---- */\n\n.toolbar {\n  grid-area: toolbar;\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-height: 52px;\n  padding: 4px;\n  overflow-x: auto;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.toolbar .separator {\n  width: 1px;\n  height: 28px;\n  margin-inline: 4px;\n  background: var(--border);\n  flex: none;\n}\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 8px;\n  background: transparent;\n  cursor: pointer;\n  flex: none;\n}\n\n.btn.icon-only {\n  padding: 0;\n}\n\n.btn:hover:not(:disabled) {\n  background: var(--hover);\n}\n\n.btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.btn[aria-pressed='true'],\n.btn[aria-expanded='true'] {\n  background: var(--selected);\n  color: var(--accent);\n}\n\n.btn svg {\n  width: 22px;\n  height: 22px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.8;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 1px;\n}\n\n.color {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.color input {\n  width: 30px;\n  height: 30px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 50%;\n  background: none;\n  cursor: pointer;\n}\n\n.color input::-webkit-color-swatch-wrapper {\n  padding: 0;\n}\n\n.color input::-webkit-color-swatch {\n  border: 0;\n  border-radius: 50%;\n}\n\n.color input::-moz-color-swatch {\n  border: 0;\n  border-radius: 50%;\n}\n\n.width-value {\n  min-width: 2ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.compact-only {\n  display: none !important;\n}\n\n/* ---- 描画エリア ---- */\n\n.area {\n  grid-area: area;\n  position: relative;\n  overflow: hidden;\n  background: var(--area);\n  touch-action: none;\n}\n\n.area:focus-visible {\n  outline-offset: -2px;\n}\n\n.stage {\n  position: absolute;\n  inset-block-start: 0;\n  left: 0;\n  transform-origin: 0 0;\n  box-shadow: 0 0 0 1px var(--border);\n  /* キャンバスの内容は、右から左の言語でも反転しない */\n  direction: ltr;\n}\n\n/* ---- レイヤーパネル ---- */\n\n.panel {\n  grid-area: panel;\n  display: flex;\n  flex-direction: column;\n  width: 280px;\n  min-height: 0;\n  /* 高さが足りない場合は、一覧を最小の高さまで縮めた上で、パネル全体をスクロールする。\n     下部の操作(不透明度・合成モード等)が、エディタの範囲の外で切れないようにするため */\n  overflow-y: auto;\n  background: var(--surface);\n  border-inline-start: 1px solid var(--border);\n}\n\n.panel-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 44px;\n  padding: 0 4px 0 12px;\n  padding-inline: 12px 4px;\n  border-block-end: 1px solid var(--border);\n}\n\n.panel-header h2 {\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.layer-list {\n  flex: 1 1 auto;\n  min-height: 88px;\n  margin: 0;\n  padding: 4px;\n  overflow-y: auto;\n  list-style: none;\n}\n\n.layer {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  border-radius: 8px;\n}\n\n.layer[data-active] {\n  background: var(--selected);\n}\n\n.layer .visible {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.layer .visible input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.layer .select {\n  flex: 1 1 auto;\n  min-width: 0;\n  justify-content: flex-start;\n  padding-inline: 4px;\n  text-align: start;\n}\n\n.layer .select span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.layer .locked {\n  display: inline-flex;\n  width: 28px;\n  justify-content: center;\n  color: var(--muted);\n  flex: none;\n}\n\n.layer .locked svg {\n  width: 16px;\n  height: 16px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 2;\n}\n\n.layer-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 2px;\n  padding: 4px;\n  border-block-start: 1px solid var(--border);\n}\n\n.layer-props {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.field {\n  display: grid;\n  gap: 4px;\n}\n\n.field-label {\n  display: flex;\n  justify-content: space-between;\n  color: var(--muted);\n}\n\n.field input[type='range'] {\n  width: 100%;\n  min-height: 44px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.field select {\n  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */\n  appearance: none;\n  -webkit-appearance: none;\n  min-height: 44px;\n  padding-block: 0;\n  padding-inline: 8px 28px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background-color: var(--surface);\n  /* 開閉を示す矢印 */\n  background-image:\n    linear-gradient(45deg, transparent 50%, currentColor 50%),\n    linear-gradient(135deg, currentColor 50%, transparent 50%);\n  background-position:\n    calc(100% - 16px) 50%,\n    calc(100% - 11px) 50%;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n}\n\n.root[dir='rtl'] .field select {\n  background-position:\n    11px 50%,\n    16px 50%;\n}\n\n.rename-form {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.rename-form input {\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.rename-buttons {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n.rename-buttons .btn {\n  border: 1px solid var(--border);\n}\n\n.rename-buttons .btn.primary {\n  border-color: var(--accent);\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n/* ---- ポップオーバー・メニュー ---- */\n\n.popup {\n  position: absolute;\n  z-index: 20;\n  min-width: 200px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 10px;\n  background: var(--surface);\n  box-shadow: var(--shadow);\n}\n\n.menu {\n  min-width: 160px;\n  padding: 4px;\n}\n\n.menu .btn {\n  width: 100%;\n  justify-content: flex-start;\n}\n\n/* ---- コンパクトレイアウト ---- */\n\n@container (width < 640px) or (height < 480px) {\n  .editor {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'toolbar'\n      'area';\n  }\n\n  .toolbar {\n    gap: 0;\n  }\n\n  .toolbar .separator,\n  .standard-only {\n    display: none !important;\n  }\n\n  .compact-only {\n    display: inline-flex !important;\n  }\n\n  .panel {\n    position: absolute;\n    z-index: 10;\n    inset-block: 52px 0;\n    inset-inline-end: 0;\n    width: min(320px, 100%);\n    border-inline-start: 1px solid var(--border);\n    box-shadow: var(--shadow);\n  }\n\n  .panel:not([data-open]) {\n    display: none;\n  }\n}\n";
+function j() {
 	let e = new CSSStyleSheet();
-	return e.replaceSync(k), e;
+	return e.replaceSync(A), e;
 }
 // src/editor/Toolbar.ts
-var j = class {
+var M = class e {
 	ctx;
 	el;
 	widthPopover;
@@ -936,19 +954,23 @@ var j = class {
 	#c;
 	#l;
 	#u;
-	#d = document.createElement("canvas").getContext("2d");
+	#d = e.#f();
+	static #f() {
+		let e = document.createElement("canvas");
+		return e.width = 1, e.height = 1, e.getContext("2d", { willReadFrequently: !0 });
+	}
 	constructor(e) {
 		this.ctx = e;
-		let t = () => e.paint79, n = (e, t) => a("button", {
+		let t = () => e.paint79, n = (t, n, r) => u(e.signal, t, n, r), r = (e, t) => a("button", {
 			type: "button",
 			class: `btn icon-only ${e}`
 		}, [s(t)]);
-		this.#n = n("pen", l.pen), this.#r = n("eraser", l.eraser), this.#i = a("input", { type: "color" }), this.#o = a("span", { class: "width-value" }), this.#a = a("button", {
+		this.#n = r("pen", l.pen), this.#r = r("eraser", l.eraser), this.#i = a("input", { type: "color" }), this.#o = a("span", { class: "width-value" }), this.#a = a("button", {
 			type: "button",
 			class: "btn width",
 			"aria-haspopup": "dialog",
 			"aria-expanded": "false"
-		}, [s("M4 7h16M4 12h16M4 17h16"), this.#o]), this.#l = n("undo", l.undo), this.#u = n("redo standard-only", l.redo), this.layersButton = a("button", {
+		}, [s("M4 7h16M4 12h16M4 17h16"), this.#o]), this.#l = r("undo", l.undo), this.#u = r("redo standard-only", l.redo), this.layersButton = a("button", {
 			type: "button",
 			class: "btn icon-only layers compact-only",
 			"aria-haspopup": "dialog",
@@ -997,11 +1019,11 @@ var j = class {
 		}, [a("div", { class: "field" }, [a("span", {
 			class: "field-label",
 			"aria-hidden": "true"
-		}, [a("span", { class: "width-label" }), this.#c]), this.#s])]), this.#n.addEventListener("click", () => t().setTool("pen")), this.#r.addEventListener("click", () => t().setTool("eraser")), this.#i.addEventListener("input", () => t().setColor(this.#i.value)), this.#a.addEventListener("click", () => e.popups.toggle(this.widthPopover, this.#a, { focus: this.#s })), this.#s.addEventListener("input", () => {
+		}, [a("span", { class: "width-label" }), this.#c]), this.#s])]), n(this.#n, "click", () => t().setTool("pen")), n(this.#r, "click", () => t().setTool("eraser")), n(this.#i, "input", () => t().setColor(this.#i.value)), n(this.#a, "click", () => e.popups.toggle(this.widthPopover, this.#a, { focus: this.#s })), n(this.#s, "input", () => {
 			t().setLineWidth(Number(this.#s.value));
-		}), this.el.addEventListener("keydown", (e) => this.#m(e)), this.el.addEventListener("focusin", (e) => {
-			e.target instanceof HTMLElement && this.#f().includes(e.target) && this.#p(e.target);
-		}), this.#l.addEventListener("click", () => t().undo()), this.#u.addEventListener("click", () => t().redo()), this.#e.addEventListener("click", () => e.popups.toggle(this.moreMenu, this.#e, { focus: this.#t })), this.#t.addEventListener("click", () => {
+		}), n(this.el, "keydown", (e) => this.#h(e)), n(this.el, "focusin", (e) => {
+			e.target instanceof HTMLElement && this.#p().includes(e.target) && this.#m(e.target);
+		}), n(this.#l, "click", () => t().undo()), n(this.#u, "click", () => t().redo()), n(this.#e, "click", () => e.popups.toggle(this.moreMenu, this.#e, { focus: this.#t })), n(this.#t, "click", () => {
 			t().redo(), e.popups.close();
 		});
 	}
@@ -1015,45 +1037,51 @@ var j = class {
 	}
 	renderTool() {
 		let e = this.ctx.paint79, t = e.getTool();
-		this.#n.setAttribute("aria-pressed", String(t === "pen")), this.#r.setAttribute("aria-pressed", String(t === "eraser")), this.#i.value = this.#h(e.getColor());
-		let n = String(g(e.getLineWidth()));
+		this.#n.setAttribute("aria-pressed", String(t === "pen")), this.#r.setAttribute("aria-pressed", String(t === "eraser")), this.#i.value = this.#g(e.getColor());
+		let n = String(_(e.getLineWidth()));
 		this.#o.textContent = n, this.#c.textContent = n, this.#s.value !== n && (this.#s.value = n);
 	}
 	renderHistory(e) {
 		let t = this.ctx.paint79;
 		this.#l.disabled = e || !t.canUndo(), this.#u.disabled = e || !t.canRedo(), this.#t.disabled = this.#u.disabled, this.updateRoving();
 	}
-	#f() {
+	#p() {
 		return [...this.el.querySelectorAll("button, input")].filter((e) => !e.disabled && e.getClientRects().length > 0);
 	}
-	#p(e) {
+	#m(e) {
 		for (let t of this.el.querySelectorAll("button, input")) t.tabIndex = t === e ? 0 : -1, t === e ? t.dataset.roving = "" : delete t.dataset.roving;
 	}
 	updateRoving() {
-		let e = this.#f(), t = this.el.querySelector("[data-roving]"), n = t && e.includes(t) ? t : e[0];
-		n && this.#p(n);
+		let e = this.#p(), t = this.el.querySelector("[data-roving]"), n = t && e.includes(t) ? t : e[0];
+		n && this.#m(n);
 	}
-	#m(e) {
-		let t = this.#f(), n = e.target;
+	#h(e) {
+		let t = this.#p(), n = e.target;
 		if (!(n instanceof HTMLElement)) return;
 		let r = t.indexOf(n);
 		if (r < 0) return;
-		let i = getComputedStyle(this.el).direction === "rtl", a = C(r, t.length, e.key, i);
-		a !== null && (e.preventDefault(), this.#p(t[a]), t[a].focus());
+		let i = getComputedStyle(this.el).direction === "rtl", a = w(r, t.length, e.key, i);
+		a !== null && (e.preventDefault(), this.#m(t[a]), t[a].focus());
 	}
-	#h(e) {
+	#g(e) {
 		let t = this.#d;
-		return t ? (t.fillStyle = "#000000", t.fillStyle = e, b(String(t.fillStyle))) : "#000000";
+		if (!t) return "#000000";
+		t.fillStyle = "#000000", t.fillStyle = e;
+		let n = String(t.fillStyle);
+		if (/^(#|rgba?\()/i.test(n)) return x(n);
+		t.clearRect(0, 0, 1, 1), t.fillRect(0, 0, 1, 1);
+		let [r = 0, i = 0, a = 0, o = 0] = t.getImageData(0, 0, 1, 1).data;
+		return o === 0 ? "#000000" : x(`rgb(${r}, ${i}, ${a})`);
 	}
 };
 // src/editor/Paint79Editor.ts
-function M(e) {
+function N(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function N() {
+function P() {
 	return typeof navigator < "u" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 }
-function P(e) {
+function F(e) {
 	return e instanceof HTMLTextAreaElement ? !0 : e instanceof HTMLInputElement ? ![
 		"button",
 		"checkbox",
@@ -1064,12 +1092,12 @@ function P(e) {
 		"reset"
 	].includes(e.type) : e instanceof HTMLElement && e.isContentEditable;
 }
-function F() {
+function I() {
 	let e = typeof navigator < "u" ? navigator.language : "";
 	return e && e.trim() ? r(e) : "en";
 }
 // src/editor.ts
-var I = class {
+var L = class {
 	#e;
 	#t;
 	#n;
@@ -1081,16 +1109,17 @@ var I = class {
 	#c;
 	#l;
 	#u = [];
-	#d;
+	#d = new AbortController();
 	#f;
-	#p = !1;
+	#p;
+	#m = !1;
 	constructor(t, n) {
 		if (!(t instanceof HTMLElement)) throw TypeError("container には HTMLElement を指定してください");
-		if (n ??= {}, !M(n)) throw TypeError("options にはオブジェクトを指定してください");
+		if (n ??= {}, !N(n)) throw TypeError("options にはオブジェクトを指定してください");
 		let { colorScheme: i, ...o } = n;
-		this.#f = i === void 0 ? "auto" : S(i), this.#d = o.locale === void 0 ? F() : r(o.locale), this.#e = document.createElement("paint79-editor");
+		this.#p = i === void 0 ? "auto" : C(i), this.#f = o.locale === void 0 ? I() : r(o.locale), this.#e = document.createElement("paint79-editor");
 		let s = this.#e.attachShadow({ mode: "open" });
-		s.adoptedStyleSheets = [A()];
+		s.adoptedStyleSheets = [j()];
 		let c = a("div", { class: "stage" });
 		this.#r = c, this.#n = a("div", {
 			class: "area",
@@ -1098,55 +1127,56 @@ var I = class {
 			tabindex: 0
 		}, [c]);
 		let l = a("div", { class: "editor" }, [this.#n]);
-		this.#t = a("div", { class: "root" }, [l]), s.appendChild(this.#t), this.#s = new O(this.#t, s);
+		this.#t = a("div", { class: "root" }, [l]), s.appendChild(this.#t), this.#s = new k(this.#t, s);
 		let u = () => this.#o, d = {
 			get paint79() {
 				return u();
 			},
 			popups: this.#s,
-			t: this.#m
+			signal: this.#d.signal,
+			t: this.#h
 		};
-		this.#c = new j(d), this.#l = new T(d), l.prepend(this.#c.el), l.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.moreMenu), this.#C(), t.appendChild(this.#e);
+		this.#c = new M(d), this.#l = new E(d), l.prepend(this.#c.el), l.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.moreMenu), this.#w(), t.appendChild(this.#e);
 		try {
 			this.#o = new e(c, {
 				...o,
-				width: o.width ?? (this.#n.clientWidth || 300),
-				height: o.height ?? (this.#n.clientHeight || 150),
-				locale: this.#d
+				width: o.width === void 0 ? this.#n.clientWidth || 300 : o.width,
+				height: o.height === void 0 ? this.#n.clientHeight || 150 : o.height,
+				locale: this.#f
 			});
 		} catch (e) {
 			throw this.#e.remove(), e;
 		}
-		this.#S(), this.#h(), this.#y(), this.#_(), this.#v(), this.#i = new ResizeObserver(() => {
-			this.#_(), this.#v();
+		this.#C(), this.#g(), this.#b(), this.#v(), this.#y(), this.#i = new ResizeObserver(() => {
+			this.#v(), this.#y();
 		}), this.#i.observe(this.#t), this.#i.observe(this.#n);
 	}
 	getPaint79() {
-		return this.#x(), this.#o;
+		return this.#S(), this.#o;
 	}
 	setLocale(e) {
-		this.#x(), this.#d = r(e), this.#o.setLocale(this.#d), this.#S();
+		this.#S(), this.#f = r(e), this.#o.setLocale(this.#f), this.#C();
 	}
 	getLocale() {
-		return this.#x(), this.#d;
+		return this.#S(), this.#f;
 	}
 	setColorScheme(e) {
-		this.#x(), this.#f = S(e, "scheme"), this.#C();
+		this.#S(), this.#p = C(e, "scheme"), this.#w();
 	}
 	getColorScheme() {
-		return this.#x(), this.#f;
+		return this.#S(), this.#p;
 	}
 	destroy() {
-		if (!this.#p) {
-			this.#p = !0, this.#u.forEach((e) => e()), this.#u.length = 0, this.#i.disconnect();
+		if (!this.#m) {
+			this.#m = !0, this.#u.forEach((e) => e()), this.#u.length = 0, this.#d.abort(), this.#i.disconnect();
 			try {
 				this.#o.destroy();
 			} catch {}
 			this.#e.remove();
 		}
 	}
-	#m = (e, t) => D(this.#d, e, t);
-	#h() {
+	#h = (e, t) => O(this.#f, e, t);
+	#g() {
 		let e = this.#o, t = (t, n) => {
 			e.on(t, n), this.#u.push(() => {
 				try {
@@ -1154,20 +1184,24 @@ var I = class {
 				} catch {}
 			});
 		};
-		t("toolchange", () => this.#c.renderTool()), t("historychange", () => this.#b()), t("layerchange", () => this.#l.render()), t("readonlychange", () => this.#y()), t("change", () => this.#v());
+		t("toolchange", () => this.#c.renderTool()), t("historychange", () => this.#x()), t("layerchange", () => this.#l.render()), t("readonlychange", () => this.#b()), t("change", () => this.#y());
 		let n = (e, t, n, r = !1) => {
 			e.addEventListener(t, n, r), this.#u.push(() => e.removeEventListener(t, n, r));
 		};
 		n(this.#t, "pointerdown", (e) => {
 			let t = e.composedPath()[0];
 			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault());
-		}, !0), n(this.#n, "pointerdown", () => this.#n.focus({ preventScroll: !0 })), n(this.#t, "keydown", (e) => this.#g(e)), n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
+		}, !0);
+		let r = this.#e.ownerDocument, i = (e) => {
+			e.composedPath().includes(this.#e) || this.#s.close();
+		};
+		r.addEventListener("pointerdown", i, !0), this.#u.push(() => r.removeEventListener("pointerdown", i, !0)), n(this.#n, "pointerdown", () => this.#n.focus({ preventScroll: !0 })), n(this.#t, "keydown", (e) => this.#_(e)), n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
 			anchored: !1,
 			focus: this.#l.firstFocusable()
 		})), n(this.#l.closeButton, "click", () => this.#s.close());
 	}
-	#g(e) {
-		let t = m({
+	#_(e) {
+		let t = h({
 			key: e.key,
 			code: e.code,
 			ctrlKey: e.ctrlKey,
@@ -1175,8 +1209,8 @@ var I = class {
 			shiftKey: e.shiftKey,
 			altKey: e.altKey,
 			isComposing: e.isComposing,
-			inTextField: P(e.composedPath()[0])
-		}, N());
+			inTextField: F(e.composedPath()[0])
+		}, P());
 		if (t === "escape") {
 			if (!this.#s.current) return;
 			e.preventDefault(), this.#s.close();
@@ -1192,40 +1226,40 @@ var I = class {
 			t[e.shiftKey ? r <= 0 ? t.length - 1 : r - 1 : r < 0 || r === t.length - 1 ? 0 : r + 1].focus();
 		}
 	}
-	#_() {
-		let e = d(this.#t.clientWidth, this.#t.clientHeight);
-		if (e === this.#a && this.#t.dataset.layout) return;
-		this.#a = e, this.#t.dataset.layout = e, this.#s.close({ restoreFocus: !1 });
-		let t = this.#l.el;
-		this.#c.updateRoving(), e === "compact" ? (t.setAttribute("role", "dialog"), t.setAttribute("aria-modal", "true")) : (t.removeAttribute("role"), t.removeAttribute("aria-modal"));
-	}
 	#v() {
+		let e = getComputedStyle(this.#t), t = f(parseFloat(e.width) || 0, parseFloat(e.height) || 0);
+		if (t === this.#a && this.#t.dataset.layout) return;
+		this.#a = t, this.#t.dataset.layout = t, this.#s.close({ restoreFocus: !1 });
+		let n = this.#l.el;
+		this.#c.updateRoving(), t === "compact" ? (n.setAttribute("role", "dialog"), n.setAttribute("aria-modal", "true")) : (n.removeAttribute("role"), n.removeAttribute("aria-modal"));
+	}
+	#y() {
 		let e;
 		try {
 			e = this.#o.getCanvas();
 		} catch {
 			return;
 		}
-		let t = parseFloat(e.style.width), n = parseFloat(e.style.height), r = this.#n.clientWidth, i = this.#n.clientHeight, a = f(r, i, t, n), o = this.#r.style;
+		let t = parseFloat(e.style.width), n = parseFloat(e.style.height), r = this.#n.clientWidth, i = this.#n.clientHeight, a = p(r, i, t, n), o = this.#r.style;
 		o.transform = `scale(${a})`, o.left = `${(r - t * a) / 2}px`, o.top = `${(i - n * a) / 2}px`;
 	}
-	#y() {
-		this.#c.renderTool(), this.#l.render(), this.#b();
-	}
 	#b() {
-		this.#c.renderHistory(this.#o.isReadOnly());
+		this.#c.renderTool(), this.#l.render(), this.#x();
 	}
 	#x() {
-		if (this.#p) throw Error("この Paint79Editor インスタンスは destroy() 済みです");
+		this.#c.renderHistory(this.#o.isReadOnly());
 	}
 	#S() {
-		let e = this.#d;
-		this.#t.lang = e, this.#t.dir = i(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", D(e, "drawingArea")), this.#c.applyLocale(), this.#l.applyLocale();
+		if (this.#m) throw Error("この Paint79Editor インスタンスは destroy() 済みです");
 	}
 	#C() {
-		this.#t.dataset.scheme = this.#f;
+		let e = this.#f;
+		this.#t.lang = e, this.#t.dir = i(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", O(e, "drawingArea")), this.#c.applyLocale(), this.#l.applyLocale();
+	}
+	#w() {
+		this.#t.dataset.scheme = this.#p;
 	}
 };
-export { I as default };
+export { L as default };
 
 //# sourceMappingURL=paint79-editor.mjs.map

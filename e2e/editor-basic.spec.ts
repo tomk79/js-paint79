@@ -90,12 +90,24 @@ test.describe('コンストラクタ', () => {
           run(() => new window.Paint79Editor(div, { locale: '' })),
           run(() => new window.Paint79Editor(div, { lineWidth: 0 })),
           run(() => new window.Paint79Editor(div, 'x' as never)),
+          // null は省略として扱わず、Paint79 の検証に従う(docs/specs/api.md の「引数の検証」)
+          run(() => new window.Paint79Editor(div, { width: null as never })),
+          run(() => new window.Paint79Editor(div, { height: null as never })),
         ],
         children: div.children.length,
       };
     });
     expect(r).toEqual({
-      names: ['TypeError', 'TypeError', 'RangeError', 'RangeError', 'RangeError', 'TypeError'],
+      names: [
+        'TypeError',
+        'TypeError',
+        'RangeError',
+        'RangeError',
+        'RangeError',
+        'TypeError',
+        'TypeError',
+        'TypeError',
+      ],
       children: 0,
     });
   });
@@ -156,6 +168,30 @@ test.describe('destroy', () => {
       ];
     });
     expect(r).toEqual(['Error', 'Error', 'Error', 'Error', 'Error', 'no error']);
+  });
+
+  test('UI の部品に登録したイベントリスナーも解放する', async ({ page }) => {
+    await setupEditor(page);
+    const errors = await page.evaluate(() => {
+      // 開いた Shadow DOM の要素の参照は、破棄した後も利用者の手元に残りうる
+      const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+      const controls = [
+        ...root.querySelectorAll<HTMLElement>('button, input, select, form, [role]'),
+      ];
+      window.editor.destroy();
+      const errors: string[] = [];
+      const onError = (e: ErrorEvent) => errors.push(String(e.message));
+      window.addEventListener('error', onError);
+      for (const el of controls) {
+        for (const type of ['click', 'input', 'change', 'submit', 'focusin']) {
+          el.dispatchEvent(new Event(type, { bubbles: true }));
+        }
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      }
+      window.removeEventListener('error', onError);
+      return errors;
+    });
+    expect(errors).toEqual([]);
   });
 
   test('内部の Paint79 を直接破棄した後でも、例外を投げずに破棄する', async ({ page }) => {

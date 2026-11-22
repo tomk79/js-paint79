@@ -1,3 +1,8 @@
+/**
+ * レイヤーパネルで選べる合成モード(docs/specs/api.md で定義された 6 種類)。
+ * ファイル形式の内部の定数に依存せず、公開されている型で値を制約する
+ */
+export declare const BLEND_MODE_OPTIONS: readonly ["normal", "multiply", "screen", "overlay", "darken", "lighten"];
 export type LayoutMode = 'standard' | 'compact';
 /** 標準レイアウトにする最小の大きさ(CSS のコンテナクエリと同じ値にすること) */
 export declare const STANDARD_MIN_WIDTH = 640;

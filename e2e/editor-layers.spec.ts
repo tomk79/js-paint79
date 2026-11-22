@@ -1,5 +1,6 @@
 // Paint79Editor のレイヤーパネル(docs/specs/editor.md の「レイヤーパネル」)
 import { expect, test, type Page } from '@playwright/test';
+import type * as PngModule from '../src/format/png';
 import { setupEditor } from './helpers/editor';
 
 const panel = (page: Page) => page.getByRole('region', { name: 'レイヤー' });
@@ -30,6 +31,46 @@ test.describe('一覧', () => {
     await button(page, '線画').click();
     expect(await activeName(page)).toBe('線画');
     await expect(button(page, '線画')).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('キーボードで選ぶと、組み立て直した後も同じ項目にフォーカスを残す(ID に : を含む場合も)', async ({
+    page,
+  }) => {
+    // レイヤー ID は、Paint79 PNG のヘッダーの任意の文字列(docs/specs/file-format.md)。
+    // 書き出した Paint79 PNG のレイヤー ID を、同じ長さの ID に書き換えて読み込む
+    await page.evaluate(async () => {
+      const p = window.paint79;
+      p.addLayer({ name: '線画' });
+      const png: typeof PngModule = await import('/src/format/png.ts' as string);
+      const bytes = new Uint8Array(await (await p.exportPNG()).arrayBuffer());
+      const out: number[] = [...png.PNG_SIGNATURE];
+      for (const c of png.readChunks(bytes)) {
+        let data = c.data;
+        if (c.type === 'paNT') {
+          const len = new DataView(data.buffer, data.byteOffset).getUint32(12);
+          const json = new TextDecoder()
+            .decode(data.subarray(16, 16 + len))
+            .replaceAll('"layer-2"', '"layer:2"');
+          data = new Uint8Array(data);
+          data.set(new TextEncoder().encode(json), 16);
+        }
+        out.push(...png.buildChunk(c.type, data));
+      }
+      await p.open(new Uint8Array(out));
+    });
+    expect(await page.evaluate(() => window.paint79.getLayers().map((l) => l.id))).toEqual([
+      'layer-1',
+      'layer:2',
+    ]);
+    await button(page, 'レイヤー 1').focus();
+    await page.keyboard.press('Enter');
+    expect(await activeName(page)).toBe('レイヤー 1');
+    await expect(button(page, 'レイヤー 1')).toBeFocused();
+    // WebKit は Tab でボタンにフォーカスを移さないため、focus() で移す
+    await button(page, '線画').focus();
+    await page.keyboard.press('Enter');
+    expect(await activeName(page)).toBe('線画');
+    await expect(button(page, '線画')).toBeFocused();
   });
 
   test('表示・非表示を切り替える', async ({ page }) => {

@@ -200,4 +200,35 @@ test.describe('表示の独立性', () => {
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).not.toBe('rgb(255, 0, 0)');
   });
+
+  test('親要素の子を対象にする利用者のページの CSS も、エディタの大きさ・継承される値に影響しない', async ({
+    page,
+  }) => {
+    await setupEditor(page);
+    await page.addStyleTag({
+      content: `#editor-area > * {
+        display: inline; width: 50%; height: 50%; margin: 10px;
+        font-size: 40px; color: rgb(255, 0, 0); font-family: monospace;
+      }`,
+    });
+    const r = await page.evaluate(() => {
+      const host = document.getElementById('editor-area')!.firstElementChild!;
+      const rect = host.getBoundingClientRect();
+      const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+      const s = getComputedStyle(root.querySelector('button')!);
+      return {
+        rect: [rect.x, rect.y, rect.width, rect.height],
+        fontSize: s.fontSize === '40px',
+        color: s.color === 'rgb(255, 0, 0)',
+        fontFamily: s.fontFamily,
+      };
+    });
+    expect(r).toEqual({
+      rect: [0, 0, 800, 600],
+      fontSize: false,
+      color: false,
+      // 書体は、親要素(テスト用ページでは serif)から継承する
+      fontFamily: 'serif',
+    });
+  });
 });

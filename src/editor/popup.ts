@@ -68,14 +68,15 @@ export class PopupController {
   }
 
   /**
-   * 外を押したときに閉じる。押したのが描画エリアであれば、ストロークを開始させないため true を返す
-   * (呼び出し側でイベントの伝播を止める)
+   * 外を押したときに閉じ、開く前にフォーカスがあった要素へ戻す(押した先がフォーカスを受け取る要素で
+   * あれば、ブラウザの既定の動作でそちらに移る)。押したのが描画エリアであれば、ストロークを開始させない
+   * ため true を返す(呼び出し側でイベントの伝播を止める)
    */
   handlePointerDown(target: Node, area: HTMLElement): boolean {
     const c = this.#current;
     if (!c) return false;
     if (c.el.contains(target) || c.trigger.contains(target)) return false;
-    this.close({ restoreFocus: false });
+    this.close();
     return area.contains(target);
   }
 

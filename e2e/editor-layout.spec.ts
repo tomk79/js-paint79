@@ -54,6 +54,18 @@ test.describe('レイアウトの切り替え', () => {
     await expect(page.getByRole('region', { name: 'レイヤー' })).toBeVisible();
   });
 
+  test('判定の境界: 端数のある大きさでも、表示と操作のレイアウトが一致する', async ({ page }) => {
+    for (const size of [
+      { width: 639.6, height: 600 },
+      { width: 800, height: 479.6 },
+    ]) {
+      await setupEditor(page, {}, size);
+      // コンパクトレイアウトの表示で、重ねて開いたパネルをモーダルなダイアログとして扱う
+      await toolbar(page).getByRole('button', { name: 'レイヤー', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'レイヤー' })).toBeVisible();
+    }
+  });
+
   test('ウィンドウではなく、親要素の大きさで判定する', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await setupEditor(page, {}, COMPACT);

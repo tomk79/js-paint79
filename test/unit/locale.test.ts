@@ -30,6 +30,19 @@ describe('resolveLocale', () => {
     expect(resolveLocale('zh-Hant-CN')).toBe('zh-TW');
   });
 
+  test('中国語の文字サブタグ・地域サブタグは、その位置にあるものだけで判定する', () => {
+    // 拡張言語サブタグの後の文字・地域サブタグ
+    expect(resolveLocale('zh-yue-HK')).toBe('zh-TW');
+    expect(resolveLocale('zh-cmn-Hant')).toBe('zh-TW');
+    expect(resolveLocale('zh-Latn-TW')).toBe('zh-TW');
+    // 拡張・私用サブタグの中の値は、文字・地域サブタグではない
+    expect(resolveLocale('zh-Hans-CN-x-tw')).toBe('zh-CN');
+    expect(resolveLocale('zh-CN-u-rg-hkzzzz')).toBe('zh-CN');
+    expect(resolveLocale('zh-x-hant')).toBe('zh-CN');
+    // 文字サブタグの位置にない Hant、地域サブタグの位置にない TW
+    expect(resolveLocale('zh-CN-hant')).toBe('zh-CN');
+  });
+
   test('大文字・小文字を区別せず、前後の空白を無視し、区切りに _ も使える', () => {
     expect(resolveLocale(' JA ')).toBe('ja');
     expect(resolveLocale('zh_tw')).toBe('zh-TW');

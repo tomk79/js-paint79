@@ -1,6 +1,6 @@
 // ツールバー(DOM 依存)。仕様: docs/specs/editor.md の「ツールバー」
 import type Paint79 from '../index.js';
-import { find, h, icon, ICONS } from './dom.js';
+import { find, h, icon, ICONS, listen } from './dom.js';
 import {
   displayLineWidth,
   hexColor,
@@ -14,6 +14,8 @@ import type { PopupController } from './popup.js';
 export interface ToolbarContext {
   paint79: Paint79;
   popups: PopupController;
+  /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
+  signal: AbortSignal;
   t: (key: MessageKey, params?: Record<string, string>) => string;
 }
 
@@ -36,11 +38,23 @@ export class Toolbar {
   readonly #undo: HTMLButtonElement;
   readonly #redo: HTMLButtonElement;
   /** 色を #rrggbb にするために、ブラウザに CSS カラーを正規化させる */
-  readonly #probe = document.createElement('canvas').getContext('2d');
+  readonly #probe = Toolbar.#createProbe();
+
+  static #createProbe(): CanvasRenderingContext2D | null {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    return canvas.getContext('2d', { willReadFrequently: true });
+  }
 
   constructor(private readonly ctx: ToolbarContext) {
     // Paint79 は、この部品を作った後に作られるため、操作のたびに参照する
     const p = () => ctx.paint79;
+    const on = <K extends keyof HTMLElementEventMap>(
+      el: HTMLElement,
+      type: K,
+      fn: (e: HTMLElementEventMap[K]) => void,
+    ) => listen(ctx.signal, el, type, fn);
     const iconButton = (name: string, d: string) =>
       h('button', { type: 'button', class: `btn icon-only ${name}` }, [icon(d)]);
 
@@ -114,26 +128,26 @@ export class Toolbar {
       ]),
     ]);
 
-    this.#pen.addEventListener('click', () => p().setTool('pen'));
-    this.#eraser.addEventListener('click', () => p().setTool('eraser'));
-    this.#color.addEventListener('input', () => p().setColor(this.#color.value));
-    this.#widthButton.addEventListener('click', () =>
+    on(this.#pen, 'click', () => p().setTool('pen'));
+    on(this.#eraser, 'click', () => p().setTool('eraser'));
+    on(this.#color, 'input', () => p().setColor(this.#color.value));
+    on(this.#widthButton, 'click', () =>
       ctx.popups.toggle(this.widthPopover, this.#widthButton, { focus: this.#widthSlider }),
     );
-    this.#widthSlider.addEventListener('input', () => {
+    on(this.#widthSlider, 'input', () => {
       p().setLineWidth(Number(this.#widthSlider.value));
     });
     // ツールバーの中で Tab で止まる項目を 1 つにし、項目間は矢印キーで移動する(roving tabindex)
-    this.el.addEventListener('keydown', (e) => this.#onKeyDown(e));
-    this.el.addEventListener('focusin', (e) => {
+    on(this.el, 'keydown', (e) => this.#onKeyDown(e));
+    on(this.el, 'focusin', (e) => {
       if (e.target instanceof HTMLElement && this.#items().includes(e.target)) this.#rove(e.target);
     });
-    this.#undo.addEventListener('click', () => p().undo());
-    this.#redo.addEventListener('click', () => p().redo());
-    this.#more.addEventListener('click', () =>
+    on(this.#undo, 'click', () => p().undo());
+    on(this.#redo, 'click', () => p().redo());
+    on(this.#more, 'click', () =>
       ctx.popups.toggle(this.moreMenu, this.#more, { focus: this.#menuRedo }),
     );
-    this.#menuRedo.addEventListener('click', () => {
+    on(this.#menuRedo, 'click', () => {
       p().redo();
       ctx.popups.close();
     });
@@ -228,6 +242,13 @@ export class Toolbar {
     if (!probe) return '#000000';
     probe.fillStyle = '#000000';
     probe.fillStyle = color;
-    return hexColor(String(probe.fillStyle));
+    const normalized = String(probe.fillStyle);
+    if (/^(#|rgba?\()/i.test(normalized)) return hexColor(normalized);
+    // ブラウザによっては、広色域や他の色空間の色(color(display-p3 …)、oklch() 等)を指定した形式のまま
+    // 直列化する。その場合は、sRGB のキャンバスに塗って、変換された画素の値を読む
+    probe.clearRect(0, 0, 1, 1);
+    probe.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0, a = 0] = probe.getImageData(0, 0, 1, 1).data;
+    return a === 0 ? '#000000' : hexColor(`rgb(${r}, ${g}, ${b})`);
   }
 }

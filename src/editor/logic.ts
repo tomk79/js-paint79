@@ -1,5 +1,20 @@
 // Paint79Editor の判断ロジック(DOM 非依存)
 // 仕様: docs/specs/editor.md
+import type { BlendMode } from '../index.js';
+
+/**
+ * レイヤーパネルで選べる合成モード(docs/specs/api.md で定義された 6 種類)。
+ * ファイル形式の内部の定数に依存せず、公開されている型で値を制約する
+ */
+export const BLEND_MODE_OPTIONS = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+] as const satisfies readonly BlendMode[];
+
 export type LayoutMode = 'standard' | 'compact';
 
 /** 標準レイアウトにする最小の大きさ(CSS のコンテナクエリと同じ値にすること) */

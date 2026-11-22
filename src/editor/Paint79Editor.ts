@@ -63,6 +63,8 @@ export default class Paint79Editor {
   readonly #panel: LayerPanel;
   /** 登録したイベントリスナー(内部の Paint79 と DOM)の解除 */
   readonly #unbind: (() => void)[] = [];
+  /** UI の部品が登録したイベントリスナーを、destroy() でまとめて解除する */
+  readonly #abort = new AbortController();
   #locale: Locale;
   #colorScheme: ColorScheme;
   #destroyed = false;
@@ -97,6 +99,7 @@ export default class Paint79Editor {
         return paint79();
       },
       popups: this.#popups,
+      signal: this.#abort.signal,
       t: this.#t,
     };
     this.#toolbar = new Toolbar(ctx);
@@ -110,9 +113,12 @@ export default class Paint79Editor {
     try {
       this.#paint79 = new Paint79(stage, {
         ...paintOptions,
-        // 描画エリアの大きさは、エディタを DOM に追加した後でなければ求められない
-        width: paintOptions.width ?? (this.#area.clientWidth || 300),
-        height: paintOptions.height ?? (this.#area.clientHeight || 150),
+        // 描画エリアの大きさは、エディタを DOM に追加した後でなければ求められない。
+        // 省略された場合(undefined)だけ補い、null 等の不正な値は Paint79 の検証に任せる
+        width:
+          paintOptions.width === undefined ? this.#area.clientWidth || 300 : paintOptions.width,
+        height:
+          paintOptions.height === undefined ? this.#area.clientHeight || 150 : paintOptions.height,
         locale: this.#locale,
       });
     } catch (e) {
@@ -167,6 +173,7 @@ export default class Paint79Editor {
     this.#destroyed = true;
     this.#unbind.forEach((fn) => fn());
     this.#unbind.length = 0;
+    this.#abort.abort();
     this.#resizeObserver.disconnect();
     try {
       this.#paint79.destroy();
@@ -221,6 +228,13 @@ export default class Paint79Editor {
       },
       true,
     );
+    // エディタの外を押した場合も閉じる(押した先へのフォーカスの移動は、ブラウザの既定の動作に任せる)
+    const doc = this.#host.ownerDocument;
+    const onDocumentPointerDown = (e: PointerEvent) => {
+      if (!e.composedPath().includes(this.#host)) this.#popups.close();
+    };
+    doc.addEventListener('pointerdown', onDocumentPointerDown, true);
+    this.#unbind.push(() => doc.removeEventListener('pointerdown', onDocumentPointerDown, true));
     // 描画エリアを押したら、描画エリアにフォーカスを移す(Paint79 が既定の動作を抑止するため)
     listen(this.#area, 'pointerdown', () => this.#area.focus({ preventScroll: true }));
     listen(this.#root, 'keydown', (e) => this.#onKeyDown(e));
@@ -285,7 +299,10 @@ export default class Paint79Editor {
 
   /** レイアウトを判定し、レイアウトによって異なる振る舞いを切り替える */
   #updateLayout(): void {
-    const next = layoutMode(this.#root.clientWidth, this.#root.clientHeight);
+    // コンテナクエリは端数を含む大きさで判定するため、整数に丸められる clientWidth 等ではなく、
+    // 計算済みの値を使う(丸めると、境界付近で CSS の表示と、ここでの判定が食い違う)
+    const style = getComputedStyle(this.#root);
+    const next = layoutMode(parseFloat(style.width) || 0, parseFloat(style.height) || 0);
     if (next === this.#layout && this.#root.dataset.layout) return;
     this.#layout = next;
     this.#root.dataset.layout = next;

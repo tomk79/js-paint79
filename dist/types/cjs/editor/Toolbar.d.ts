@@ -4,6 +4,8 @@ import type { PopupController } from './popup.js';
 export interface ToolbarContext {
     paint79: Paint79;
     popups: PopupController;
+    /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
+    signal: AbortSignal;
     t: (key: MessageKey, params?: Record<string, string>) => string;
 }
 export declare class Toolbar {

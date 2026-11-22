@@ -1,13 +1,15 @@
 // Paint79Editor のスタイル。Shadow DOM の中にだけ適用する(docs/specs/editor.md の「表示の独立性」)。
 // コンテナクエリの値は logic.ts の STANDARD_MIN_WIDTH / STANDARD_MIN_HEIGHT と同じにすること
 export const CSS = `
+/* ホスト要素には、利用者のページの CSS(#container > * 等)も当たる。通常の宣言では外側の CSS が
+   優先されるが、!important の宣言は Shadow DOM の内側が優先されるため、すべて !important にする */
 :host {
-  all: initial;
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは継承する */
-  font-family: inherit;
+  all: initial !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは container から継承する */
+  font-family: inherit !important;
 }
 
 .root {
@@ -242,6 +244,9 @@ select {
   flex-direction: column;
   width: 280px;
   min-height: 0;
+  /* 高さが足りない場合は、一覧を最小の高さまで縮めた上で、パネル全体をスクロールする。
+     下部の操作(不透明度・合成モード等)が、エディタの範囲の外で切れないようにするため */
+  overflow-y: auto;
   background: var(--surface);
   border-inline-start: 1px solid var(--border);
 }

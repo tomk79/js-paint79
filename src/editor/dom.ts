@@ -55,3 +55,14 @@ export const ICONS = {
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
   close: 'M6 6l12 12M18 6L6 18',
 } as const;
+
+/** 部品のイベントリスナーを登録する。エディタの destroy() で signal を中断すると、まとめて解除される */
+export function listen<K extends keyof HTMLElementEventMap>(
+  signal: AbortSignal,
+  el: HTMLElement,
+  type: K,
+  fn: (e: HTMLElementEventMap[K]) => void,
+  capture = false,
+): void {
+  el.addEventListener(type, fn, { signal, capture });
+}

@@ -24,8 +24,14 @@ export type Locale = (typeof LOCALES)[number];
 export function resolveLocale(tag: string): Locale {
   const [primary = '', ...rest] = tag.trim().toLowerCase().split(/[-_]/);
   if (primary === 'zh') {
-    // 繁体字を使う地域・文字の指定があれば繁体字、それ以外は簡体字とする
-    const traditional = rest.some((s) => s === 'hant' || s === 'tw' || s === 'hk' || s === 'mo');
+    // 繁体字を使う地域・文字の指定があれば繁体字、それ以外は簡体字とする。
+    // BCP 47 の並び(言語-拡張言語-文字-地域-…)に従い、文字・地域サブタグの位置にあるものだけを見る。
+    // 拡張・私用サブタグ(x-tw 等)の中の値を、地域と取り違えないため
+    let i = 0;
+    while (i < 3 && /^[a-z]{3}$/.test(rest[i] ?? '')) i++; // 拡張言語サブタグ(最大 3 つ)
+    const script = /^[a-z]{4}$/.test(rest[i] ?? '') ? rest[i++] : undefined;
+    const region = /^([a-z]{2}|\d{3})$/.test(rest[i] ?? '') ? rest[i] : undefined;
+    const traditional = script === 'hant' || region === 'tw' || region === 'hk' || region === 'mo';
     return traditional ? 'zh-TW' : 'zh-CN';
   }
   return LOCALES.find((l) => l === primary) ?? 'en';

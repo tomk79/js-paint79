@@ -71,6 +71,42 @@ test.describe('レイヤーパネル', () => {
     expectColor(await pixel(page, 100, 50), WHITE);
     expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
   });
+
+  test('パネルの外(描画エリア)を押して閉じたときも、開く前の要素にフォーカスを戻す', async ({
+    page,
+  }) => {
+    await layersButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    // 合成イベントではフォーカスが移らないため、実際のマウス入力で押す
+    const box = (await page.getByRole('group', { name: '描画エリア' }).boundingBox())!;
+    await page.mouse.click(box.x + 20, box.y + box.height - 20);
+    await expect(dialog(page)).toBeHidden();
+    await expect(layersButton(page)).toBeFocused();
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
+  });
+
+  test('高さが低い場合は、パネルをスクロールして最下部の操作まで届く', async ({ page }) => {
+    const size = { width: 360, height: 240 };
+    await resizeContainer(page, size);
+    await layersButton(page).click();
+    const blend = dialog(page).getByRole('combobox', { name: '合成モード' });
+    // 合成モードはパネルの最下部にあり、初めはエディタの範囲の外にある
+    const bottom = () => blend.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await bottom()).toBeGreaterThan(size.height);
+    const box = (await dialog(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 1000);
+    await expect.poll(bottom).toBeLessThanOrEqual(size.height);
+    await blend.selectOption('multiply');
+    expect(await page.evaluate(() => window.paint79.getLayers()[0]!.blendMode)).toBe('multiply');
+  });
+
+  test('エディタの外を押しても閉じる', async ({ page }) => {
+    await layersButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.mouse.click(COMPACT.width + 100, 100);
+    await expect(dialog(page)).toBeHidden();
+  });
 });
 
 test.describe('その他メニュー', () => {

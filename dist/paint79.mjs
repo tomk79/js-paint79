@@ -13348,7 +13348,13 @@ var gt = [
 ];
 function _t(e) {
 	let [t = "", ...n] = e.trim().toLowerCase().split(/[-_]/);
-	return t === "zh" ? n.some((e) => e === "hant" || e === "tw" || e === "hk" || e === "mo") ? "zh-TW" : "zh-CN" : gt.find((e) => e === t) ?? "en";
+	if (t === "zh") {
+		let e = 0;
+		for (; e < 3 && /^[a-z]{3}$/.test(n[e] ?? "");) e++;
+		let t = /^[a-z]{4}$/.test(n[e] ?? "") ? n[e++] : void 0, r = /^([a-z]{2}|\d{3})$/.test(n[e] ?? "") ? n[e] : void 0;
+		return t === "hant" || r === "tw" || r === "hk" || r === "mo" ? "zh-TW" : "zh-CN";
+	}
+	return gt.find((e) => e === t) ?? "en";
 }
 function vt(e, t = "locale") {
 	if (typeof e != "string") throw TypeError(`${t} には文字列を指定してください`);

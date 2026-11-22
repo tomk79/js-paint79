@@ -2,6 +2,8 @@ import type Paint79 from '../index.js';
 import type { MessageKey } from './messages.js';
 export interface LayerPanelContext {
     paint79: Paint79;
+    /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
+    signal: AbortSignal;
     t: (key: MessageKey, params?: Record<string, string>) => string;
 }
 export declare class LayerPanel {

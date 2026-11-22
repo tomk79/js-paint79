@@ -43,6 +43,24 @@ test('#rrggbb で表せない描画色は、透明度を除いた近似色を表
   expect(await page.evaluate(() => window.paint79.getColor())).toBe('blue');
 });
 
+test('広色域・他の色空間の描画色も、sRGB の近似色を表示する', async ({ page }) => {
+  // ブラウザによっては、これらの色を rgb() ではなく指定した形式のまま直列化する
+  const cases: [string, [number, number, number]][] = [
+    ['color(display-p3 1 0 0)', [255, 0, 0]],
+    ['oklch(0.6 0.2 30 / 0.5)', [0xde, 0x3e, 0x2d]],
+  ];
+  for (const [css, [r, g, b]] of cases) {
+    await page.evaluate((c) => window.paint79.setColor(c), css);
+    const value = await page.getByLabel('描画色').inputValue();
+    const rgb = [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+    // 色空間の変換の誤差を許容する
+    expect(Math.abs(rgb[0]! - r), `${css}: ${value}`).toBeLessThanOrEqual(8);
+    expect(Math.abs(rgb[1]! - g), `${css}: ${value}`).toBeLessThanOrEqual(8);
+    expect(Math.abs(rgb[2]! - b), `${css}: ${value}`).toBeLessThanOrEqual(8);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe(css);
+  }
+});
+
 test('線の太さは、ボタンで開くポップオーバーで選ぶ。ボタンには現在の値を表示する', async ({
   page,
 }) => {
