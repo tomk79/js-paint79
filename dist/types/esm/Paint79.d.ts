@@ -1,3 +1,4 @@
+import { type Locale } from './model/locale.js';
 import type { AddLayerOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, Tool } from './types.js';
 export default class Paint79 {
     #private;
@@ -11,6 +12,9 @@ export default class Paint79 {
     setLineWidth(width: number): void;
     getLineWidth(): number;
     setReadOnly(flag: boolean): void;
+    isReadOnly(): boolean;
+    setLocale(locale: string): void;
+    getLocale(): Locale;
     getLayers(): LayerInfo[];
     getLayer(layerId: string): LayerInfo | null;
     addLayer(options?: AddLayerOptions): string;

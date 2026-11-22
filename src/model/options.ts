@@ -1,6 +1,7 @@
 // オプションと引数の検証(DOM 非依存)
 // 仕様: docs/specs/api.md の「オプション」「引数の検証」
 import { BLEND_MODES, type BlendMode } from '../format/paint79-chunk.js';
+import { validateLocale, type Locale } from './locale.js';
 
 export const TOOLS = ['pen', 'eraser'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -21,9 +22,10 @@ export interface Paint79Options {
   historyLimit?: number;
   pixelRatio?: number;
   readOnly?: boolean;
+  locale?: string;
 }
 
-export type ResolvedOptions = Required<Paint79Options>;
+export type ResolvedOptions = Required<Omit<Paint79Options, 'locale'>> & { locale: Locale };
 
 export interface OptionsEnvironment {
   containerWidth: number;
@@ -143,6 +145,8 @@ export function normalizeOptions(input: unknown, env: OptionsEnvironment): Resol
         ? env.devicePixelRatio
         : 1,
     readOnly: given('readOnly') ? validateBoolean(o.readOnly, 'readOnly') : false,
+    // 0.1.0 と同じ既定のレイヤー名にするため、既定値は ja とする(docs/specs/i18n.md の「互換性」)
+    locale: given('locale') ? validateLocale(o.locale) : 'ja',
   };
 }
 

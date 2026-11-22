@@ -1,6 +1,7 @@
 // レイヤーの構成とアクティブレイヤーを管理する(DOM 非依存)
 // レイヤーの画像(S)は、このクラスでは中身を扱わない不透明な値として保持する。
 // 仕様: docs/specs/document-model.md、docs/specs/api.md の「レイヤー」
+import { newLayerName, type Locale } from './locale.js';
 import type { LayerProps } from './options.js';
 
 export interface Layer<S> extends LayerProps {
@@ -13,9 +14,11 @@ export interface LayerInfo extends LayerProps {
 }
 
 export class LayerStack<S> {
+  /** 名前を省略したレイヤーに付ける名前の言語。既存のレイヤーの名前には影響しない */
+  locale: Locale = 'ja';
   private list: Layer<S>[] = [];
   private activeLayerId = '';
-  /** 名前の通し番号('レイヤー N' の N)として最後に使った値 */
+  /** 名前の通し番号(既定のレイヤー名の N)として最後に使った値 */
   private nameCounter = 0;
   /** ID の通し番号 */
   private idCounter = 0;
@@ -42,7 +45,7 @@ export class LayerStack<S> {
     return {
       id: layerId,
       surface,
-      name: props.name ?? `レイヤー ${this.nameCounter}`,
+      name: props.name ?? newLayerName(this.locale, this.nameCounter),
       visible: props.visible ?? true,
       opacity: props.opacity ?? 1,
       locked: props.locked ?? false,

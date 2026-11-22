@@ -1,4 +1,5 @@
 import { type BlendMode } from '../format/paint79-chunk.js';
+import { type Locale } from './locale.js';
 export declare const TOOLS: readonly ["pen", "eraser"];
 export type Tool = (typeof TOOLS)[number];
 export declare const POINTER_TYPES: readonly ["mouse", "touch", "pen"];
@@ -16,8 +17,11 @@ export interface Paint79Options {
     historyLimit?: number;
     pixelRatio?: number;
     readOnly?: boolean;
+    locale?: string;
 }
-export type ResolvedOptions = Required<Paint79Options>;
+export type ResolvedOptions = Required<Omit<Paint79Options, 'locale'>> & {
+    locale: Locale;
+};
 export interface OptionsEnvironment {
     containerWidth: number;
     containerHeight: number;

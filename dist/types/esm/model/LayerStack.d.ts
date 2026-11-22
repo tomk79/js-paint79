@@ -1,3 +1,4 @@
+import { type Locale } from './locale.js';
 import type { LayerProps } from './options.js';
 export interface Layer<S> extends LayerProps {
     readonly id: string;
@@ -7,9 +8,11 @@ export interface LayerInfo extends LayerProps {
     id: string;
 }
 export declare class LayerStack<S> {
+    /** 名前を省略したレイヤーに付ける名前の言語。既存のレイヤーの名前には影響しない */
+    locale: Locale;
     private list;
     private activeLayerId;
-    /** 名前の通し番号('レイヤー N' の N)として最後に使った値 */
+    /** 名前の通し番号(既定のレイヤー名の N)として最後に使った値 */
     private nameCounter;
     /** ID の通し番号 */
     private idCounter;

@@ -51,6 +51,7 @@ export interface Paint79EventMap {
   historychange: { canUndo: boolean; canRedo: boolean };
   toolchange: { tool: Tool; color: string; lineWidth: number };
   layerchange: { layers: LayerInfo[]; activeLayerId: string };
+  readonlychange: { readOnly: boolean };
 }
 
 export type Paint79EventName = keyof Paint79EventMap;

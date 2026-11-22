@@ -24,7 +24,16 @@ describe('normalizeOptions', () => {
       historyLimit: 50,
       pixelRatio: 2,
       readOnly: false,
+      locale: 'ja',
     });
+  });
+
+  test('locale は省略すると ja、指定すると対応言語の言語コードにする', () => {
+    expect(normalizeOptions({}, env).locale).toBe('ja');
+    expect(normalizeOptions({ locale: 'en-US' }, env).locale).toBe('en');
+    expect(normalizeOptions({ locale: 'it' }, env).locale).toBe('en');
+    expect(() => normalizeOptions({ locale: 1 }, env)).toThrow(TypeError);
+    expect(() => normalizeOptions({ locale: ' ' }, env)).toThrow(RangeError);
   });
 
   test('親要素のサイズが 0 の場合は 300 x 150 を使う', () => {

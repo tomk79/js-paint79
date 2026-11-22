@@ -27,6 +27,15 @@ describe('LayerStack', () => {
     expect(stack.create('s3').name).toBe('レイヤー 3');
   });
 
+  test('名前は、作成した時点の言語の書式で付ける。言語を変えても既存の名前は変わらない', () => {
+    const { stack, first } = setup();
+    stack.locale = 'en';
+    expect(stack.create('s2').name).toBe('Layer 2');
+    stack.locale = 'ko';
+    expect(stack.create('s3').name).toBe('레이어 3');
+    expect(first.name).toBe('レイヤー 1');
+  });
+
   test('レイヤー ID は一意', () => {
     const { stack } = setup();
     const ids = new Set([stack.create('a').id, stack.create('b').id, stack.create('c').id]);

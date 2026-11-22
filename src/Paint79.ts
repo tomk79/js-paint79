@@ -29,6 +29,13 @@ import { History } from './model/History.js';
 import { exceedsOpenPixelLimit, MAX_OPEN_PIXELS } from './model/limits.js';
 import { LayerStack, toInfo, type Layer } from './model/LayerStack.js';
 import {
+  backgroundLayerName,
+  copyLayerName,
+  newLayerName,
+  validateLocale,
+  type Locale,
+} from './model/locale.js';
+import {
   normalizeOptions,
   validateBackground,
   validateBoolean,
@@ -80,6 +87,7 @@ const EVENT_NAMES: readonly Paint79EventName[] = [
   'historychange',
   'toolchange',
   'layerchange',
+  'readonlychange',
 ];
 
 const SOURCE_TYPE_ERROR =
@@ -264,6 +272,7 @@ export default class Paint79 {
     if (this.#opts.background !== null) assertCssColor(this.#opts.background, 'background');
     this.#history = new History(this.#opts.historyLimit);
     this.#history.onChange = () => this.#onHistoryChange();
+    this.#layers.locale = this.#opts.locale;
 
     const canvas = document.createElement('canvas');
     canvas.style.display = 'block';
@@ -316,7 +325,28 @@ export default class Paint79 {
 
   setReadOnly(flag: boolean): void {
     this.#alive();
-    this.#opts.readOnly = validateBoolean(flag, 'flag');
+    const next = validateBoolean(flag, 'flag');
+    if (this.#opts.readOnly === next) return;
+    this.#opts.readOnly = next;
+    this.#emit('readonlychange', { readOnly: next });
+  }
+
+  isReadOnly(): boolean {
+    this.#alive();
+    return this.#opts.readOnly;
+  }
+
+  // ---- 言語 ----
+
+  setLocale(locale: string): void {
+    this.#alive();
+    this.#opts.locale = validateLocale(locale);
+    this.#layers.locale = this.#opts.locale;
+  }
+
+  getLocale(): Locale {
+    this.#alive();
+    return this.#opts.locale;
   }
 
   // ---- レイヤー ----
@@ -370,7 +400,7 @@ export default class Paint79 {
     const before = this.#structure();
     const copy = this.#layers.create(cloneSurface(src.surface), {
       ...pickProps(src),
-      name: `${src.name} のコピー`,
+      name: copyLayerName(this.#opts.locale, src.name),
     });
     this.#layers.insert(copy, this.#layers.indexOf(layerId) + 1);
     this.#commitStructure(before);
@@ -604,7 +634,7 @@ export default class Paint79 {
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, width, height);
       psdLayers.unshift({
-        name: '背景',
+        name: backgroundLayerName(this.#opts.locale),
         visible: true,
         opacity: 1,
         blendMode: 'normal',
@@ -669,7 +699,7 @@ export default class Paint79 {
     this.#cancelStroke();
     this.#opts.width = width;
     this.#opts.height = height;
-    const layer = this.#layers.create(surface, { name: 'レイヤー 1' });
+    const layer = this.#layers.create(surface, { name: newLayerName(this.#opts.locale, 1) });
     this.#layers.replaceAll([layer], layer.id);
     this.#afterOpen();
     return { restored: false, reason };
@@ -983,7 +1013,7 @@ export default class Paint79 {
     this.#cancelStroke();
     this.#opts.width = width;
     this.#opts.height = height;
-    const layer = this.#layers.create(surface, { name: 'レイヤー 1' });
+    const layer = this.#layers.create(surface, { name: newLayerName(this.#opts.locale, 1) });
     this.#layers.replaceAll([layer], layer.id);
     this.#afterOpen();
     return { restored: false, reason };

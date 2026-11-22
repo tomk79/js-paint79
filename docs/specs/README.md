@@ -11,6 +11,7 @@
 | [file-format.md](file-format.md) | 保存形式 Paint79 PNG のデータ形式 |
 | [integration.md](integration.md) | Paint79 PNG を保存・表示するアプリケーションの開発者向けの要件と実装例 |
 | [psd.md](psd.md) | PSD 形式での書き出しと読み込み |
+| [i18n.md](i18n.md) | 対応言語、言語の決定、既定のレイヤー名 |
 
 ## 仕様の変更手順
 

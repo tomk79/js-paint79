@@ -54,5 +54,8 @@ export interface Paint79EventMap {
         layers: LayerInfo[];
         activeLayerId: string;
     };
+    readonlychange: {
+        readOnly: boolean;
+    };
 }
 export type Paint79EventName = keyof Paint79EventMap;
