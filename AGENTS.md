@@ -35,6 +35,11 @@
 | `dist/paint79.js` | UMD | `<script>` タグで読み込み、グローバル変数 `Paint79` として利用 |
 | `dist/paint79.d.mts` | 型定義(ESM) | `import` で利用する TypeScript 利用者向け(実体は `dist/types/esm/` 以下) |
 | `dist/paint79.d.ts` | 型定義(CommonJS) | `require()` で利用する TypeScript 利用者向け。`export =` でクラスを公開する(実体は `dist/types/cjs/` 以下) |
+| `dist/paint79-editor.mjs` | ES Modules | `import Paint79Editor from '@tomk79/paint79/editor'`。Paint79 本体は含まず、`dist/paint79.mjs` を読み込む |
+| `dist/paint79-editor.js` | UMD | `<script>` タグで読み込み、グローバル変数 `Paint79Editor` として利用。Paint79 本体を内部に含む |
+| `dist/paint79-editor.d.mts` / `dist/paint79-editor.d.ts` | 型定義 | `@tomk79/paint79/editor` の ESM 用・CommonJS 用 |
+
+Vite のライブラリモードでは、UMD を複数のエントリで同時に出力できないため、ビルドは 4 回に分けています(`vite.config.mts` を参照)。
 
 型定義は、tsc の出力から `scripts/write-dts-entry.mjs` で生成します。利用者の `moduleResolution`(`bundler` / `node16` / `nodenext`)と ESM / CommonJS の組み合わせごとに型チェックが通ることを、E2E の `dist` プロジェクト(`e2e/dist-types.spec.ts`)で検証します。
 
@@ -52,7 +57,9 @@ docs/
   examples.md         使用例
 src/
   index.ts            エントリポイント(Paint79 を default export)
+  editor.ts           エントリポイント(Paint79Editor を default export。@tomk79/paint79/editor)
   Paint79.ts          公開クラス。各モジュールを組み合わせるだけの薄い層に保つ
+  editor/             Paint79Editor(標準の UI)。Paint79 の公開 API だけを使う。判断ロジックは logic.ts、文言は messages.ts(DOM 非依存)
   model/              ドキュメント・レイヤー・履歴のデータモデル(DOM 非依存)
   input/              Pointer Events の処理、筆圧、パームリジェクション
   render/             canvas への描画、レイヤー合成
@@ -76,6 +83,7 @@ dist/                 ビルド成果物(Git で管理する。後述の「Git �
 テストしやすさのため、**DOM・canvas に依存するコードと、純粋なロジックを分離**してください。
 
 - `model/` と `format/` は DOM・canvas に依存させません。Node 上のユニットテストで検証できるようにします
+- `editor/` は、Paint79 の内部ではなく公開 API だけを使います。レイアウトの判定、ショートカットの判定等は `editor/logic.ts` に純粋関数として切り出し、ユニットテストで検証します
 - `input/` と `render/` は、判断ロジック(座標変換、筆圧から線幅の計算、合成順序の決定等)を純粋関数として切り出し、ユニットテストで検証します。canvas や DOM イベントとの接続部分は E2E テストで検証します
 
 ## コマンド

@@ -1,0 +1,89 @@
+// Paint79Editor のツールバー(docs/specs/editor.md の「ツールバー」)
+import { expect, test } from '@playwright/test';
+import { setupEditor } from './helpers/editor';
+import { BLACK, expectColor, pixel } from './helpers/paint';
+import { drawStroke } from './helpers/pointer';
+
+test.beforeEach(async ({ page }) => {
+  await setupEditor(page, { width: 200, height: 150 });
+});
+
+test('toolbar ロールを持ち、ツールバーの名前が付いている', async ({ page }) => {
+  await expect(page.getByRole('toolbar', { name: 'ツールバー' })).toBeVisible();
+});
+
+test('ペン・消しゴムでツールを切り替え、選択中のツールを押された状態にする', async ({ page }) => {
+  const pen = page.getByRole('button', { name: 'ペン' });
+  const eraser = page.getByRole('button', { name: '消しゴム' });
+  await expect(pen).toHaveAttribute('aria-pressed', 'true');
+  await expect(eraser).toHaveAttribute('aria-pressed', 'false');
+  await eraser.click();
+  expect(await page.evaluate(() => window.paint79.getTool())).toBe('eraser');
+  await expect(eraser).toHaveAttribute('aria-pressed', 'true');
+  await expect(pen).toHaveAttribute('aria-pressed', 'false');
+  // API で切り替えた場合も追従する
+  await page.evaluate(() => window.paint79.setTool('pen'));
+  await expect(pen).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('描画色を選ぶと #rrggbb で setColor() する', async ({ page }) => {
+  const color = page.getByLabel('描画色');
+  await expect(color).toHaveValue('#000000');
+  await color.fill('#00ff80');
+  expect(await page.evaluate(() => window.paint79.getColor())).toBe('#00ff80');
+});
+
+test('#rrggbb で表せない描画色は、透明度を除いた近似色を表示し、描画色は変えない', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.paint79.setColor('rgba(255, 0, 0, 0.5)'));
+  await expect(page.getByLabel('描画色')).toHaveValue('#ff0000');
+  await page.evaluate(() => window.paint79.setColor('blue'));
+  await expect(page.getByLabel('描画色')).toHaveValue('#0000ff');
+  expect(await page.evaluate(() => window.paint79.getColor())).toBe('blue');
+});
+
+test('線の太さは、ボタンで開くポップオーバーで選ぶ。ボタンには現在の値を表示する', async ({
+  page,
+}) => {
+  const button = page.getByRole('button', { name: '線の太さ' });
+  await expect(button).toContainText('4');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  const slider = page.getByRole('slider', { name: '線の太さ' });
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue('4');
+  await slider.fill('20');
+  expect(await page.evaluate(() => window.paint79.getLineWidth())).toBe(20);
+  await expect(button).toContainText('20');
+});
+
+test('線の太さが範囲外の場合は、丸めた値を表示し、線の太さは変えない', async ({ page }) => {
+  await page.evaluate(() => window.paint79.setLineWidth(250.5));
+  const button = page.getByRole('button', { name: '線の太さ' });
+  await expect(button).toContainText('100');
+  await button.click();
+  await expect(page.getByRole('slider', { name: '線の太さ' })).toHaveValue('100');
+  expect(await page.evaluate(() => window.paint79.getLineWidth())).toBe(250.5);
+});
+
+test('元に戻す・やり直す。できないときは無効にする', async ({ page }) => {
+  const undo = page.getByRole('button', { name: '元に戻す' });
+  const redo = page.getByRole('button', { name: 'やり直す' });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await drawStroke(page, [
+    [20, 50],
+    [180, 50],
+  ]);
+  expectColor(await pixel(page, 100, 50), BLACK);
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  expect(await page.evaluate(() => window.paint79.canUndo())).toBe(true);
+  await expect(redo).toBeDisabled();
+});

@@ -1,0 +1,143 @@
+// Paint79Editor のコンパクトレイアウト(docs/specs/editor.md の「コンパクトレイアウト」「切り替え時の振る舞い」)
+import { expect, test, type Page } from '@playwright/test';
+import { COMPACT, resizeContainer, setupEditor, STANDARD } from './helpers/editor';
+import { expectColor, pixel, WHITE } from './helpers/paint';
+import { drawStroke } from './helpers/pointer';
+
+const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'ツールバー' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'レイヤー' });
+const layersButton = (page: Page) =>
+  toolbar(page).getByRole('button', { name: 'レイヤー', exact: true });
+const moreButton = (page: Page) => toolbar(page).getByRole('button', { name: 'その他' });
+
+/** 描画エリアの (50, 50)〜(150, 50) をポインターで押す(線が描かれれば黒くなる) */
+const pressArea = (page: Page) =>
+  drawStroke(page, [
+    [50, 50],
+    [150, 50],
+  ]);
+
+test.beforeEach(async ({ page }) => {
+  await setupEditor(page, { width: 200, height: 200 }, COMPACT);
+});
+
+test.describe('レイヤーパネル', () => {
+  test('レイヤーボタンで開閉する。開いている間はモーダルなダイアログ', async ({ page }) => {
+    await expect(layersButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await layersButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toHaveAttribute('aria-modal', 'true');
+    await expect(layersButton(page)).toHaveAttribute('aria-expanded', 'true');
+    await layersButton(page).click();
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test('開くとフォーカスをパネルの中に移し、Esc で閉じると元の要素に戻す', async ({ page }) => {
+    await layersButton(page).click();
+    await expect(dialog(page).getByRole('button', { name: 'レイヤー 1' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(layersButton(page)).toBeFocused();
+  });
+
+  test('閉じるボタンで閉じる', async ({ page }) => {
+    await layersButton(page).click();
+    await dialog(page).getByRole('button', { name: '閉じる' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(layersButton(page)).toBeFocused();
+  });
+
+  test('フォーカスをパネルの中に閉じ込める', async ({ page }) => {
+    await layersButton(page).click();
+    const inside = () =>
+      page.evaluate(() => {
+        const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+        return !!root.activeElement?.closest('[role="dialog"]');
+      });
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press('Tab');
+      expect(await inside()).toBe(true);
+    }
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await inside()).toBe(true);
+    }
+  });
+
+  test('パネルの外(描画エリア)を押すと閉じ、ストロークは開始しない', async ({ page }) => {
+    await layersButton(page).click();
+    await pressArea(page);
+    await expect(dialog(page)).toBeHidden();
+    expectColor(await pixel(page, 100, 50), WHITE);
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
+  });
+});
+
+test.describe('その他メニュー', () => {
+  test('「やり直す」を収める。できないときは無効', async ({ page }) => {
+    await moreButton(page).click();
+    const redo = page.getByRole('menuitem', { name: 'やり直す' });
+    await expect(page.getByRole('menu', { name: 'その他' })).toBeVisible();
+    await expect(redo).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(moreButton(page)).toBeFocused();
+  });
+
+  test('「やり直す」を選ぶと、やり直してメニューを閉じる', async ({ page }) => {
+    await page.evaluate(() => {
+      window.paint79.addLayer();
+      window.paint79.undo();
+    });
+    await moreButton(page).click();
+    await page.getByRole('menuitem', { name: 'やり直す' }).click();
+    expect(await page.evaluate(() => window.paint79.getLayers().length)).toBe(2);
+    await expect(page.getByRole('menu')).toBeHidden();
+  });
+
+  test('メニューの外(描画エリア)を押すと閉じ、ストロークは開始しない', async ({ page }) => {
+    await moreButton(page).click();
+    await pressArea(page);
+    await expect(page.getByRole('menu')).toBeHidden();
+    expectColor(await pixel(page, 100, 50), WHITE);
+  });
+});
+
+test.describe('線の太さのポップオーバー', () => {
+  test('外(描画エリア)を押すと閉じ、ストロークは開始しない。Esc でも閉じる', async ({ page }) => {
+    const button = toolbar(page).getByRole('button', { name: '線の太さ' });
+    await button.click();
+    const popover = page.getByRole('dialog', { name: '線の太さ' });
+    await expect(popover).toBeVisible();
+    await pressArea(page);
+    await expect(popover).toBeHidden();
+    expectColor(await pixel(page, 100, 50), WHITE);
+    await button.click();
+    await page.keyboard.press('Escape');
+    await expect(popover).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test('閉じている状態では、描画エリアを押すと描画する', async ({ page }) => {
+    await pressArea(page);
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(true);
+  });
+});
+
+test.describe('切り替え時の振る舞い', () => {
+  test('標準レイアウトに切り替わったら、メニューを閉じ、パネルは常に表示する', async ({ page }) => {
+    await moreButton(page).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await resizeContainer(page, STANDARD);
+    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(page.getByRole('region', { name: 'レイヤー' })).toBeVisible();
+  });
+
+  test('重ねて表示していたパネルも、標準レイアウトでは常に表示する領域になる', async ({ page }) => {
+    await layersButton(page).click();
+    await resizeContainer(page, STANDARD);
+    await expect(page.getByRole('region', { name: 'レイヤー' })).toBeVisible();
+    await resizeContainer(page, COMPACT);
+    await expect(dialog(page)).toBeHidden();
+  });
+});

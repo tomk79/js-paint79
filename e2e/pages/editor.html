@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paint79Editor E2E</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: serif;
+      }
+      #editor-area {
+        width: 800px;
+        height: 600px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="editor-area"></div>
+    <script type="module">
+      import Paint79 from '/src/index.ts';
+      import Paint79Editor from '/src/editor.ts';
+      window.Paint79 = Paint79;
+      window.Paint79Editor = Paint79Editor;
+      window.__ready = true;
+    </script>
+  </body>
+</html>

@@ -29,6 +29,16 @@
         "types": "./dist/paint79.d.ts",
         "default": "./dist/paint79.js"
       }
+    },
+    "./editor": {
+      "import": {
+        "types": "./dist/paint79-editor.d.mts",
+        "default": "./dist/paint79-editor.mjs"
+      },
+      "require": {
+        "types": "./dist/paint79-editor.d.ts",
+        "default": "./dist/paint79-editor.js"
+      }
     }
   },
   "files": [
@@ -40,7 +50,7 @@
   },
   "scripts": {
     "dev": "vite --open /demo/",
-    "build": "vite build && tsc -p tsconfig.build.json && node scripts/write-dts-entry.mjs && node scripts/write-third-party-notices.mjs",
+    "build": "vite build && vite build --mode esm-editor && vite build --mode umd-core && vite build --mode umd-editor && tsc -p tsconfig.build.json && node scripts/write-dts-entry.mjs && node scripts/write-third-party-notices.mjs",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",

@@ -1,0 +1,93 @@
+// ポップオーバー・メニュー・重ねて表示するレイヤーパネルの開閉を管理する(DOM 依存)
+// 仕様: docs/specs/editor.md の「コンパクトレイアウト」
+export interface PopupOptions {
+  /** 開いたときにフォーカスを移す要素 */
+  focus?: HTMLElement | null;
+  /** トリガーの近くに配置する(false の場合は CSS の配置に任せる) */
+  anchored?: boolean;
+  /** 閉じたときに呼ぶ */
+  onClose?: () => void;
+}
+
+interface OpenPopup extends PopupOptions {
+  el: HTMLElement;
+  trigger: HTMLElement;
+  /** 開く前にフォーカスがあった要素 */
+  previousFocus: Element | null;
+}
+
+export class PopupController {
+  #current: OpenPopup | null = null;
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly shadow: ShadowRoot,
+  ) {}
+
+  get current(): HTMLElement | null {
+    return this.#current?.el ?? null;
+  }
+
+  isOpen(el: HTMLElement): boolean {
+    return this.#current?.el === el;
+  }
+
+  toggle(el: HTMLElement, trigger: HTMLElement, options: PopupOptions = {}): void {
+    if (this.isOpen(el)) this.close();
+    else this.open(el, trigger, options);
+  }
+
+  open(el: HTMLElement, trigger: HTMLElement, options: PopupOptions = {}): void {
+    this.close({ restoreFocus: false });
+    this.#current = { el, trigger, previousFocus: this.shadow.activeElement, ...options };
+    el.hidden = false;
+    el.dataset.open = '';
+    trigger.setAttribute('aria-expanded', 'true');
+    if (options.anchored !== false) this.#place(el, trigger);
+    // 移す先が無効等でフォーカスを受け取れない場合は、開いた要素自体に移す。
+    // フォーカスがエディタの外に残ると、Esc で閉じられないため
+    options.focus?.focus();
+    if (!el.contains(this.shadow.activeElement)) el.focus();
+  }
+
+  /** 開いているものを閉じる。既定では、開く前にフォーカスがあった要素へ戻す */
+  close({ restoreFocus = true }: { restoreFocus?: boolean } = {}): void {
+    const c = this.#current;
+    if (!c) return;
+    this.#current = null;
+    if (c.anchored !== false) c.el.hidden = true;
+    delete c.el.dataset.open;
+    c.trigger.setAttribute('aria-expanded', 'false');
+    c.onClose?.();
+    if (restoreFocus) {
+      const back = c.previousFocus instanceof HTMLElement ? c.previousFocus : c.trigger;
+      // フォーカスが開いていた要素の中にあった場合だけ戻す(外の要素を押して閉じた場合は、そちらを優先する)
+      const active = this.shadow.activeElement;
+      if (!active || c.el.contains(active) || active === c.trigger) back.focus();
+    }
+  }
+
+  /**
+   * 外を押したときに閉じる。押したのが描画エリアであれば、ストロークを開始させないため true を返す
+   * (呼び出し側でイベントの伝播を止める)
+   */
+  handlePointerDown(target: Node, area: HTMLElement): boolean {
+    const c = this.#current;
+    if (!c) return false;
+    if (c.el.contains(target) || c.trigger.contains(target)) return false;
+    this.close({ restoreFocus: false });
+    return area.contains(target);
+  }
+
+  /** トリガーの下に、エディタの範囲からはみ出さないように配置する */
+  #place(el: HTMLElement, trigger: HTMLElement): void {
+    const root = this.root.getBoundingClientRect();
+    const t = trigger.getBoundingClientRect();
+    const rtl = getComputedStyle(this.root).direction === 'rtl';
+    el.style.top = `${t.bottom - root.top + 4}px`;
+    el.style.left = '0px';
+    const width = el.offsetWidth;
+    const start = rtl ? t.right - root.left - width : t.left - root.left;
+    el.style.left = `${Math.max(4, Math.min(start, root.width - width - 4))}px`;
+  }
+}

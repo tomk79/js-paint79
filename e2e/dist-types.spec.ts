@@ -40,7 +40,35 @@ paint79.setColor(1);
 export = { layers, hasData };
 `;
 
-const cases = [
+// Paint79Editor(@tomk79/paint79/editor)を ESM で使うコード
+const EDITOR_ESM_SOURCE = `
+import type Paint79 from '@tomk79/paint79';
+import Paint79Editor, { type ColorScheme, type Paint79EditorOptions } from '@tomk79/paint79/editor';
+const scheme: ColorScheme = 'dark';
+const options: Paint79EditorOptions = { width: 100, colorScheme: scheme, locale: 'en' };
+const editor: Paint79Editor = new Paint79Editor(document.body, options);
+const paint79: Paint79 = editor.getPaint79();
+paint79.setColor('#ff0000');
+editor.setLocale('ja');
+// @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる
+editor.setColorScheme('system');
+export { paint79 };
+`;
+
+// Paint79Editor を CommonJS で使うコード
+const EDITOR_CJS_SOURCE = `
+import Paint79 = require('@tomk79/paint79');
+import Paint79Editor = require('@tomk79/paint79/editor');
+const options: Paint79Editor.Paint79EditorOptions = { width: 100, colorScheme: 'light' };
+const editor: Paint79Editor = new Paint79Editor(document.body, options);
+const paint79: Paint79 = editor.getPaint79();
+paint79.setColor('#ff0000');
+// @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる
+editor.setColorScheme('system');
+export = { paint79 };
+`;
+
+const baseCases = [
   {
     name: 'moduleResolution: bundler',
     module: 'esnext',
@@ -77,6 +105,15 @@ const cases = [
     source: CJS_SOURCE,
   },
 ] as const;
+
+const cases = [
+  ...baseCases,
+  ...baseCases.map((c) => ({
+    ...c,
+    name: `${c.name}(Paint79Editor)`,
+    source: c.source === ESM_SOURCE ? EDITOR_ESM_SOURCE : EDITOR_CJS_SOURCE,
+  })),
+];
 
 /** このパッケージを node_modules に置いた、利用者のプロジェクトを一時ディレクトリに作る */
 function createConsumer(type: 'module' | 'commonjs'): string {
@@ -130,6 +167,19 @@ test('型定義: CommonJS の型(export =)が、require() の実際の戻り値�
     // require() はクラスそのものを返す(.default はない)
     expect(typeof exported).toBe('function');
     expect(typeof exported.hasData).toBe('function');
+    expect(exported.default).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('型定義: Paint79Editor の CommonJS の型(export =)が、require() の実際の戻り値と一致する', () => {
+  const dir = createConsumer('commonjs');
+  try {
+    const exported = createRequire(join(dir, 'index.js'))('@tomk79/paint79/editor');
+    expect(typeof exported).toBe('function');
+    // UMD 版は圧縮されてクラス名が残らないため、Paint79Editor のメソッドを持つことで確かめる
+    expect(typeof exported.prototype.getPaint79).toBe('function');
     expect(exported.default).toBeUndefined();
   } finally {
     rmSync(dir, { recursive: true, force: true });

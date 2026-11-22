@@ -1,0 +1,57 @@
+// Paint79Editor の DOM を組み立てる小さなヘルパー(DOM 依存)
+type Attrs = Record<string, string | number | boolean | null | undefined>;
+
+/** 要素を作る。属性の値が false / null / undefined の場合は属性を付けない */
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Attrs = {},
+  children: (Node | string)[] = [],
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === false || value === null || value === undefined) continue;
+    el.setAttribute(name, value === true ? '' : String(value));
+  }
+  el.append(...children);
+  return el;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** アイコン(装飾として扱い、支援技術には読み上げさせない)。d は 24 x 24 の座標系のパス */
+export function icon(d: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', d);
+  svg.appendChild(path);
+  return svg;
+}
+
+/** 要素を、指定した型の要素として取り出す。見つからない場合は例外(組み立ての誤り) */
+export function find<T extends Element>(root: ParentNode, selector: string): T {
+  const el = root.querySelector<T>(selector);
+  if (!el) throw new Error(`要素が見つかりません: ${selector}`);
+  return el;
+}
+
+// アイコンのパス(24 x 24、線で描く)
+export const ICONS = {
+  pen: 'M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3',
+  eraser: 'M4 16l8-8 6 6-6 6H8l-4-4zM9 11l6 6M12 20h8',
+  undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',
+  redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5',
+  more: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
+  add: 'M12 5v14M5 12h14',
+  duplicate: 'M8 8h11v11H8zM5 16V5h11',
+  remove: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  mergeDown: 'M12 4v10M7 9l5 5 5-5M5 20h14',
+  moveUp: 'M12 19V5M6 11l6-6 6 6',
+  moveDown: 'M12 5v14M6 13l6 6 6-6',
+  rename: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
+  close: 'M6 6l12 12M18 6L6 18',
+} as const;

@@ -1,0 +1,489 @@
+// Paint79Editor のスタイル。Shadow DOM の中にだけ適用する(docs/specs/editor.md の「表示の独立性」)。
+// コンテナクエリの値は logic.ts の STANDARD_MIN_WIDTH / STANDARD_MIN_HEIGHT と同じにすること
+export const CSS = `
+:host {
+  all: initial;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは継承する */
+  font-family: inherit;
+}
+
+.root {
+  --bg: #f3f3f5;
+  --surface: #ffffff;
+  --text: #1f1f24;
+  --muted: #5f6068;
+  --border: #d0d0d7;
+  --accent: #2563eb;
+  --accent-text: #ffffff;
+  --selected: #dbe6fd;
+  --hover: rgba(0, 0, 0, 0.06);
+  --area: #e2e2e7;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  color-scheme: light;
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.root[data-scheme='dark'] {
+  --bg: #1e1f24;
+  --surface: #2a2b31;
+  --text: #ececf1;
+  --muted: #a3a4ad;
+  --border: #44454e;
+  --accent: #7aa2ff;
+  --accent-text: #10131a;
+  --selected: #2c3a5e;
+  --hover: rgba(255, 255, 255, 0.08);
+  --area: #141518;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  .root[data-scheme='auto'] {
+    --bg: #1e1f24;
+    --surface: #2a2b31;
+    --text: #ececf1;
+    --muted: #a3a4ad;
+    --border: #44454e;
+    --accent: #7aa2ff;
+    --accent-text: #10131a;
+    --selected: #2c3a5e;
+    --hover: rgba(255, 255, 255, 0.08);
+    --area: #141518;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.editor {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'toolbar toolbar'
+    'area panel';
+}
+
+/* ---- ツールバー ---- */
+
+.toolbar {
+  grid-area: toolbar;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px;
+  overflow-x: auto;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.toolbar .separator {
+  width: 1px;
+  height: 28px;
+  margin-inline: 4px;
+  background: var(--border);
+  flex: none;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+}
+
+.btn.icon-only {
+  padding: 0;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn[aria-pressed='true'],
+.btn[aria-expanded='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+
+.btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.color {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.color input {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.color input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.color input::-moz-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.width-value {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-only {
+  display: none !important;
+}
+
+/* ---- 描画エリア ---- */
+
+.area {
+  grid-area: area;
+  position: relative;
+  overflow: hidden;
+  background: var(--area);
+  touch-action: none;
+}
+
+.area:focus-visible {
+  outline-offset: -2px;
+}
+
+.stage {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  transform-origin: 0 0;
+  box-shadow: 0 0 0 1px var(--border);
+  /* キャンバスの内容は、右から左の言語でも反転しない */
+  direction: ltr;
+}
+
+/* ---- レイヤーパネル ---- */
+
+.panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  min-height: 0;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--border);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  padding-inline: 12px 4px;
+  border-block-end: 1px solid var(--border);
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.layer-list {
+  flex: 1 1 auto;
+  min-height: 88px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+
+.layer[data-active] {
+  background: var(--selected);
+}
+
+.layer .visible {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.layer .visible input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.layer .select {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  padding-inline: 4px;
+  text-align: start;
+}
+
+.layer .select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer .locked {
+  display: inline-flex;
+  width: 28px;
+  justify-content: center;
+  color: var(--muted);
+  flex: none;
+}
+
+.layer .locked svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.layer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-block-start: 1px solid var(--border);
+}
+
+.layer-props {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+.field input[type='range'] {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.field select {
+  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 8px 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface);
+  /* 開閉を示す矢印 */
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.root[dir='rtl'] .field select {
+  background-position:
+    11px 50%,
+    16px 50%;
+}
+
+.rename-form {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.rename-form input {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.rename-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rename-buttons .btn {
+  border: 1px solid var(--border);
+}
+
+.rename-buttons .btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* ---- ポップオーバー・メニュー ---- */
+
+.popup {
+  position: absolute;
+  z-index: 20;
+  min-width: 200px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.menu {
+  min-width: 160px;
+  padding: 4px;
+}
+
+.menu .btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* ---- コンパクトレイアウト ---- */
+
+@container (width < 640px) or (height < 480px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'toolbar'
+      'area';
+  }
+
+  .toolbar {
+    gap: 0;
+  }
+
+  .toolbar .separator,
+  .standard-only {
+    display: none !important;
+  }
+
+  .compact-only {
+    display: inline-flex !important;
+  }
+
+  .panel {
+    position: absolute;
+    z-index: 10;
+    inset-block: 52px 0;
+    inset-inline-end: 0;
+    width: min(320px, 100%);
+    border-inline-start: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .panel:not([data-open]) {
+    display: none;
+  }
+}
+`;
+
+/** スタイルシートを作る。構築可能なスタイルシートは作成した文書でしか使えないため、エディタごとに作る */
+export function createStyleSheet(): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(CSS);
+  return sheet;
+}

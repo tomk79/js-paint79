@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paint79Editor dist (ESM)</title>
+  </head>
+  <body>
+    <div id="editor-area" style="width: 800px; height: 600px"></div>
+    <script type="module">
+      import Paint79 from '/dist/paint79.mjs';
+      import Paint79Editor from '/dist/paint79-editor.mjs';
+      window.Paint79 = Paint79;
+      window.editor = new Paint79Editor(document.getElementById('editor-area'), {
+        width: 100,
+        height: 100,
+        pixelRatio: 1,
+        locale: 'ja',
+      });
+      window.paint79 = window.editor.getPaint79();
+      window.__ready = true;
+    </script>
+  </body>
+</html>

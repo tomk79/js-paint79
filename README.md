@@ -13,6 +13,7 @@
 - Photoshop などの外部アプリケーションとの間で、レイヤーを保持した **PSD を書き出し・読み込みできます**
 - 高解像度ディスプレイ(`devicePixelRatio`)に対応します
 - アンドゥ/リドゥ、消しゴムに対応します
+- ツールバーとレイヤーパネルを備えた **標準の UI(`Paint79Editor`)** を、別のエントリポイントから利用できます。表示領域の大きさに合わせてレイアウトを切り替え、16 言語とダークモードに対応します
 - インストールが必要な依存ライブラリはありません(PSD の読み込みのため、[ag-psd](https://github.com/Agamnentzar/ag-psd)(MIT ライセンス)をビルド成果物に同梱しています)
 
 ## インストール
@@ -25,6 +26,8 @@ npm install @tomk79/paint79
 
 ```js
 import Paint79 from '@tomk79/paint79';
+// 標準の UI(ツールバー・レイヤーパネル)を使う場合
+import Paint79Editor from '@tomk79/paint79/editor';
 ```
 
 Vite や webpack などのバンドラーを使う場合は、上記のように `@tomk79/paint79` から読み込めます。TypeScript の型定義も含まれています。
@@ -40,7 +43,9 @@ Vite や webpack などのバンドラーを使う場合は、上記のように
 </script>
 ```
 
-ES Modules として読み込む場合は、`dist/paint79.mjs` を指定します。
+標準の UI を使う場合は、`dist/paint79-editor.js` を読み込むと、グローバル変数 `Paint79Editor` として利用できます。`dist/paint79-editor.js` は Paint79 本体を含むため、`dist/paint79.js` を別に読み込む必要はありません。
+
+ES Modules として読み込む場合は、`dist/paint79.mjs`(標準の UI は `dist/paint79-editor.mjs`)を指定します。
 
 ```html
 <script type="module">
@@ -90,7 +95,37 @@ URL の `0.1.0` は、利用するバージョンに置き換えてください�
 
 コンストラクタに渡した要素の中に `<canvas>` が生成されます。
 
-ツールバーやレイヤーパネルは含まれません。アプリケーション側で自由に UI を作成し、API を呼び出してください。UI と組み合わせた例は [使用例](docs/examples.md) を参照してください。
+`Paint79` 自体には、ツールバーやレイヤーパネルは含まれません。アプリケーション側で自由に UI を作成し、API を呼び出してください。UI と組み合わせた例は [使用例](docs/examples.md) を参照してください。標準の UI でよい場合は、次の `Paint79Editor` を使えます。
+
+## 標準の UI(Paint79Editor)
+
+`Paint79Editor` は、ツールバー(ペン・消しゴム・描画色・線の太さ・元に戻す・やり直す)とレイヤーパネルを備えたエディタです。
+
+```html
+<!-- 親要素には、幅と高さを指定する -->
+<div id="editor-area" style="width: 100%; height: 600px"></div>
+
+<script type="module">
+  import Paint79Editor from '@tomk79/paint79/editor';
+
+  const editor = new Paint79Editor(document.getElementById('editor-area'), {
+    locale: 'ja', // 省略時はブラウザの言語設定
+    colorScheme: 'auto', // 'light' / 'dark' で OS の設定によらず固定できる
+  });
+
+  // 保存・読み込みは、内部の Paint79 の API で行う
+  const paint79 = editor.getPaint79();
+  const blob = await paint79.exportPNG();
+</script>
+```
+
+- 親要素の大きさに応じてレイアウトを切り替えます。幅 640px 未満または高さ 480px 未満では、レイヤーパネルを重ねて表示し、一部の操作を「その他」メニューに収めます
+- UI の文言は 16 言語(en / ja / zh-CN / zh-TW / ar / hi / es / fr / bn / ru / pt / ur / id / de / ko / vi)に対応します。アラビア語・ウルドゥー語では、UI を左右反転して表示します
+- キーボードだけで操作でき、ショートカット(`Ctrl`/`Cmd` + `Z` 等)に対応します
+- UI は Shadow DOM の中に構築され、ページの CSS の影響を受けません。見た目の調整には対応していません(書体だけは親要素から継承します)
+- 保存・読み込みの UI は含みません。`getPaint79()` で得たインスタンスの `exportPNG()` / `open()` 等を呼び出してください
+
+詳細は [Paint79Editor 仕様](docs/specs/editor.md) を参照してください。
 
 ## 主な API
 

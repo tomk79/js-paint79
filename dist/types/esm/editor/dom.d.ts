@@ -1,0 +1,25 @@
+type Attrs = Record<string, string | number | boolean | null | undefined>;
+/** 要素を作る。属性の値が false / null / undefined の場合は属性を付けない */
+export declare function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs, children?: (Node | string)[]): HTMLElementTagNameMap[K];
+/** アイコン(装飾として扱い、支援技術には読み上げさせない)。d は 24 x 24 の座標系のパス */
+export declare function icon(d: string): SVGSVGElement;
+/** 要素を、指定した型の要素として取り出す。見つからない場合は例外(組み立ての誤り) */
+export declare function find<T extends Element>(root: ParentNode, selector: string): T;
+export declare const ICONS: {
+    readonly pen: "M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3";
+    readonly eraser: "M4 16l8-8 6 6-6 6H8l-4-4zM9 11l6 6M12 20h8";
+    readonly undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12";
+    readonly redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12";
+    readonly layers: "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5";
+    readonly more: "M12 5.5v.01M12 12v.01M12 18.5v.01";
+    readonly add: "M12 5v14M5 12h14";
+    readonly duplicate: "M8 8h11v11H8zM5 16V5h11";
+    readonly remove: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
+    readonly mergeDown: "M12 4v10M7 9l5 5 5-5M5 20h14";
+    readonly moveUp: "M12 19V5M6 11l6-6 6 6";
+    readonly moveDown: "M12 5v14M6 13l6 6 6-6";
+    readonly rename: "M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4";
+    readonly lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z";
+    readonly close: "M6 6l12 12M18 6L6 18";
+};
+export {};

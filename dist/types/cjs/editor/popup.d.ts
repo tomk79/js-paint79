@@ -1,0 +1,27 @@
+export interface PopupOptions {
+    /** 開いたときにフォーカスを移す要素 */
+    focus?: HTMLElement | null;
+    /** トリガーの近くに配置する(false の場合は CSS の配置に任せる) */
+    anchored?: boolean;
+    /** 閉じたときに呼ぶ */
+    onClose?: () => void;
+}
+export declare class PopupController {
+    #private;
+    private readonly root;
+    private readonly shadow;
+    constructor(root: HTMLElement, shadow: ShadowRoot);
+    get current(): HTMLElement | null;
+    isOpen(el: HTMLElement): boolean;
+    toggle(el: HTMLElement, trigger: HTMLElement, options?: PopupOptions): void;
+    open(el: HTMLElement, trigger: HTMLElement, options?: PopupOptions): void;
+    /** 開いているものを閉じる。既定では、開く前にフォーカスがあった要素へ戻す */
+    close({ restoreFocus }?: {
+        restoreFocus?: boolean;
+    }): void;
+    /**
+     * 外を押したときに閉じる。押したのが描画エリアであれば、ストロークを開始させないため true を返す
+     * (呼び出し側でイベントの伝播を止める)
+     */
+    handlePointerDown(target: Node, area: HTMLElement): boolean;
+}
