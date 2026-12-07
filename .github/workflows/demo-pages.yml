@@ -8,10 +8,10 @@ on:
     branches: [develop]
   workflow_dispatch:
 
+# 依存パッケージのインストールやビルドを、Pages へのデプロイ権限を持たない状態で実行するため、
+# 書き込みの権限は deploy ジョブにだけ与える
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # 連続してプッシュした場合は、最後のプッシュの内容だけを公開する
 concurrency:
@@ -37,6 +37,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}demo/
