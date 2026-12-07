@@ -94,6 +94,7 @@ dist/                 ビルド成果物(Git で管理する。後述の「Git �
 | `npx playwright install` | E2E テスト用ブラウザエンジンのインストール(初回のみ) |
 | `npm run dev` | デモページの開発サーバーを起動 |
 | `npm run build` | `dist/` にビルド |
+| `npm run build:demo` | デモページを `demo-dist/` にビルド(GitHub Pages 公開用。`develop` へのプッシュで `.github/workflows/demo-pages.yml` が実行し、https://tomk79.github.io/js-paint79/demo/ に公開する) |
 | `npm run lint` | ESLint と Prettier のチェック |
 | `npm run format` | Prettier で整形 |
 | `npm run typecheck` | 型チェック |
