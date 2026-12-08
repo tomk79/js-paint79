@@ -1,6 +1,5 @@
 // ポインター入力に関する判断ロジック(DOM 非依存)
 // 仕様: docs/specs/api.md の「ポインター操作による描画」
-import { pixelSize } from '../format/paint79-chunk.js';
 import { POINTER_TYPES } from '../model/options.js';
 
 export interface StrokeWidthInput {
@@ -64,7 +63,10 @@ export interface ClientRectLike {
   height: number;
 }
 
-/** クライアント座標を、キャンバスの CSS ピクセル座標に変換する */
+/**
+ * クライアント座標を、キャンバスのピクセル座標に変換する。
+ * rect は canvas の表示上の矩形(pixelRatio や表示倍率による拡大・縮小を含む)。
+ */
 export function toCanvasPoint(
   clientX: number,
   clientY: number,
@@ -91,13 +93,13 @@ export interface PixelRect {
 }
 
 /**
- * ストロークが描画されうる範囲を、内部解像度のピクセル単位で返す。
+ * ストロークが描画されうる範囲を、ピクセル単位で返す。
  * 始点は自身の太さの点として、各線分は両端の平均の太さで描かれる(render/stroke.ts)ので、それに合わせて計算する。
- * アンチエイリアスの分として 1 CSS ピクセルの余白を含め、キャンバスの範囲に切り詰める。
+ * アンチエイリアスの分として 1 ピクセルの余白を含め、キャンバスの範囲に切り詰める。
  */
 export function strokeBounds(
   points: readonly StrokePoint[],
-  canvas: { width: number; height: number; pixelRatio: number },
+  canvas: { width: number; height: number },
 ): PixelRect | null {
   const first = points[0];
   if (!first) return null;
@@ -119,15 +121,11 @@ export function strokeBounds(
     include(a.x, a.y, r);
     include(b.x, b.y, r);
   }
-  const pr = canvas.pixelRatio;
-  // 実際の canvas と同じ計算でピクセルサイズを求める
-  const pw = pixelSize(canvas.width, pr);
-  const ph = pixelSize(canvas.height, pr);
   const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
-  const x0 = clamp(Math.floor((minX - 1) * pr), pw);
-  const y0 = clamp(Math.floor((minY - 1) * pr), ph);
-  const x1 = clamp(Math.ceil((maxX + 1) * pr), pw);
-  const y1 = clamp(Math.ceil((maxY + 1) * pr), ph);
+  const x0 = clamp(Math.floor(minX - 1), canvas.width);
+  const y0 = clamp(Math.floor(minY - 1), canvas.height);
+  const x1 = clamp(Math.ceil(maxX + 1), canvas.width);
+  const y1 = clamp(Math.ceil(maxY + 1), canvas.height);
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 

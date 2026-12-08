@@ -121,10 +121,10 @@ test.describe('描画エリア', () => {
     const g = await geometry(page);
     const scale = g.canvas.w / 1000;
     expect(scale).toBeLessThan(1);
-    // 表示上の (100, 100) から (300, 100) に線を引く
+    // 表示上の (100, 100) から (300, 100) に線を引く(drawStroke にはキャンバスのピクセル座標を渡す)
     await drawStroke(page, [
-      [100, 100],
-      [300, 100],
+      [100 / scale, 100 / scale],
+      [300 / scale, 100 / scale],
     ]);
     expectColor(await pixel(page, 200 / scale, 100 / scale), BLACK);
     expectColor(await pixel(page, 200 / scale, 300 / scale), WHITE);

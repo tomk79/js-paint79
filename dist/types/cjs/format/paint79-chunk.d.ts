@@ -24,6 +24,11 @@ export type ExtractFailure = 'no-data' | 'unsupported-version' | 'corrupted' | '
 export type ExtractResult = {
     status: 'restored';
     data: Paint79Data;
+    /** キャンバスサイズ。完成イメージのピクセルサイズ(IHDR)で、ヘッダーの pixelRatio によらない */
+    size: {
+        width: number;
+        height: number;
+    };
 } | {
     status: ExtractFailure;
 };
@@ -34,9 +39,6 @@ export type ExtractResult = {
 export declare function embedPaint79Data(composite: Uint8Array, data: Paint79Data): Uint8Array<ArrayBuffer>;
 /** マジックナンバーが一致する paNT チャンクを含むかどうか。内容の検証は行わない。 */
 export declare function hasPaint79Data(bytes: Uint8Array): boolean;
-/** ヘッダーを検証して Paint79Data を組み立てる。不正な場合は CorruptedError を投げる。 */
-/** 完成イメージ・レイヤー画像のピクセルサイズ(docs/specs/file-format.md) */
-export declare function pixelSize(cssSize: number, pixelRatio: number): number;
 /**
  * Paint79 PNG からレイヤー情報を取り出す。
  * 検証の順序は docs/specs/file-format.md の「読み込み時の検証」に従う。

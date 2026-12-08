@@ -145,7 +145,9 @@ test.describe('open(PSD)', () => {
     expect(names).toContain('layerchange');
   });
 
-  test('キャンバスサイズは PSD のピクセルサイズ ÷ pixelRatio', async ({ page }) => {
+  test('キャンバスサイズは PSD のピクセルサイズ(表示上の大きさは ÷ pixelRatio)', async ({
+    page,
+  }) => {
     await setup(page, { width: 10, height: 10, pixelRatio: 2 });
     await givePsd(page, simplePsd(100, 80, 1));
     const size = await page.evaluate(async () => {

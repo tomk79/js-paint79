@@ -44,14 +44,13 @@ export async function events(page: Page): Promise<{ name: string; event: unknown
   return page.evaluate(() => window.__events);
 }
 
-/** 表示用 canvas の、CSS ピクセル座標 (x, y) のピクセル値を返す */
+/** 表示用 canvas の、ピクセル座標 (x, y) のピクセル値を返す */
 export async function pixel(page: Page, x: number, y: number): Promise<RGBA> {
   return page.evaluate(
     ({ x, y }) => {
       const canvas = window.paint79.getCanvas();
-      const ratio = canvas.width / parseFloat(canvas.style.width);
       const ctx = canvas.getContext('2d')!;
-      const d = ctx.getImageData(Math.floor(x * ratio), Math.floor(y * ratio), 1, 1).data;
+      const d = ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
       return [d[0], d[1], d[2], d[3]] as RGBA;
     },
     { x, y },

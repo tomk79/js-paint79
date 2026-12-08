@@ -37,11 +37,16 @@ interface RawEvent {
   buttons?: number | undefined;
 }
 
-/** 合成した PointerEvent を、表示用 canvas に順に送出する */
+/**
+ * 合成した PointerEvent を、表示用 canvas に順に送出する。
+ * 座標はキャンバスのピクセル座標で、canvas の表示上の大きさ(pixelRatio、表示倍率)に合わせてクライアント座標に変換する。
+ */
 async function dispatch(page: Page, events: RawEvent[]): Promise<void> {
   await page.evaluate((events) => {
     const canvas = window.paint79.getCanvas();
     const rect = canvas.getBoundingClientRect();
+    const sx = rect.width / canvas.width;
+    const sy = rect.height / canvas.height;
     for (const e of events) {
       canvas.dispatchEvent(
         new PointerEvent(e.type, {
@@ -51,8 +56,8 @@ async function dispatch(page: Page, events: RawEvent[]): Promise<void> {
           pointerId: e.pointerId,
           pointerType: e.pointerType,
           isPrimary: true,
-          clientX: rect.left + e.x,
-          clientY: rect.top + e.y,
+          clientX: rect.left + e.x * sx,
+          clientY: rect.top + e.y * sy,
           pressure: e.pressure,
           button: e.button ?? (e.type === 'pointerdown' || e.type === 'pointerup' ? 0 : -1),
           buttons: e.buttons ?? (e.type === 'pointerdown' || e.type === 'pointermove' ? 1 : 0),
@@ -91,7 +96,7 @@ export async function sendPointer(
   ]);
 }
 
-/** キャンバス上の CSS ピクセル座標の列に沿って、ストロークを描く */
+/** キャンバス上のピクセル座標の列に沿って、ストロークを描く */
 export async function drawStroke(
   page: Page,
   points: Point[],

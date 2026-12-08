@@ -142,7 +142,7 @@ describe('extractPaint79Data', () => {
   test('embedPaint79Data で埋め込んだデータを復元できる', () => {
     const data = sampleData();
     const result = extractPaint79Data(embedPaint79Data(makePng(), data));
-    expect(result).toEqual({ status: 'restored', data });
+    expect(result).toEqual({ status: 'restored', data, size: { width: 2, height: 2 } });
   });
 
   test('paNT チャンクがなければ no-data', () => {
@@ -264,6 +264,16 @@ describe('extractPaint79Data', () => {
         embedPaint79Data(makePng({ width: 1, height: 1 }), { ...tiny, layers: tinyLayers }),
       ).status,
     ).toBe('restored');
+  });
+
+  test('キャンバスサイズとして、完成イメージのピクセルサイズ(IHDR)を返す', () => {
+    // pixelRatio 1 で書き出したファイル
+    const current = { ...sampleData(), width: 2, height: 2, pixelRatio: 1 };
+    const r1 = extractPaint79Data(embedPaint79Data(makePng(), current));
+    expect(r1.status === 'restored' && r1.size).toEqual({ width: 2, height: 2 });
+    // 0.1.0 が pixelRatio 2 で書き出したファイル(ヘッダーは 1 x 1、画像は 2 x 2)
+    const r2 = extractPaint79Data(embedPaint79Data(makePng(), sampleData()));
+    expect(r2.status === 'restored' && r2.size).toEqual({ width: 2, height: 2 });
   });
 
   test('レイヤー画像が PNG でない、またはサイズが完成イメージと一致しなければ corrupted', () => {

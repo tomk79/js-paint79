@@ -47,7 +47,14 @@ export interface Paint79Data {
 
 export type ExtractFailure = 'no-data' | 'unsupported-version' | 'corrupted' | 'image-modified';
 
-export type ExtractResult = { status: 'restored'; data: Paint79Data } | { status: ExtractFailure };
+export type ExtractResult =
+  | {
+      status: 'restored';
+      data: Paint79Data;
+      /** キャンバスサイズ。完成イメージのピクセルサイズ(IHDR)で、ヘッダーの pixelRatio によらない */
+      size: { width: number; height: number };
+    }
+  | { status: ExtractFailure };
 
 function hasMagic(data: Uint8Array): boolean {
   return data.length >= MAGIC.length && MAGIC.every((b, i) => data[i] === b);
@@ -144,12 +151,16 @@ const isPositive = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v > 0;
 const isNonNegativeInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
-/** ヘッダーを検証して Paint79Data を組み立てる。不正な場合は CorruptedError を投げる。 */
-/** 完成イメージ・レイヤー画像のピクセルサイズ(docs/specs/file-format.md) */
-export function pixelSize(cssSize: number, pixelRatio: number): number {
-  return Math.max(1, Math.round(cssSize * pixelRatio));
+/**
+ * ヘッダーの width / height / pixelRatio から求めた、完成イメージのピクセルサイズ。
+ * 0.1.0 までは width / height を CSS ピクセルで書いていたため、この計算で整合性を検証する
+ * (docs/specs/file-format.md の「形式バージョンと互換性」)。
+ */
+function headerPixelSize(size: number, pixelRatio: number): number {
+  return Math.max(1, Math.round(size * pixelRatio));
 }
 
+/** ヘッダーを検証して Paint79Data を組み立てる。不正な場合は CorruptedError を投げる。 */
 function parseHeader(
   header: unknown,
   area: Uint8Array,
@@ -162,8 +173,8 @@ function parseHeader(
   // ヘッダーのサイズが実際の画像と一致することを、デコードの前に IHDR だけで確認する。
   // 実際と異なる巨大なサイズによって、過大なメモリを確保することを防ぐため。
   if (
-    pixelSize(width, pixelRatio) !== composite.width ||
-    pixelSize(height, pixelRatio) !== composite.height
+    headerPixelSize(width, pixelRatio) !== composite.width ||
+    headerPixelSize(height, pixelRatio) !== composite.height
   ) {
     fail();
   }
@@ -230,6 +241,7 @@ export function extractPaint79Data(
   if (version < 1 || version > FORMAT_VERSION) return { status: 'unsupported-version' };
 
   let parsed: Paint79Data & { checksum: string };
+  let size: { width: number; height: number };
   try {
     const headerLength = v.getUint32(12);
     if (FIXED_HEADER_SIZE + headerLength > d.length) fail();
@@ -238,6 +250,7 @@ export function extractPaint79Data(
     );
     const composite = readImageSize(png);
     if (!composite) fail();
+    size = composite;
     parsed = parseHeader(JSON.parse(json), d.subarray(FIXED_HEADER_SIZE + headerLength), composite);
   } catch {
     // JSON の構文エラー、UTF-8 として不正なバイト列、ヘッダーの検証エラーのいずれも「壊れている」とみなす
@@ -248,5 +261,5 @@ export function extractPaint79Data(
   if (!options.ignoreMismatch && checksum !== compositeChecksum(png)) {
     return { status: 'image-modified' };
   }
-  return { status: 'restored', data };
+  return { status: 'restored', data, size };
 }

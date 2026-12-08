@@ -113,12 +113,14 @@ test.describe('exportPSD', () => {
     expectColor(compositePixel(psd, 50, 20), RED);
   });
 
-  test('ピクセルサイズは width × pixelRatio、解像度は 72 × pixelRatio ppi', async ({ page }) => {
+  test('ピクセルサイズはキャンバスサイズ、解像度は pixelRatio によらず 72 ppi', async ({
+    page,
+  }) => {
     await setup(page, { width: 100, height: 80, pixelRatio: 2 });
     const { psd } = await exportedPsd(page);
-    expect([psd.width, psd.height]).toEqual([200, 160]);
-    expect(psd.imageResources!.resolutionInfo!.horizontalResolution).toBe(144);
-    expect(psd.imageResources!.resolutionInfo!.verticalResolution).toBe(144);
+    expect([psd.width, psd.height]).toEqual([100, 80]);
+    expect(psd.imageResources!.resolutionInfo!.horizontalResolution).toBe(72);
+    expect(psd.imageResources!.resolutionInfo!.verticalResolution).toBe(72);
   });
 
   test('sRGB の ICC プロファイルを埋め込む', async ({ page }) => {

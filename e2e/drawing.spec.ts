@@ -65,14 +65,19 @@ test.describe('ペン', () => {
     expectColor(await pixel(page, 50, 60), WHITE);
   });
 
-  test('pixelRatio が 2 でも、CSS ピクセル座標の位置に描画される', async ({ page }) => {
+  test('pixelRatio が 2 でも、座標と線の太さはキャンバスのピクセル単位で扱う', async ({ page }) => {
+    // 表示上は 50 x 50 CSS ピクセル
     await setup(page, { width: 100, height: 100, lineWidth: 4, pixelRatio: 2 });
     await drawStroke(page, [
       [10, 20],
       [90, 20],
     ]);
+    // 太さ 4 ピクセルの線は y = 18〜22 の範囲に描かれる
     expectColor(await pixel(page, 50, 20), BLACK);
-    expectColor(await pixel(page, 50, 30), WHITE);
+    expectColor(await pixel(page, 50, 21), BLACK);
+    expectColor(await pixel(page, 50, 24), WHITE);
+    expectColor(await pixel(page, 50, 40), WHITE);
+    expectColor(await pixel(page, 95, 20), WHITE);
   });
 });
 
@@ -321,6 +326,18 @@ test.describe('イベント', () => {
     expect(start.pressure as number).toBeCloseTo(0.7, 1);
     expect(list[1]!.event).toEqual({ pointerType: 'pen', layerId });
     expect(list[2]!.event).toEqual({});
+  });
+
+  test('strokestart の座標は、pixelRatio によらずキャンバスのピクセル座標', async ({ page }) => {
+    await setup(page, { width: 100, height: 100, pixelRatio: 2 });
+    await recordEvents(page, ['strokestart']);
+    await drawStroke(page, [
+      [10, 20],
+      [30, 40],
+    ]);
+    const start = (await events(page))[0]!.event as Record<string, number>;
+    expect(start.x).toBeCloseTo(10, 0);
+    expect(start.y).toBeCloseTo(20, 0);
   });
 
   test('ストロークの描画中は change が発生しない', async ({ page }) => {

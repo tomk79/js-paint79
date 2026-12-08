@@ -53,6 +53,15 @@ export function validatePositiveNumber(value: unknown, name: string): number {
   return value;
 }
 
+/** キャンバスサイズ(ピクセル数)の検証。正の整数のみ受け付ける */
+export function validatePixelSize(value: unknown, name: string): number {
+  if (typeof value !== 'number') throw typeError(name, '数値');
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new RangeError(`${name} には正の整数(ピクセル数)を指定してください: ${value}`);
+  }
+  return value;
+}
+
 export function validateBoolean(value: unknown, name: string): boolean {
   if (typeof value !== 'boolean') throw typeError(name, '真偽値');
   return value;
@@ -118,17 +127,22 @@ export function normalizeOptions(input: unknown, env: OptionsEnvironment): Resol
     pointerTypes = o.pointerTypes.map((t) => validateEnum(t, POINTER_TYPES, 'pointerTypes'));
   }
 
+  const pixelRatio = given('pixelRatio')
+    ? validatePositiveNumber(o.pixelRatio, 'pixelRatio')
+    : env.devicePixelRatio > 0
+      ? env.devicePixelRatio
+      : 1;
+  // 省略時は、canvas が親要素いっぱいに表示されるよう、親要素の大きさ × pixelRatio のピクセル数にする
+  const defaultSize = (container: number, fallback: number) =>
+    container > 0 ? Math.max(1, Math.round(container * pixelRatio)) : fallback;
+
   return {
     width: given('width')
-      ? validatePositiveNumber(o.width, 'width')
-      : env.containerWidth > 0
-        ? env.containerWidth
-        : 300,
+      ? validatePixelSize(o.width, 'width')
+      : defaultSize(env.containerWidth, 300),
     height: given('height')
-      ? validatePositiveNumber(o.height, 'height')
-      : env.containerHeight > 0
-        ? env.containerHeight
-        : 150,
+      ? validatePixelSize(o.height, 'height')
+      : defaultSize(env.containerHeight, 150),
     background: given('background') ? validateBackground(o.background) : '#ffffff',
     tool: given('tool') ? validateTool(o.tool) : 'pen',
     color: given('color') ? validateColor(o.color) : '#000000',
@@ -139,11 +153,7 @@ export function normalizeOptions(input: unknown, env: OptionsEnvironment): Resol
       ? validateBoolean(o.palmRejection, 'palmRejection')
       : false,
     historyLimit,
-    pixelRatio: given('pixelRatio')
-      ? validatePositiveNumber(o.pixelRatio, 'pixelRatio')
-      : env.devicePixelRatio > 0
-        ? env.devicePixelRatio
-        : 1,
+    pixelRatio,
     readOnly: given('readOnly') ? validateBoolean(o.readOnly, 'readOnly') : false,
     // 0.1.0 と同じ既定のレイヤー名にするため、既定値は ja とする(docs/specs/i18n.md の「互換性」)
     locale: given('locale') ? validateLocale(o.locale) : 'ja',

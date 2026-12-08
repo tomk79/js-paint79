@@ -162,7 +162,7 @@ test.describe('clear', () => {
 });
 
 test.describe('resize', () => {
-  test('キャンバスのサイズを変更し、描画内容を左上基準で保持する。アンドゥできる', async ({
+  test('キャンバスのサイズ(ピクセル数)を変更し、描画内容を左上基準で保持する。アンドゥできる', async ({
     page,
   }) => {
     await setup(page, { width: 100, height: 100, lineWidth: 6, pixelRatio: 2 });
@@ -172,7 +172,8 @@ test.describe('resize', () => {
       const c = window.paint79.getCanvas();
       return [c.width, c.height, c.style.width, c.style.height];
     });
-    expect(size).toEqual([400, 100, '200px', '50px']);
+    // 表示上の大きさは pixelRatio 2 で割った値
+    expect(size).toEqual([200, 50, '100px', '25px']);
     expectColor(await pixel(page, 50, 30), BLACK);
     expectColor(await pixel(page, 150, 30), WHITE);
     // 拡大した領域にも描画できる
@@ -191,7 +192,7 @@ test.describe('resize', () => {
         window.paint79.getCanvas().width,
         window.paint79.getCanvas().height,
       ]),
-    ).toEqual([200, 200]);
+    ).toEqual([100, 100]);
     expectColor(await pixel(page, 50, 30), BLACK);
   });
 
@@ -210,17 +211,20 @@ test.describe('resize', () => {
     expectColor(await pixel(page, 50, 80), BLACK);
   });
 
-  test('不正なサイズは RangeError', async ({ page }) => {
+  test('不正なサイズは RangeError、数値でなければ TypeError', async ({ page }) => {
     await setup(page);
-    const name = await page.evaluate(() => {
-      try {
-        window.paint79.resize(0, 10);
-        return 'no error';
-      } catch (e) {
-        return (e as Error).name;
-      }
+    const names = await page.evaluate(() => {
+      const tryResize = (w: unknown, h: unknown) => {
+        try {
+          window.paint79.resize(w as number, h as number);
+          return 'no error';
+        } catch (e) {
+          return (e as Error).name;
+        }
+      };
+      return [tryResize(0, 10), tryResize(10.5, 10), tryResize(10, 0.5), tryResize('10', 10)];
     });
-    expect(name).toBe('RangeError');
+    expect(names).toEqual(['RangeError', 'RangeError', 'RangeError', 'TypeError']);
   });
 });
 

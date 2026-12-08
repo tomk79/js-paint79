@@ -116,14 +116,13 @@ test.describe('ショートカット', () => {
   });
 });
 
-/** キャンバス上の点を、ページの座標にする */
+/** キャンバス上の点(ピクセル座標)を、ページの座標にする */
 async function toPage(page: Page, x: number, y: number) {
   return page.evaluate(
     ({ x, y }) => {
       const c = window.paint79.getCanvas();
       const r = c.getBoundingClientRect();
-      const scale = r.width / parseFloat(c.style.width);
-      return { x: r.left + x * scale, y: r.top + y * scale };
+      return { x: r.left + (x * r.width) / c.width, y: r.top + (y * r.height) / c.height };
     },
     { x, y },
   );
@@ -308,20 +307,24 @@ test.describe('ドット表示', () => {
   const rendering = (page: Page) =>
     page.evaluate(() => getComputedStyle(window.paint79.getCanvas()).imageRendering);
 
-  test('判定には、内部解像度の実ピクセル数ではなく pixelRatio を使う', async ({ page }) => {
-    // 401 × 1.5 = 601.5 は 602 に丸められるため、実ピクセル数から求めた倍率は 1.5 にならない
-    await setupEditor(page, { width: 401, height: 300, pixelRatio: 1.5 });
+  test('判定には pixelRatio を使う(表示倍率 × devicePixelRatio ÷ pixelRatio が 2 以上)', async ({
+    page,
+  }) => {
+    // 600 x 450 ピクセルのキャンバスを、既定では 400 x 300 CSS ピクセルで表示する
+    await setupEditor(page, { width: 600, height: 450, pixelRatio: 1.5 });
     await focusArea(page);
     const dpr = await page.evaluate(() => devicePixelRatio);
     await page.keyboard.press('ControlOrMeta+1');
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+='); // 300%
+    for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+='); // 200%
+    expect((await view(page)).scale).toBeCloseTo(2, 3);
+    expect(await rendering(page)).toBe((2 * dpr) / 1.5 >= 2 ? 'pixelated' : 'auto');
+    await page.keyboard.press('ControlOrMeta+='); // 300%
     expect((await view(page)).scale).toBeCloseTo(3, 3);
-    // 3 × devicePixelRatio / 1.5 が 2 以上
     expect((3 * dpr) / 1.5).toBeGreaterThanOrEqual(2);
     expect(await rendering(page)).toBe('pixelated');
   });
 
-  test('内部解像度の 1 ピクセルが 2 デバイスピクセル以上になる場合は、補間せずに表示する', async ({
+  test('画像の 1 ピクセルが 2 デバイスピクセル以上になる場合は、補間せずに表示する', async ({
     page,
   }) => {
     await setupEditor(page, { width: 400, height: 300, pixelRatio: 1 });
@@ -706,10 +709,14 @@ async function point(
   );
 }
 
-/** 描画エリアの座標の点に表示されているキャンバス上の点 */
+/** 描画エリアの座標の点に表示されているキャンバス上の点(ピクセル座標) */
 async function canvasAt(page: Page, ax: number, ay: number) {
   const v = await view(page);
-  return { x: (ax - v.x) / v.scale, y: (ay - v.y) / v.scale };
+  const density = await page.evaluate(() => {
+    const c = window.paint79.getCanvas();
+    return c.width / parseFloat(c.style.width);
+  });
+  return { x: ((ax - v.x) / v.scale) * density, y: ((ay - v.y) / v.scale) * density };
 }
 
 test.describe('ピンチ', () => {

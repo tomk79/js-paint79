@@ -2,7 +2,7 @@ import type { PixelRect } from '../input/policy.js';
 import type { Layer } from '../model/LayerStack.js';
 export type Surface = HTMLCanvasElement;
 export declare function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D;
-/** 内部解像度のピクセルサイズを指定して、透明な canvas を作る */
+/** ピクセルサイズを指定して、透明な canvas を作る */
 export declare function createSurface(width: number, height: number): Surface;
 export declare function cloneSurface(src: Surface): Surface;
 /** 指定した範囲を切り出した canvas を作る */

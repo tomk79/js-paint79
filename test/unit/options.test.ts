@@ -12,8 +12,9 @@ const env = { containerWidth: 640, containerHeight: 480, devicePixelRatio: 2 };
 describe('normalizeOptions', () => {
   test('省略したオプションには既定値を使う', () => {
     expect(normalizeOptions(undefined, env)).toEqual({
-      width: 640,
-      height: 480,
+      // キャンバスサイズの既定値は、親要素のサイズ × pixelRatio(docs/specs/api.md の「キャンバスサイズの既定値」)
+      width: 1280,
+      height: 960,
       background: '#ffffff',
       tool: 'pen',
       color: '#000000',
@@ -39,6 +40,22 @@ describe('normalizeOptions', () => {
   test('親要素のサイズが 0 の場合は 300 x 150 を使う', () => {
     const o = normalizeOptions({}, { ...env, containerWidth: 0, containerHeight: 0 });
     expect([o.width, o.height]).toEqual([300, 150]);
+  });
+
+  test('既定のサイズは、指定した pixelRatio を掛けて整数に丸める', () => {
+    const o = normalizeOptions(
+      { pixelRatio: 1.5 },
+      { ...env, containerWidth: 641, containerHeight: 3 },
+    );
+    expect([o.width, o.height]).toEqual([962, 5]);
+  });
+
+  test('既定のサイズは 1 未満にならない', () => {
+    const o = normalizeOptions(
+      { pixelRatio: 0.1 },
+      { ...env, containerWidth: 2, containerHeight: 1 },
+    );
+    expect([o.width, o.height]).toEqual([1, 1]);
   });
 
   test('指定したオプションを使う', () => {
@@ -98,6 +115,8 @@ describe('normalizeOptions', () => {
       { width: 0 },
       { height: -1 },
       { width: Infinity },
+      { width: 1.5 },
+      { height: 2.5 },
       { lineWidth: 0 },
       { pixelRatio: 0 },
       { historyLimit: 0 },

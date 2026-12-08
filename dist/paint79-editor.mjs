@@ -1415,18 +1415,20 @@ var te = class {
 			zoom: (e) => this.#X(e)
 		};
 		this.#c = new X(d), this.#l = new U(d), l.prepend(this.#c.el), l.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.zoomPopover, this.#c.moreMenu), this.#re(), t.appendChild(this.#e);
+		let f = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
+		this.#h = o.pixelRatio === void 0 ? f > 0 ? f : 1 : o.pixelRatio;
+		let p = (e, t) => e > 0 ? Math.max(1, Math.round(e * this.#h)) : t;
 		try {
 			this.#o = new e(c, {
 				...o,
-				width: o.width === void 0 ? this.#n.clientWidth || 300 : o.width,
-				height: o.height === void 0 ? this.#n.clientHeight || 150 : o.height,
+				width: o.width === void 0 ? p(this.#n.clientWidth, 300) : o.width,
+				height: o.height === void 0 ? p(this.#n.clientHeight, 150) : o.height,
 				locale: this.#f
 			});
 		} catch (e) {
 			throw this.#e.remove(), e;
 		}
-		let f = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
-		this.#h = o.pixelRatio === void 0 ? f > 0 ? f : 1 : o.pixelRatio, this.#ne(), this.#k(), this.#$(), this.#U(), this.#K(), this.#i = new ResizeObserver(() => {
+		this.#ne(), this.#k(), this.#$(), this.#U(), this.#K(), this.#i = new ResizeObserver(() => {
 			this.#U(), this.#K(), this.#s.reposition();
 		}), this.#i.observe(this.#t), this.#i.observe(this.#n);
 	}

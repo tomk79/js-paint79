@@ -35,6 +35,8 @@ export interface LayerProps {
     blendMode: BlendMode;
 }
 export declare function validatePositiveNumber(value: unknown, name: string): number;
+/** キャンバスサイズ(ピクセル数)の検証。正の整数のみ受け付ける */
+export declare function validatePixelSize(value: unknown, name: string): number;
 export declare function validateBoolean(value: unknown, name: string): boolean;
 export declare const validateTool: (value: unknown) => Tool;
 export declare const validateColor: (value: unknown) => string;

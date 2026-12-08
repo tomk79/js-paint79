@@ -6,13 +6,13 @@ import { context, type Surface } from './surface.js';
 export interface StrokeStyle {
   tool: Tool;
   color: string;
-  pixelRatio: number;
 }
 
 function prepare(surface: Surface, style: StrokeStyle): CanvasRenderingContext2D {
   const ctx = context(surface);
   ctx.save();
-  ctx.setTransform(style.pixelRatio, 0, 0, style.pixelRatio, 0, 0);
+  // 座標と線の太さはキャンバスのピクセル単位なので、変換は行わない
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   // 消しゴムは描画内容を透明に戻す(背景色で塗るのではない)
   ctx.globalCompositeOperation = style.tool === 'eraser' ? 'destination-out' : 'source-over';

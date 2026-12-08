@@ -45,6 +45,8 @@ describe('形式バージョン 1、pixelRatio 2 で書き出したもの(test/f
       ['非表示', false, 1, 'normal'],
     ]);
     expect(result.data.activeLayerId).toBe(layers[1]!.id);
+    // キャンバスサイズは完成イメージのピクセルサイズ(拡大・縮小しない)
+    expect(result.size).toEqual({ width: 120, height: 80 });
     // 完成イメージ・各レイヤー画像は 120 × 80(ヘッダーの大きさ × pixelRatio)
     expect(readImageSize(bytes)).toEqual({ width: 120, height: 80 });
     for (const l of layers) expect(readImageSize(l.image)).toEqual({ width: 120, height: 80 });

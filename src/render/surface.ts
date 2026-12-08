@@ -11,7 +11,7 @@ export function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-/** 内部解像度のピクセルサイズを指定して、透明な canvas を作る */
+/** ピクセルサイズを指定して、透明な canvas を作る */
 export function createSurface(width: number, height: number): Surface {
   const canvas = document.createElement('canvas');
   canvas.width = width;

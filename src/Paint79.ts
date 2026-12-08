@@ -5,7 +5,6 @@ import {
   embedPaint79Data,
   extractPaint79Data,
   hasPaint79Data,
-  pixelSize,
   type Paint79Data,
 } from './format/paint79-chunk.js';
 import {
@@ -43,7 +42,7 @@ import {
   validateIndex,
   validateLayerProps,
   validateLineWidth,
-  validatePositiveNumber,
+  validatePixelSize,
   validateTool,
   type LayerProps,
   type PointerType,
@@ -531,18 +530,17 @@ export default class Paint79 {
 
   resize(width: number, height: number): void {
     this.#alive();
-    validatePositiveNumber(width, 'width');
-    validatePositiveNumber(height, 'height');
+    validatePixelSize(width, 'width');
+    validatePixelSize(height, 'height');
     if (width === this.#opts.width && height === this.#opts.height) return;
     this.#cancelStroke();
     const layers = [...this.#layers.layers];
     const oldSize = { width: this.#opts.width, height: this.#opts.height };
     const oldSurfaces = layers.map((l) => l.surface);
     const newSize = { width, height };
-    const [pw, ph] = this.#pixelSize(width, height);
     // 描画内容は左上を基準に保持する
     const newSurfaces = layers.map((l) => {
-      const s = createSurface(pw, ph);
+      const s = createSurface(width, height);
       context(s).drawImage(l.surface, 0, 0);
       return s;
     });
@@ -602,10 +600,11 @@ export default class Paint79 {
     // 書き出す内容は、呼び出した時点で確定させる。canvas.toBlob() は呼び出した時点の画像を複製するので、
     // 完成イメージと全レイヤーの書き出しを同時に開始し、ヘッダーの値も先に取り出しておく
     const layers = this.#committedLayers();
+    // キャンバスサイズはピクセル数なので、pixelRatio は常に 1 とする(docs/specs/file-format.md)
     const header = {
       width: this.#opts.width,
       height: this.#opts.height,
-      pixelRatio: this.#opts.pixelRatio,
+      pixelRatio: 1,
       background: this.#opts.background,
       activeLayerId: this.#layers.activeId,
     };
@@ -628,7 +627,7 @@ export default class Paint79 {
 
   async exportPSD(): Promise<Blob> {
     this.#alive();
-    const [width, height] = this.#pixelSize(this.#opts.width, this.#opts.height);
+    const { width, height } = this.#opts;
     // 画素を読み出す前に確かめ、書き出せない大きさのときに無駄なメモリを確保しない
     assertPsdSize(width, height);
     // 画素は getImageData で同期的に読み出すので、書き出す内容は呼び出した時点で確定する
@@ -655,7 +654,8 @@ export default class Paint79 {
     const bytes = encodePsd({
       width,
       height,
-      dpi: 72 * this.#opts.pixelRatio,
+      // pixelRatio は表示の密度であり、ドキュメントの内容ではないため、解像度に反映しない(docs/specs/psd.md)
+      dpi: 72,
       activeIndex: active + (background !== null ? 1 : 0),
       layers: psdLayers,
       composite: pixels(this.#committedComposite(layers)),
@@ -672,18 +672,18 @@ export default class Paint79 {
     const bytes = await toBytes(source);
     if (isPsd(bytes)) return this.#openPsd(bytes);
     const extracted = extractPaint79Data(bytes, { ignoreMismatch });
-    const pr = this.#opts.pixelRatio;
 
     // 状態を変更する前に、すべてのレイヤーの canvas を作り終えておく(失敗した場合に状態を変更しないため)
     let reason: OpenResult['reason'];
     if (extracted.status === 'restored') {
-      const { data } = extracted;
-      const surfaces = await this.#prepareLayers(data);
+      const { data, size } = extracted;
+      const surfaces = await this.#prepareLayers(data, size);
       if (surfaces) {
         this.#alive();
         this.#cancelStroke();
-        this.#opts.width = data.width;
-        this.#opts.height = data.height;
+        // 保存時のピクセルサイズのまま読み込む(ヘッダーの pixelRatio が 1 でない過去のファイルも拡大・縮小しない)
+        this.#opts.width = size.width;
+        this.#opts.height = size.height;
         // 背景色をこのブラウザが解釈できない場合は、レイヤーを失わないよう透明として読み込む
         this.#opts.background =
           data.background !== null && isCssColor(data.background) ? data.background : null;
@@ -701,9 +701,8 @@ export default class Paint79 {
 
     const bitmap = await decodeImage(bytes);
     this.#alive();
-    const width = bitmap.width / pr;
-    const height = bitmap.height / pr;
-    const surface = surfaceFrom(bitmap, pixelSize(width, pr), pixelSize(height, pr), false);
+    const { width, height } = bitmap;
+    const surface = surfaceFrom(bitmap, width, height, false);
     bitmap.close();
     this.#cancelStroke();
     this.#opts.width = width;
@@ -736,7 +735,7 @@ export default class Paint79 {
       );
     }
 
-    // 画像の 1 ピクセルが内部解像度の 1 ピクセルになるように、左上を基準として描画する
+    // 画像の 1 ピクセルがキャンバスの 1 ピクセルになるように、左上を基準として描画する
     const draw = (surface: Surface) => {
       const ctx = context(surface);
       ctx.save();
@@ -805,22 +804,17 @@ export default class Paint79 {
     if (this.#destroyed) throw new Error('この Paint79 インスタンスは destroy() 済みです');
   }
 
-  #pixelSize(width: number, height: number): [number, number] {
-    const pr = this.#opts.pixelRatio;
-    return [pixelSize(width, pr), pixelSize(height, pr)];
-  }
-
   #newSurface(): Surface {
     return createSurface(this.#canvas.width, this.#canvas.height);
   }
 
-  /** オプションのサイズを表示用 canvas に反映する */
+  /** キャンバスサイズを表示用 canvas に反映する。表示上の大きさは pixelRatio で割った値(docs/specs/document-model.md) */
   #applySize(): void {
-    const [pw, ph] = this.#pixelSize(this.#opts.width, this.#opts.height);
-    this.#canvas.width = pw;
-    this.#canvas.height = ph;
-    this.#canvas.style.width = `${this.#opts.width}px`;
-    this.#canvas.style.height = `${this.#opts.height}px`;
+    const { width, height, pixelRatio } = this.#opts;
+    this.#canvas.width = width;
+    this.#canvas.height = height;
+    this.#canvas.style.width = `${width / pixelRatio}px`;
+    this.#canvas.style.height = `${height / pixelRatio}px`;
   }
 
   /**
@@ -929,22 +923,15 @@ export default class Paint79 {
    * ピクセル数の合計が上限を超える場合は、デコードする前に Error を投げる。
    * メモリの使用量を抑えるため、レイヤー画像は 1 枚ずつデコードする。
    */
-  async #prepareLayers(data: Paint79Data): Promise<Surface[] | null> {
-    const pr = this.#opts.pixelRatio;
-    if (
-      exceedsOpenPixelLimit({
-        width: data.width,
-        height: data.height,
-        pixelRatio: pr,
-        layers: data.layers.length,
-      })
-    ) {
+  async #prepareLayers(
+    data: Paint79Data,
+    size: { width: number; height: number },
+  ): Promise<Surface[] | null> {
+    if (exceedsOpenPixelLimit({ ...size, layers: data.layers.length })) {
       throw new Error(
         `レイヤーのピクセル数の合計が上限(${MAX_OPEN_PIXELS})を超えるため、読み込めません`,
       );
     }
-    const pw = pixelSize(data.width, pr);
-    const ph = pixelSize(data.height, pr);
     const surfaces: Surface[] = [];
     for (const layer of data.layers) {
       let bitmap: ImageBitmap;
@@ -953,8 +940,8 @@ export default class Paint79 {
       } catch {
         return null;
       }
-      // 保存時と pixelRatio が異なる場合は拡大・縮小する
-      surfaces.push(surfaceFrom(bitmap, pw, ph, true));
+      // レイヤー画像のサイズは、検証済みの完成イメージのサイズと同じ
+      surfaces.push(surfaceFrom(bitmap, size.width, size.height, false));
       bitmap.close();
     }
     return surfaces;
@@ -967,24 +954,20 @@ export default class Paint79 {
   #openPsd(bytes: Uint8Array): OpenResult {
     // バイト列を読み出している間に destroy() されていないか
     this.#alive();
-    const pr = this.#opts.pixelRatio;
     let structure: ReturnType<typeof readPsdStructure>;
     try {
       structure = readPsdStructure(bytes);
     } catch (e) {
       throw new Error('PSD を読み込めません', { cause: e });
     }
-    const width = structure.width / pr;
-    const height = structure.height / pr;
+    const { width, height } = structure;
     // 画像を展開する前に、確保するピクセル数を確かめる(レイヤーがなければ統合画像の 1 枚)
     const layerCount = Math.max(1, structure.layerCount);
-    if (exceedsOpenPixelLimit({ width, height, pixelRatio: pr, layers: layerCount })) {
+    if (exceedsOpenPixelLimit({ width, height, layers: layerCount })) {
       throw new Error(
         `レイヤーのピクセル数の合計が上限(${MAX_OPEN_PIXELS})を超えるため、読み込めません`,
       );
     }
-    const [pw, ph] = this.#pixelSize(width, height);
-
     let reason: OpenResult['reason'] = 'no-data';
     if (structure.layerCount > 0) {
       let decoded: DecodedPsd | null = null;
@@ -994,7 +977,7 @@ export default class Paint79 {
         reason = 'corrupted';
       }
       if (decoded) {
-        const surfaces = decoded.layers.map((l) => rasterSurface(pw, ph, l));
+        const surfaces = decoded.layers.map((l) => rasterSurface(width, height, l));
         this.#cancelStroke();
         this.#opts.width = width;
         this.#opts.height = height;
@@ -1018,7 +1001,7 @@ export default class Paint79 {
       throw new Error('PSD を読み込めません', { cause: e });
     }
     if (!composite) throw new Error('PSD に統合画像がないため、読み込めません');
-    const surface = rasterSurface(pw, ph, { left: 0, top: 0, ...composite });
+    const surface = rasterSurface(width, height, { left: 0, top: 0, ...composite });
     this.#cancelStroke();
     this.#opts.width = width;
     this.#opts.height = height;
@@ -1110,11 +1093,7 @@ export default class Paint79 {
       layer,
       backup: cloneSurface(layer.surface),
       points: [],
-      style: {
-        tool: this.#opts.tool,
-        color: this.#opts.color,
-        pixelRatio: this.#opts.pixelRatio,
-      },
+      style: { tool: this.#opts.tool, color: this.#opts.color },
       lineWidth: this.#opts.lineWidth,
       rect: { left: r.left, top: r.top, width: r.width, height: r.height },
     };
@@ -1198,7 +1177,6 @@ export default class Paint79 {
     const rect = strokeBounds(stroke.points, {
       width: this.#opts.width,
       height: this.#opts.height,
-      pixelRatio: this.#opts.pixelRatio,
     });
     if (rect && rect.width > 0 && rect.height > 0) {
       // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える

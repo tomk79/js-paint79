@@ -87,10 +87,7 @@ export default class Paint79Editor {
   #locale: Locale;
   #colorScheme: ColorScheme;
   #destroyed = false;
-  /**
-   * 内部の Paint79 の pixelRatio(ドット表示の判定に使う)。canvas の実ピクセル数は丸められて
-   * いるため、そこから求めると指定した値と一致しない場合がある
-   */
+  /** 内部の Paint79 の pixelRatio(既定のキャンバスサイズ、ドット表示の判定に使う) */
   #pixelRatio = 1;
   /** 描画エリアでのキャンバスの表示 */
   #view: View = { scale: 1, x: 0, y: 0 };
@@ -176,26 +173,33 @@ export default class Paint79Editor {
     this.#applyColorScheme();
     container.appendChild(this.#host);
 
+    // Paint79 と同じ規則で決める(不正な値は Paint79 のコンストラクタが検証して例外を投げる)
+    const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 0;
+    this.#pixelRatio =
+      paintOptions.pixelRatio !== undefined ? paintOptions.pixelRatio : dpr > 0 ? dpr : 1;
+    // 省略時のキャンバスサイズは、描画エリアいっぱいに表示されるピクセル数(docs/specs/editor.md)
+    const defaultSize = (area: number, fallback: number) =>
+      area > 0 ? Math.max(1, Math.round(area * this.#pixelRatio)) : fallback;
+
     try {
       this.#paint79 = new Paint79(stage, {
         ...paintOptions,
         // 描画エリアの大きさは、エディタを DOM に追加した後でなければ求められない。
         // 省略された場合(undefined)だけ補い、null 等の不正な値は Paint79 の検証に任せる
         width:
-          paintOptions.width === undefined ? this.#area.clientWidth || 300 : paintOptions.width,
+          paintOptions.width === undefined
+            ? defaultSize(this.#area.clientWidth, 300)
+            : paintOptions.width,
         height:
-          paintOptions.height === undefined ? this.#area.clientHeight || 150 : paintOptions.height,
+          paintOptions.height === undefined
+            ? defaultSize(this.#area.clientHeight, 150)
+            : paintOptions.height,
         locale: this.#locale,
       });
     } catch (e) {
       this.#host.remove();
       throw e;
     }
-
-    // Paint79 と同じ規則で決める(コンストラクタで検証済み)
-    const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 0;
-    this.#pixelRatio =
-      paintOptions.pixelRatio !== undefined ? paintOptions.pixelRatio : dpr > 0 ? dpr : 1;
 
     this.#applyLocale();
     this.#bind();

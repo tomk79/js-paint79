@@ -47,6 +47,26 @@ test.describe('コンストラクタ', () => {
     expect(r.canvas).toEqual(r.area);
   });
 
+  test('width / height を省略した場合のピクセル数は、描画エリアの大きさ × pixelRatio', async ({
+    page,
+  }) => {
+    await setupEditor(page, { pixelRatio: 2 });
+    const r = await page.evaluate(() => {
+      const c = window.paint79.getCanvas();
+      const area = c.closest('[aria-label="描画エリア"]') as HTMLElement;
+      return {
+        canvas: [c.width, c.height, c.style.width, c.style.height],
+        area: [
+          area.clientWidth * 2,
+          area.clientHeight * 2,
+          `${area.clientWidth}px`,
+          `${area.clientHeight}px`,
+        ],
+      };
+    });
+    expect(r.canvas).toEqual(r.area);
+  });
+
   test('Paint79 のオプションを内部の Paint79 に渡す', async ({ page }) => {
     await setupEditor(page, { width: 120, height: 80, color: '#ff0000', lineWidth: 7 });
     const r = await page.evaluate(() => {
@@ -93,6 +113,8 @@ test.describe('コンストラクタ', () => {
           // null は省略として扱わず、Paint79 の検証に従う(docs/specs/api.md の「引数の検証」)
           run(() => new window.Paint79Editor(div, { width: null as never })),
           run(() => new window.Paint79Editor(div, { height: null as never })),
+          // キャンバスサイズはピクセル数(正の整数)
+          run(() => new window.Paint79Editor(div, { width: 100.5 })),
         ],
         children: div.children.length,
       };
@@ -107,6 +129,7 @@ test.describe('コンストラクタ', () => {
         'TypeError',
         'TypeError',
         'TypeError',
+        'RangeError',
       ],
       children: 0,
     });

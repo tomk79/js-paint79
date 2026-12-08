@@ -104,13 +104,25 @@ test.describe('exportPNG', () => {
     expectColor(await blobPixel(page, 'window.__blob', 50, 60), [128, 128, 0, 255], 3);
   });
 
-  test('ピクセルサイズは width × pixelRatio', async ({ page }) => {
+  test('ピクセルサイズはキャンバスサイズ(pixelRatio によらない)', async ({ page }) => {
     await setup(page, { width: 100, height: 80, pixelRatio: 2 });
     const size = await page.evaluate(async () => {
       const b = await createImageBitmap(await window.paint79.exportPNG());
       return [b.width, b.height];
     });
-    expect(size).toEqual([200, 160]);
+    expect(size).toEqual([100, 80]);
+  });
+
+  test('ヘッダーには pixelRatio 1 と、キャンバスサイズのピクセル数を書く', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, pixelRatio: 2 });
+    await prepareHelpers(page);
+    const header = await page.evaluate(async () => {
+      const bytes = new Uint8Array(await (await window.paint79.exportPNG()).arrayBuffer());
+      const chunk = window.__png.readChunks(bytes).find((c) => c.type === 'paNT')!;
+      const length = new DataView(chunk.data.buffer, chunk.data.byteOffset).getUint32(12);
+      return JSON.parse(new TextDecoder().decode(chunk.data.subarray(16, 16 + length)));
+    });
+    expect(header).toMatchObject({ width: 100, height: 80, pixelRatio: 1 });
   });
 
   test('embedData: false ではレイヤー情報を含まない', async ({ page }) => {
@@ -232,19 +244,27 @@ test.describe('open', () => {
     expect(names).toEqual(['赤', '青', 'レイヤー 4', '非表示']);
   });
 
-  test('pixelRatio が異なるインスタンスでも、拡大・縮小して読み込む', async ({ page }) => {
+  test('pixelRatio が異なるインスタンスでも、保存時のピクセルサイズのまま読み込む', async ({
+    page,
+  }) => {
     await setup(page, { width: 100, height: 80, pixelRatio: 2 });
     await prepareHelpers(page);
     await drawSampleAndExport(page);
-    await page.evaluate(async () => {
+    const size = await page.evaluate(async () => {
       window.paint79.destroy();
       window.paint79 = new window.Paint79(document.getElementById('paint-area')!, {
         pixelRatio: 1,
       });
       await window.paint79.open(window.__blob);
+      const c = window.paint79.getCanvas();
+      return [c.width, c.height, c.style.width, c.style.height];
     });
-    expect(await page.evaluate(() => window.paint79.getCanvas().width)).toBe(100);
+    expect(size).toEqual([100, 80, '100px', '80px']);
+    // 線は y = 10〜30 に描かれている
     expectColor(await pixel(page, 50, 20), RED);
+    expectColor(await pixel(page, 50, 12), RED);
+    // 線の外は背景色(黄)
+    expectColor(await pixel(page, 50, 35), [255, 255, 0, 255]);
   });
 
   test('通常の画像は 1 枚のレイヤーとして読み込む(no-data)。背景色は変更しない', async ({
@@ -265,9 +285,10 @@ test.describe('open', () => {
     });
     expect(r.result).toEqual({ restored: false, reason: 'no-data' });
     expect(r.layers).toEqual(['レイヤー 1']);
+    // キャンバスサイズは画像のピクセルサイズ。表示上の大きさは pixelRatio 2 で割った値
     expect(r.size).toEqual(['20px', '10px', 40, 20]);
     expect(r.background).toBe('#00ff00');
-    expectColor(await pixel(page, 10, 5), RED);
+    expectColor(await pixel(page, 30, 15), RED);
   });
 
   test('完成イメージが変更されていれば image-modified で、現在の完成イメージを読み込む', async ({
@@ -492,9 +513,20 @@ test.describe('open(ブラウザ間の差異・上限)', () => {
     ]);
     const r = await page.evaluate(async () => {
       const png = window.__png;
-      const base = new Uint8Array(await (await window.__solidPng(10, 10, '#ff0000')).arrayBuffer());
-      // 保存時の pixelRatio を極端に小さくし、10 x 10 の画像で 10000 x 10000 のキャンバスを宣言する。
-      // 読み込み先(pixelRatio 1)では 1 億ピクセルのレイヤーが 3 枚(合計 3 億ピクセル)になる
+      // IHDR にだけ 10000 x 10000 を記載した、小さな PNG(画像データはデコードできない)。
+      // これを完成イメージと 3 枚のレイヤー画像に使うと、1 億ピクセルのレイヤーが 3 枚(合計 3 億ピクセル)になる
+      const ihdr = new Uint8Array(13);
+      new DataView(ihdr.buffer).setUint32(0, 10000);
+      new DataView(ihdr.buffer).setUint32(4, 10000);
+      ihdr.set([8, 6, 0, 0, 0], 8);
+      const parts = [
+        png.PNG_SIGNATURE,
+        png.buildChunk('IHDR', ihdr),
+        png.buildChunk('IDAT', new Uint8Array([0x78, 0x9c, 0x03, 0x00])),
+        png.buildChunk('IEND', new Uint8Array(0)),
+      ];
+      const base = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      parts.reduce((offset, p) => (base.set(p, offset), offset + p.length), 0);
       const layers = [0, 1, 2].map((i) => ({
         id: `l${i}`,
         name: `l${i}`,
@@ -508,7 +540,7 @@ test.describe('open(ブラウザ間の差異・上限)', () => {
       const header = {
         width: 10000,
         height: 10000,
-        pixelRatio: 0.001,
+        pixelRatio: 1,
         background: '#ffffff',
         activeLayerId: 'l0',
         compositeChecksum: png.compositeChecksum(base),
@@ -744,14 +776,14 @@ test.describe('loadImage', () => {
     });
     expect(r.names).toEqual([false, true, false]);
     expect(r.active).toBe(true);
-    // 画像の 1 ピクセルが内部解像度の 1 ピクセル(pixelRatio 2 なので CSS では 20 x 10)
-    expectColor(await pixel(page, 15, 5), RED);
-    expectColor(await pixel(page, 25, 5), WHITE);
-    expectColor(await pixel(page, 15, 15), WHITE);
+    // 画像の 1 ピクセルがキャンバスの 1 ピクセル(pixelRatio によらない)
+    expectColor(await pixel(page, 35, 15), RED);
+    expectColor(await pixel(page, 45, 15), WHITE);
+    expectColor(await pixel(page, 35, 25), WHITE);
 
     await page.evaluate(() => window.paint79.undo());
     expect(await page.evaluate(() => window.paint79.getLayers().length)).toBe(2);
-    expectColor(await pixel(page, 15, 5), WHITE);
+    expectColor(await pixel(page, 35, 15), WHITE);
   });
 
   test('layerId を指定すると既存のレイヤーに描画する', async ({ page }) => {
@@ -843,5 +875,26 @@ test.describe('形式バージョン 1 との互換性', () => {
       window.paint79.setLayerProperties(window.paint79.getLayers()[2]!.id, { visible: true }),
     );
     expectColor(await pixel(page, 60, 40), [0, 255, 0, 255]);
+  });
+
+  test('pixelRatio 2 で書き出したファイル(test/fixtures/paint79-v1-pr2.png)を、拡大・縮小せずに読み込める', async ({
+    page,
+  }) => {
+    const bytes = [...readFileSync(join(__dirname, '../test/fixtures/paint79-v1-pr2.png'))];
+    await setup(page, { pixelRatio: 1 });
+    const r = await page.evaluate(async (bytes) => {
+      const result = await window.paint79.open(new Uint8Array(bytes));
+      const c = window.paint79.getCanvas();
+      return { result, size: [c.width, c.height, c.style.width, c.style.height] };
+    }, bytes);
+    expect(r.result).toEqual({ restored: true });
+    // ヘッダーは 60 x 40(pixelRatio 2)、画像は 120 x 80
+    expect(r.size).toEqual([120, 80, '120px', '80px']);
+    // 背景レイヤー: 左上に赤の矩形(0〜20) / 線画レイヤー: 右下に青の矩形(100〜120 x 60〜80)
+    expectColor(await pixel(page, 1, 1), RED);
+    expectColor(await pixel(page, 19, 19), RED);
+    expectColor(await pixel(page, 21, 21), WHITE);
+    expectColor(await pixel(page, 101, 61), [128, 128, 255, 255], 3);
+    expectColor(await pixel(page, 99, 59), WHITE);
   });
 });

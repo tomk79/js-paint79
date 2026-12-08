@@ -38,9 +38,21 @@ test.describe('コンストラクタ', () => {
     await setup(page);
     const size = await page.evaluate(() => {
       const c = window.paint79.getCanvas();
-      return [c.style.width, c.style.height];
+      return [c.width, c.height, c.style.width, c.style.height];
     });
-    expect(size).toEqual(['400px', '300px']);
+    expect(size).toEqual([400, 300, '400px', '300px']);
+  });
+
+  test('width / height を省略した場合は、親要素のサイズ × pixelRatio を整数に丸めたピクセル数にする', async ({
+    page,
+  }) => {
+    // 親要素は 400 x 300
+    await setup(page, { pixelRatio: 1.5 });
+    const size = await page.evaluate(() => {
+      const c = window.paint79.getCanvas();
+      return [c.width, c.height, parseFloat(c.style.width), parseFloat(c.style.height)];
+    });
+    expect(size).toEqual([600, 450, 400, 300]);
   });
 
   test('親要素のサイズが 0 の場合は 300 x 150', async ({ page }) => {
@@ -57,13 +69,15 @@ test.describe('コンストラクタ', () => {
     expect(size).toEqual(['300px', '150px']);
   });
 
-  test('canvas の内部解像度は pixelRatio 倍になる', async ({ page }) => {
+  test('pixelRatio は表示の大きさだけを決め、キャンバスサイズは width / height のピクセル数になる', async ({
+    page,
+  }) => {
     await setup(page, { width: 100, height: 50, pixelRatio: 2 });
     const size = await page.evaluate(() => {
       const c = window.paint79.getCanvas();
-      return [c.width, c.height, c.style.width];
+      return [c.width, c.height, c.style.width, c.style.height];
     });
-    expect(size).toEqual([200, 100, '100px']);
+    expect(size).toEqual([100, 50, '50px', '25px']);
   });
 
   test('pixelRatio を省略した場合は window.devicePixelRatio を使う', async ({ page }) => {
@@ -72,9 +86,11 @@ test.describe('コンストラクタ', () => {
       const div = document.createElement('div');
       document.body.appendChild(div);
       const p = new window.Paint79(div, { width: 10, height: 10 });
-      return [p.getCanvas().width, Math.round(10 * window.devicePixelRatio)];
+      const c = p.getCanvas();
+      return [c.width, parseFloat(c.style.width), 10 / window.devicePixelRatio];
     });
-    expect(result[0]).toBe(result[1]);
+    expect(result[0]).toBe(10);
+    expect(result[1]).toBeCloseTo(result[2]!, 5);
   });
 
   test('背景色は既定で白', async ({ page }) => {
@@ -114,9 +130,33 @@ test.describe('コンストラクタ', () => {
           return (e as Error).name;
         }
       };
-      return [tryCreate({ width: -1 }), tryCreate({ tool: 'brush' }), tryCreate({ width: '1' })];
+      return [
+        tryCreate({ width: -1 }),
+        tryCreate({ tool: 'brush' }),
+        tryCreate({ width: '1' }),
+        tryCreate({ width: 10.5 }),
+        tryCreate({ height: 0.5 }),
+      ];
     });
-    expect(names).toEqual(['RangeError', 'RangeError', 'TypeError']);
+    expect(names).toEqual(['RangeError', 'RangeError', 'TypeError', 'RangeError', 'RangeError']);
+  });
+});
+
+test.describe('高解像度ディスプレイ(devicePixelRatio 2)', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('既定のキャンバスサイズは親要素のサイズ × 2 のピクセル数で、親要素いっぱいに表示する', async ({
+    page,
+  }) => {
+    await page.goto('/e2e/pages/index.html');
+    await page.waitForFunction(() => window.__ready === true);
+    const size = await page.evaluate(() => {
+      // 親要素は 400 x 300
+      const p = new window.Paint79(document.getElementById('paint-area')!);
+      const c = p.getCanvas();
+      return [window.devicePixelRatio, c.width, c.height, c.style.width, c.style.height];
+    });
+    expect(size).toEqual([2, 800, 600, '400px', '300px']);
   });
 });
 

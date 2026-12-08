@@ -34,7 +34,10 @@ export interface ClientRectLike {
     width: number;
     height: number;
 }
-/** クライアント座標を、キャンバスの CSS ピクセル座標に変換する */
+/**
+ * クライアント座標を、キャンバスのピクセル座標に変換する。
+ * rect は canvas の表示上の矩形(pixelRatio や表示倍率による拡大・縮小を含む)。
+ */
 export declare function toCanvasPoint(clientX: number, clientY: number, rect: ClientRectLike, canvasWidth: number, canvasHeight: number): {
     x: number;
     y: number;
@@ -51,14 +54,13 @@ export interface PixelRect {
     height: number;
 }
 /**
- * ストロークが描画されうる範囲を、内部解像度のピクセル単位で返す。
+ * ストロークが描画されうる範囲を、ピクセル単位で返す。
  * 始点は自身の太さの点として、各線分は両端の平均の太さで描かれる(render/stroke.ts)ので、それに合わせて計算する。
- * アンチエイリアスの分として 1 CSS ピクセルの余白を含め、キャンバスの範囲に切り詰める。
+ * アンチエイリアスの分として 1 ピクセルの余白を含め、キャンバスの範囲に切り詰める。
  */
 export declare function strokeBounds(points: readonly StrokePoint[], canvas: {
     width: number;
     height: number;
-    pixelRatio: number;
 }): PixelRect | null;
 export interface PointerMoveContext {
     /** 描画中のストロークのポインターか */
