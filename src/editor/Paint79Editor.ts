@@ -9,16 +9,28 @@ import { h } from './dom.js';
 import { LayerPanel } from './LayerPanel.js';
 import { message, type MessageKey } from './messages.js';
 import {
+  clampView,
+  clampZoom,
   decideShortcut,
-  fitScale,
+  fitView,
+  formatZoom,
+  isHandKey,
+  isPixelated,
   layoutMode,
+  overflows,
   validateColorScheme,
+  wheelPan,
+  wheelZoomFactor,
+  zoomAround,
+  zoomStep,
   type ColorScheme,
   type LayoutMode,
+  type Size,
+  type View,
 } from './logic.js';
 import { PopupController } from './popup.js';
 import { createStyleSheet } from './styles.js';
-import { Toolbar } from './Toolbar.js';
+import { Toolbar, type ZoomAction } from './Toolbar.js';
 
 export type { ColorScheme } from './logic.js';
 
@@ -42,6 +54,13 @@ function isTextField(el: EventTarget | undefined): boolean {
     return !['button', 'checkbox', 'color', 'radio', 'range', 'submit', 'reset'].includes(el.type);
   }
   return el instanceof HTMLElement && el.isContentEditable;
+}
+
+/** Safari の GestureEvent のうち、使うプロパティ(TypeScript の DOM の型定義には含まれない) */
+interface GestureLike extends Event {
+  scale: number;
+  clientX: number;
+  clientY: number;
 }
 
 /** ブラウザの言語設定。取得できない場合は en とする */
@@ -68,6 +87,40 @@ export default class Paint79Editor {
   #locale: Locale;
   #colorScheme: ColorScheme;
   #destroyed = false;
+  /** 描画エリアでのキャンバスの表示 */
+  #view: View = { scale: 1, x: 0, y: 0 };
+  /** 画面に合わせた表示か(docs/specs/editor.md の「画面に合わせる」) */
+  #fitted = true;
+  /** 前回、表示を計算したときのキャンバスサイズと描画エリアの大きさ */
+  #canvasSize: Size | null = null;
+  #areaSize: Size = { width: 0, height: 0 };
+  /**
+   * 描画中のストロークのポインター。描画中に表示を変えると描画位置がずれるため、
+   * ピンチ以外の表示の操作を行わない(docs/specs/editor.md の「ストロークの描画中」)
+   */
+  #stroke: { id: number; type: string } | null = null;
+  /** strokestart を受けた。そのストロークを始めた pointerdown を、描画エリアで受けたときに記録する */
+  #strokeStarted = false;
+  /** 描画エリアに触れている指の位置(クライアント座標) */
+  readonly #touches = new Map<number, { x: number; y: number }>();
+  /** ピンチ操作。開始時の 2 本の指の間隔・中点(描画エリアの座標)と表示 */
+  #pinch: {
+    ids: [number, number];
+    dist: number;
+    mid: { x: number; y: number };
+    view: View;
+  } | null = null;
+  /** ピンチを始めてから、すべての指が離れるまでの間。この間、指では描画しない */
+  #touchLocked = false;
+  /** Space を押している間(ドラッグで表示位置を移動する) */
+  #hand = false;
+  /** Space を押しながらのドラッグ。開始時のポインターの位置(クライアント座標)と表示 */
+  #pan: { id: number; x: number; y: number; view: View } | null = null;
+  /**
+   * Safari のトラックパッドのピンチ(ジェスチャーのイベント)。基準にする表示倍率と、その時点の
+   * イベントの scale(gesturestart からの累積の倍率)。ignored のジェスチャーは、終わるまで拡縮に使わない
+   */
+  #gesture: { scale: number; base: number; ignored: boolean } | null = null;
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
     if (!(container instanceof HTMLElement)) {
@@ -101,12 +154,17 @@ export default class Paint79Editor {
       popups: this.#popups,
       signal: this.#abort.signal,
       t: this.#t,
+      zoom: (action: ZoomAction) => this.#zoom(action),
     };
     this.#toolbar = new Toolbar(ctx);
     this.#panel = new LayerPanel(ctx);
     editor.prepend(this.#toolbar.el);
     editor.append(this.#panel.el);
-    this.#root.append(this.#toolbar.widthPopover, this.#toolbar.moreMenu);
+    this.#root.append(
+      this.#toolbar.widthPopover,
+      this.#toolbar.zoomPopover,
+      this.#toolbar.moreMenu,
+    );
     this.#applyColorScheme();
     container.appendChild(this.#host);
 
@@ -130,11 +188,11 @@ export default class Paint79Editor {
     this.#bind();
     this.#renderAll();
     this.#updateLayout();
-    this.#fit();
+    this.#layoutView();
     // 描画エリアの大きさが変わったとき(レイアウトの切り替えを含む)に、配置を計算し直す
     this.#resizeObserver = new ResizeObserver(() => {
       this.#updateLayout();
-      this.#fit();
+      this.#layoutView();
       this.#popups.reposition();
     });
     this.#resizeObserver.observe(this.#root);
@@ -205,8 +263,10 @@ export default class Paint79Editor {
     on('historychange', () => this.#renderHistory());
     on('layerchange', () => this.#panel.render());
     on('readonlychange', () => this.#renderAll());
-    // resize() や open() でキャンバスサイズが変わった場合に、表示倍率を計算し直す
-    on('change', () => this.#fit());
+    on('strokestart', () => (this.#strokeStarted = true));
+    on('strokeend', () => (this.#stroke = null));
+    // resize() や open() でキャンバスサイズが変わった場合に、画面に合わせた表示に戻す
+    on('change', () => this.#layoutView());
 
     const listen = <K extends keyof HTMLElementEventMap>(
       el: HTMLElement,
@@ -227,13 +287,57 @@ export default class Paint79Editor {
         if (this.#popups.handlePointerDown(target, this.#area)) {
           e.stopPropagation();
           e.preventDefault();
+          // 閉じるために押した指も、ピンチの 1 本目として数える(描画エリアの処理には届かないため)
+          if (e.pointerType === 'touch') this.#trackTouch(e);
         }
       },
       true,
     );
     // 描画エリアを押したら、描画エリアにフォーカスを移す(Paint79 が既定の動作を抑止するため)
-    listen(this.#area, 'pointerdown', () => this.#area.focus({ preventScroll: true }));
+    listen(this.#area, 'pointerdown', (e) => {
+      this.#area.focus({ preventScroll: true });
+      // strokestart は、ストロークを始めた pointerdown の処理の中で発生する
+      if (this.#strokeStarted) {
+        this.#stroke = { id: e.pointerId, type: e.pointerType };
+        // ピンチの途中にペン・マウスで描き始めたら、描画を優先してピンチを終える
+        // (触れている指は、すべて離すまで使わない)
+        this.#pinch = null;
+      }
+      this.#strokeStarted = false;
+    });
+    // Space を押しながらのドラッグとピンチ操作。Paint79 より先に受け取り、それらの操作に使う
+    // ポインターのイベントを Paint79 に渡さない
+    listen(this.#area, 'pointerdown', (e) => this.#onPanDown(e), true);
+    listen(this.#area, 'pointermove', (e) => this.#onPanMove(e), true);
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      listen(this.#area, type, (e) => this.#onPanUp(e), true);
+    }
+    listen(this.#area, 'pointerdown', (e) => this.#onTouchDown(e), true);
+    listen(this.#area, 'pointermove', (e) => this.#onTouchMove(e), true);
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      listen(this.#area, type, (e) => this.#onTouchUp(e), true);
+    }
+    // ストロークが取り消された場合(strokeend が発生しない)も、ポインターを離したら描画中ではなくなる
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      listen(this.#area, type, (e) => {
+        if (this.#stroke?.id === e.pointerId) this.#stroke = null;
+      });
+    }
     listen(this.#root, 'keydown', (e) => this.#onKeyDown(e));
+    listen(this.#root, 'keyup', (e) => {
+      if (e.key === ' ') this.#setHand(false);
+    });
+    listen(this.#area, 'focusout', () => this.#setHand(false));
+    // ホイールの既定の動作(ページの拡大・スクロール)を抑止するため、passive にしない
+    const onWheel = (e: WheelEvent) => this.#onWheel(e);
+    this.#area.addEventListener('wheel', onWheel, { passive: false });
+    this.#unbind.push(() => this.#area.removeEventListener('wheel', onWheel));
+    // Safari のトラックパッドのピンチ
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      const fn = (e: Event) => this.#onGesture(e as GestureLike);
+      this.#area.addEventListener(type, fn);
+      this.#unbind.push(() => this.#area.removeEventListener(type, fn));
+    }
     listen(this.#toolbar.layersButton, 'click', () =>
       this.#popups.toggle(this.#panel.el, this.#toolbar.layersButton, {
         anchored: false,
@@ -244,19 +348,24 @@ export default class Paint79Editor {
   }
 
   #onKeyDown(e: KeyboardEvent): void {
-    const action = decideShortcut(
-      {
-        key: e.key,
-        code: e.code,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-        shiftKey: e.shiftKey,
-        altKey: e.altKey,
-        isComposing: e.isComposing,
-        inTextField: isTextField(e.composedPath()[0]),
-      },
-      isMacPlatform(),
-    );
+    const target = e.composedPath()[0];
+    const input = {
+      key: e.key,
+      code: e.code,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      isComposing: e.isComposing,
+      inTextField: isTextField(target),
+    };
+    // Space は、描画エリアにフォーカスがある場合だけ扱う(ボタン等では、その項目を押す操作にする)
+    if (target === this.#area && isHandKey(input)) {
+      e.preventDefault();
+      this.#setHand(true);
+      return;
+    }
+    const action = decideShortcut(input, isMacPlatform());
     if (action === 'escape') {
       if (!this.#popups.current) return;
       e.preventDefault();
@@ -270,6 +379,7 @@ export default class Paint79Editor {
       if (action === 'undo' && !readOnly) p.undo();
       else if (action === 'redo' && !readOnly) p.redo();
       else if (action === 'pen' || action === 'eraser') p.setTool(action);
+      else if (action !== 'undo' && action !== 'redo') this.#zoom(action);
       return;
     }
     // コンパクトレイアウトで重ねて表示しているレイヤーパネルは、モーダルなダイアログとして
@@ -291,6 +401,177 @@ export default class Paint79Editor {
           : index + 1;
       items[next]!.focus();
     }
+  }
+
+  /** 描画エリアの座標(左上が原点)に変換する */
+  #toArea(clientX: number, clientY: number): { x: number; y: number } {
+    const r = this.#area.getBoundingClientRect();
+    return {
+      x: clientX - r.left - this.#area.clientLeft,
+      y: clientY - r.top - this.#area.clientTop,
+    };
+  }
+
+  #setHand(on: boolean): void {
+    this.#hand = on;
+    if (on) this.#area.dataset.hand = '';
+    else delete this.#area.dataset.hand;
+  }
+
+  #onPanDown(e: PointerEvent): void {
+    if (!this.#hand) return;
+    e.stopPropagation();
+    e.preventDefault();
+    // 同じポインターの pointerdown は、pointerup を取りこぼしたものとして、ドラッグし直す
+    if (this.#pan && this.#pan.id !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    try {
+      this.#area.setPointerCapture(e.pointerId);
+    } catch {
+      // 合成イベント等で、ポインターが存在しない場合は捕捉しない
+    }
+    this.#pan = { id: e.pointerId, x: e.clientX, y: e.clientY, view: this.#view };
+    this.#area.dataset.panning = '';
+  }
+
+  #onPanMove(e: PointerEvent): void {
+    const pan = this.#pan;
+    if (!pan || e.pointerId !== pan.id) return;
+    e.stopPropagation();
+    if (this.#stroke) return;
+    const v = pan.view;
+    this.#setView({ scale: v.scale, x: v.x + e.clientX - pan.x, y: v.y + e.clientY - pan.y });
+  }
+
+  #onPanUp(e: PointerEvent): void {
+    if (this.#pan?.id !== e.pointerId) return;
+    e.stopPropagation();
+    this.#pan = null;
+    delete this.#area.dataset.panning;
+  }
+
+  /** 触れた指を記録する */
+  #trackTouch(e: PointerEvent): void {
+    // 主ポインターの指は、ほかの指がすべて離れた後に触れた指。pointerup を取りこぼして残っている
+    // 記録を捨てる(残ると、ピンチの後に指で描けない状態が続く)
+    if (e.isPrimary) {
+      this.#touches.clear();
+      this.#pinch = null;
+      this.#touchLocked = false;
+    }
+    this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+
+  #onTouchDown(e: PointerEvent): void {
+    if (e.pointerType !== 'touch') return;
+    this.#trackTouch(e);
+    if (this.#touchLocked) {
+      // ピンチの間、およびピンチの後にすべての指が離れるまでは、指で描画しない
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
+    if (this.#touches.size < 2) return;
+    // ペン・マウスで描いている途中は、描画を優先する
+    if (this.#stroke && this.#stroke.type !== 'touch') return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (this.#stroke) {
+      this.#paint79.cancelStroke();
+      this.#stroke = null;
+    }
+    const [first] = this.#touches.keys();
+    const ids: [number, number] = [first!, e.pointerId];
+    for (const id of ids) {
+      try {
+        // 指が描画エリアの外に出ても、イベントを受け取れるようにする
+        this.#area.setPointerCapture(id);
+      } catch {
+        // 合成イベント等で、ポインターが存在しない場合は捕捉しない
+      }
+    }
+    const g = this.#pinchGeometry(ids);
+    this.#pinch = { ids, dist: g.dist, mid: g.mid, view: this.#view };
+    this.#touchLocked = true;
+  }
+
+  #onTouchMove(e: PointerEvent): void {
+    if (!this.#touches.has(e.pointerId)) return;
+    this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!this.#touchLocked) return;
+    e.stopPropagation();
+    const pinch = this.#pinch;
+    if (!pinch || !pinch.ids.includes(e.pointerId)) return;
+    const { dist, mid } = this.#pinchGeometry(pinch.ids);
+    const start = pinch.view;
+    const scale = clampZoom((start.scale * dist) / Math.max(1, pinch.dist), this.#fitScale());
+    if (start.scale <= 0) return;
+    // 開始時の中点に表示されていたキャンバス上の点を、現在の中点に表示する
+    const px = (pinch.mid.x - start.x) / start.scale;
+    const py = (pinch.mid.y - start.y) / start.scale;
+    this.#setView({ scale, x: mid.x - px * scale, y: mid.y - py * scale });
+  }
+
+  #onTouchUp(e: PointerEvent): void {
+    if (!this.#touches.delete(e.pointerId)) return;
+    if (this.#pinch?.ids.includes(e.pointerId)) this.#pinch = null;
+    if (this.#touches.size === 0) this.#touchLocked = false;
+  }
+
+  /** ピンチの 2 本の指の間隔と中点(描画エリアの座標) */
+  #pinchGeometry(ids: [number, number]) {
+    const a = this.#touches.get(ids[0])!;
+    const b = this.#touches.get(ids[1])!;
+    return {
+      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      mid: this.#toArea((a.x + b.x) / 2, (a.y + b.y) / 2),
+    };
+  }
+
+  #onGesture(e: GestureLike): void {
+    // ページの拡大を抑止する
+    e.preventDefault();
+    if (e.type === 'gestureend') {
+      this.#gesture = null;
+      return;
+    }
+    // gesturestart を受け取れなかった場合は、その時点の倍率を基準にする
+    if (e.type === 'gesturestart' || !this.#gesture) {
+      this.#gesture = { scale: this.#view.scale, base: e.scale || 1, ignored: false };
+    }
+    const g = this.#gesture;
+    // タッチのピンチの間にも通知される(iPadOS 等)。二重に拡縮しないよう、ピンチ操作に任せる。
+    // ストロークの描画中も拡縮しない。途中で条件が外れても、累積の倍率で表示が飛ばないよう、
+    // そのジェスチャーは終わるまで使わない
+    if (this.#touches.size > 0 || this.#stroke) g.ignored = true;
+    if (g.ignored || e.type === 'gesturestart') return;
+    const p = this.#toArea(e.clientX, e.clientY);
+    this.#zoomTo((g.scale * e.scale) / g.base, p.x, p.y);
+  }
+
+  #onWheel(e: WheelEvent): void {
+    const size = this.#canvasSize;
+    if (!size) return;
+    const area = this.#areaRect();
+    // 修飾キーを押しながらのホイール(トラックパッドのピンチを含む)で拡大・縮小する
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      e.preventDefault();
+      // ジェスチャーのイベントで拡縮している間は、同じピンチを二重に扱わない
+      if (this.#stroke || this.#gesture) return;
+      const factor = wheelZoomFactor(e.deltaY, e.deltaMode, area.height);
+      const p = this.#toArea(e.clientX, e.clientY);
+      this.#zoomTo(this.#view.scale * factor, p.x, p.y);
+      return;
+    }
+    const { dx, dy } = wheelPan(e.deltaX, e.deltaY, e.deltaMode, e.shiftKey, area.height);
+    const v = this.#view;
+    // はみ出していない方向には移動しない。どの方向にも移動しない場合は、ページのスクロールに任せる
+    const moveX = dx !== 0 && overflows(size.width, v.scale, area.width);
+    const moveY = dy !== 0 && overflows(size.height, v.scale, area.height);
+    if (!moveX && !moveY) return;
+    e.preventDefault();
+    if (this.#stroke) return;
+    this.#setView({ scale: v.scale, x: v.x + (moveX ? dx : 0), y: v.y + (moveY ? dy : 0) });
   }
 
   /** レイアウトを判定し、レイアウトによって異なる振る舞いを切り替える */
@@ -315,23 +596,116 @@ export default class Paint79Editor {
     }
   }
 
-  /** キャンバスを、縦横比を保って描画エリアの中央に収める */
-  #fit(): void {
-    let canvas: HTMLCanvasElement;
+  /** 内部の Paint79 の canvas。内部の Paint79 が直接 destroy() されている場合は null */
+  #canvas(): HTMLCanvasElement | null {
     try {
-      canvas = this.#paint79.getCanvas();
+      return this.#paint79.getCanvas();
     } catch {
-      return; // 内部の Paint79 が直接 destroy() されている
+      return null;
     }
-    const w = parseFloat(canvas.style.width);
-    const h = parseFloat(canvas.style.height);
-    const aw = this.#area.clientWidth;
-    const ah = this.#area.clientHeight;
-    const scale = fitScale(aw, ah, w, h);
+  }
+
+  #areaRect(): Size {
+    return { width: this.#area.clientWidth, height: this.#area.clientHeight };
+  }
+
+  /**
+   * 描画エリアの大きさ・キャンバスサイズに合わせて、表示を計算し直す。
+   * キャンバスサイズが変わった場合は、画面に合わせた表示に戻す。画面に合わせた表示でない場合は、
+   * 表示倍率を保ち、描画エリアの中央に表示していた点を中央に保つ
+   */
+  #layoutView(): void {
+    const canvas = this.#canvas();
+    if (!canvas) return;
+    const size = { width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) };
+    const area = this.#areaRect();
+    const prev = this.#canvasSize;
+    if (!prev || prev.width !== size.width || prev.height !== size.height) this.#fitted = true;
+    if (this.#fitted) {
+      this.#view = fitView(area, size);
+    } else {
+      const v = this.#view;
+      const dx = (area.width - this.#areaSize.width) / 2;
+      const dy = (area.height - this.#areaSize.height) / 2;
+      this.#view = clampView({ scale: v.scale, x: v.x + dx, y: v.y + dy }, area, size);
+    }
+    this.#canvasSize = size;
+    this.#areaSize = area;
+    this.#applyView();
+  }
+
+  /** 拡大・縮小、表示位置の移動の操作で、表示を変える(画面に合わせた表示ではなくなる) */
+  #setView(view: View): void {
+    const size = this.#canvasSize;
+    if (!size) return;
+    const next = clampView(view, this.#areaRect(), size);
+    const v = this.#view;
+    // 表示が変わらない操作(収まっている方向への移動等)では、画面に合わせた表示のままにする
+    if (next.scale === v.scale && next.x === v.x && next.y === v.y) return;
+    this.#fitted = false;
+    this.#view = next;
+    this.#applyView();
+  }
+
+  /** 画面に合わせた表示の倍率 */
+  #fitScale(): number {
+    const size = this.#canvasSize;
+    return size ? fitView(this.#areaRect(), size).scale : 1;
+  }
+
+  /** 表示倍率を scale にする。(cx, cy) は拡縮の中心(描画エリアの座標)。省略時は描画エリアの中央 */
+  #zoomTo(scale: number, cx?: number, cy?: number): void {
+    const s = clampZoom(scale, this.#fitScale());
+    const area = this.#areaRect();
+    const v = this.#view;
+    // 描画エリアの大きさが 0 の間は倍率が 0 になっており、中心を保つ計算ができない
+    if (v.scale <= 0) {
+      this.#setView({ scale: s, x: 0, y: 0 });
+      return;
+    }
+    this.#setView(zoomAround(v, s, cx ?? area.width / 2, cy ?? area.height / 2));
+  }
+
+  /** ツールバー・メニュー・ショートカットによる表示倍率の操作 */
+  #zoom(action: ZoomAction): void {
+    if (this.#stroke) return;
+    if (action === 'zoomFit') {
+      this.#fitted = true;
+      this.#layoutView();
+      return;
+    }
+    if (action === 'zoom100') {
+      this.#zoomTo(1);
+      return;
+    }
+    const next = zoomStep(this.#view.scale, action === 'zoomIn' ? 1 : -1);
+    if (next !== null) this.#zoomTo(next);
+  }
+
+  /** 表示を描画エリアに反映する */
+  #applyView(): void {
+    const { scale, x, y } = this.#view;
     const s = this.#stage.style;
-    s.transform = `scale(${scale})`;
-    s.left = `${(aw - w * scale) / 2}px`;
-    s.top = `${(ah - h * scale) / 2}px`;
+    s.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    // 倍率が 0(描画エリアの大きさが 0)のときに、0 で割らないようにする
+    s.setProperty('--zoom', String(Math.max(scale, 1e-6)));
+    const canvas = this.#canvas();
+    const size = this.#canvasSize;
+    // 内部解像度の倍率は、公開 API で取得できる canvas の実ピクセル数と CSS の大きさから求める
+    const pixelRatio = canvas && size && size.width > 0 ? canvas.width / size.width : 1;
+    const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
+    s.imageRendering = isPixelated(scale, dpr, pixelRatio) ? 'pixelated' : '';
+    this.#renderZoom();
+  }
+
+  #renderZoom(): void {
+    const scale = this.#view.scale;
+    this.#toolbar.renderZoom({
+      value: formatZoom(scale, this.#locale),
+      actual: formatZoom(1, this.#locale),
+      canZoomIn: zoomStep(scale, 1) !== null,
+      canZoomOut: zoomStep(scale, -1) !== null,
+    });
   }
 
   #renderAll(): void {
@@ -354,6 +728,7 @@ export default class Paint79Editor {
     this.#root.dir = isRtlLocale(l) ? 'rtl' : 'ltr';
     this.#area.setAttribute('aria-label', message(l, 'drawingArea'));
     this.#toolbar.applyLocale();
+    this.#renderZoom();
     this.#panel.applyLocale();
     // 文字の方向と文言の長さが変わると、トリガーの位置が変わる
     this.#popups.reposition();

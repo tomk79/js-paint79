@@ -10,6 +10,17 @@ import {
   opacityToPercent,
   percentToOpacity,
   validateColorScheme,
+  clampView,
+  clampZoom,
+  overflows,
+  fitView,
+  formatZoom,
+  isHandKey,
+  isPixelated,
+  wheelPan,
+  wheelZoomFactor,
+  zoomAround,
+  zoomStep,
   type KeyInput,
 } from '../../src/editor/logic';
 
@@ -32,6 +43,183 @@ describe('fitScale', () => {
 
   test('描画エリアの大きさが 0 の場合は 0 未満にしない', () => {
     expect(fitScale(0, 0, 100, 100)).toBe(0);
+  });
+});
+
+describe('zoomStep', () => {
+  test('拡大は現在より大きい段階のうち最小、縮小は現在より小さい段階のうち最大', () => {
+    expect(zoomStep(1, 1)).toBe(1.5);
+    expect(zoomStep(1, -1)).toBeCloseTo(2 / 3);
+    expect(zoomStep(0.25, 1)).toBeCloseTo(1 / 3);
+    expect(zoomStep(1 / 3, 1)).toBe(0.5);
+    expect(zoomStep(12, 1)).toBe(16);
+    expect(zoomStep(0.25, -1)).toBe(0.1);
+  });
+
+  test('段階の間にある場合も、隣の段階にする', () => {
+    expect(zoomStep(0.7, 1)).toBe(1);
+    expect(zoomStep(0.7, -1)).toBeCloseTo(2 / 3);
+    expect(zoomStep(0.05, 1)).toBe(0.1);
+    expect(zoomStep(20, -1)).toBe(16);
+  });
+
+  test('それ以上拡大・縮小できない場合は null', () => {
+    expect(zoomStep(16, 1)).toBeNull();
+    expect(zoomStep(20, 1)).toBeNull();
+    expect(zoomStep(0.1, -1)).toBeNull();
+    expect(zoomStep(0.05, -1)).toBeNull();
+  });
+
+  test('浮動小数点の誤差で、同じ段階に留まらない', () => {
+    expect(zoomStep(0.6666666666666667, 1)).toBe(1);
+    expect(zoomStep(0.33333333333333337, -1)).toBe(0.25);
+  });
+});
+
+describe('clampView', () => {
+  const area = { width: 400, height: 300 };
+  const canvas = { width: 200, height: 100 };
+
+  test('表示上の大きさが描画エリア以下の方向は、中央に配置する', () => {
+    expect(clampView({ scale: 1, x: -50, y: 999 }, area, canvas)).toEqual({
+      scale: 1,
+      x: 100,
+      y: 100,
+    });
+  });
+
+  test('描画エリアより大きい方向は、余白が見えない範囲に収める', () => {
+    // 表示上の大きさは 800 x 400
+    expect(clampView({ scale: 4, x: 10, y: -500 }, area, canvas)).toEqual({
+      scale: 4,
+      x: 0,
+      y: -100,
+    });
+    expect(clampView({ scale: 4, x: -150, y: -30 }, area, canvas)).toEqual({
+      scale: 4,
+      x: -150,
+      y: -30,
+    });
+  });
+
+  test('一方の方向だけ大きい場合は、方向ごとに扱う', () => {
+    // 表示上の大きさは 500 x 250
+    expect(clampView({ scale: 2.5, x: -200, y: 0 }, area, canvas)).toEqual({
+      scale: 2.5,
+      x: -100,
+      y: 25,
+    });
+  });
+});
+
+describe('overflows', () => {
+  test('表示上の大きさが描画エリアより大きいか。浮動小数点の誤差ははみ出しとみなさない', () => {
+    expect(overflows(300, 1, 200)).toBe(true);
+    expect(overflows(200, 1, 200)).toBe(false);
+    // 画面に合わせた倍率(217 / 300)で表示すると、計算上わずかに 217 を超える
+    expect(300 * (217 / 300)).toBeGreaterThan(217);
+    expect(overflows(300, 217 / 300, 217)).toBe(false);
+  });
+
+  test('clampView も同じ基準で中央に配置する', () => {
+    const v = clampView(
+      { scale: 217 / 300, x: -5, y: 0 },
+      { width: 217, height: 500 },
+      {
+        width: 300,
+        height: 100,
+      },
+    );
+    expect(v.x).toBeCloseTo(0, 9);
+  });
+});
+
+describe('zoomAround', () => {
+  test('指定した点にあるキャンバス上の点が、拡縮の後も同じ位置に表示される', () => {
+    const before = { scale: 1, x: 100, y: 50 };
+    const after = zoomAround(before, 2, 150, 70);
+    expect(after.scale).toBe(2);
+    // (150, 70) に表示されていたキャンバス上の点 (50, 20)
+    expect(after.x + 50 * 2).toBeCloseTo(150);
+    expect(after.y + 20 * 2).toBeCloseTo(70);
+  });
+});
+
+describe('clampZoom', () => {
+  test('10% 以上 1600% 以下に収める', () => {
+    expect(clampZoom(0.05, 0.5)).toBe(0.1);
+    expect(clampZoom(20, 0.5)).toBe(16);
+    expect(clampZoom(3, 0.5)).toBe(3);
+  });
+
+  test('画面に合わせた倍率が 10% 未満の場合は、その倍率まで縮小できる', () => {
+    expect(clampZoom(0.01, 0.04)).toBe(0.04);
+    expect(clampZoom(0.06, 0.04)).toBe(0.06);
+  });
+});
+
+describe('fitView', () => {
+  test('縦横比を保って描画エリアに収め、中央に配置する。拡大はしない', () => {
+    expect(fitView({ width: 400, height: 300 }, { width: 800, height: 300 })).toEqual({
+      scale: 0.5,
+      x: 0,
+      y: 75,
+    });
+    expect(fitView({ width: 400, height: 300 }, { width: 200, height: 100 })).toEqual({
+      scale: 1,
+      x: 100,
+      y: 100,
+    });
+  });
+});
+
+describe('wheelZoomFactor', () => {
+  test('下に回すと縮小、上に回すと拡大する。逆向きに同じ量を回すと元に戻る', () => {
+    const down = wheelZoomFactor(100, 0, 600);
+    expect(down).toBeLessThan(1);
+    expect(down).toBeGreaterThan(0.5);
+    expect(down * wheelZoomFactor(-100, 0, 600)).toBeCloseTo(1);
+  });
+
+  test('行単位・ページ単位の回転量は、ピクセルに換算する', () => {
+    expect(wheelZoomFactor(3, 1, 600)).toBeCloseTo(wheelZoomFactor(48, 0, 600));
+    expect(wheelZoomFactor(1, 2, 600)).toBeCloseTo(wheelZoomFactor(600, 0, 600));
+  });
+});
+
+describe('wheelPan', () => {
+  test('回転量だけ表示位置を移動する(キャンバスは逆向きに動く)', () => {
+    expect(wheelPan(10, 30, 0, false, 600)).toEqual({ dx: -10, dy: -30 });
+    expect(wheelPan(0, 2, 1, false, 600)).toEqual({ dx: 0, dy: -32 });
+  });
+
+  test('Shift を押していて、横方向の回転量がない場合は、縦の回転量で横に移動する', () => {
+    expect(wheelPan(0, 30, 0, true, 600)).toEqual({ dx: -30, dy: 0 });
+    // ブラウザや OS が横方向に変換済みの場合は、そのまま使う
+    expect(wheelPan(30, 0, 0, true, 600)).toEqual({ dx: -30, dy: 0 });
+  });
+});
+
+describe('isPixelated', () => {
+  test('内部解像度の 1 ピクセルが 2 デバイスピクセル以上に拡大される場合', () => {
+    // 表示倍率 × devicePixelRatio / pixelRatio
+    expect(isPixelated(2, 1, 1)).toBe(true);
+    expect(isPixelated(1.5, 1, 1)).toBe(false);
+    expect(isPixelated(2, 1, 2)).toBe(false);
+    expect(isPixelated(4, 1, 2)).toBe(true);
+    expect(isPixelated(1, 2, 1)).toBe(true);
+  });
+});
+
+describe('formatZoom', () => {
+  test('百分率の整数(四捨五入)で、言語の書式に従う', () => {
+    expect(formatZoom(1, 'ja')).toBe('100%');
+    expect(formatZoom(1 / 3, 'en')).toBe('33%');
+    expect(formatZoom(2 / 3, 'en')).toBe('67%');
+    expect(formatZoom(16, 'en')).toBe('1,600%');
+    expect(formatZoom(0.5, 'de')).toBe(
+      new Intl.NumberFormat('de', { style: 'percent' }).format(0.5),
+    );
   });
 });
 
@@ -81,6 +269,47 @@ describe('decideShortcut', () => {
     expect(decideShortcut(key('z', { ctrlKey: true, isComposing: true }), false)).toBeNull();
     expect(decideShortcut(key('b', { inTextField: true }), false)).toBeNull();
     expect(decideShortcut(key('Escape', { inTextField: true }), false)).toBeNull();
+  });
+
+  test('Mod + + / = / ; で拡大する。Shift を押していてもよい', () => {
+    expect(decideShortcut(key('=', { metaKey: true }), true)).toBe('zoomIn');
+    expect(decideShortcut(key('+', { metaKey: true, shiftKey: true }), true)).toBe('zoomIn');
+    expect(decideShortcut(key(';', { ctrlKey: true }), false)).toBe('zoomIn');
+    expect(decideShortcut(key('+', { ctrlKey: true, shiftKey: true }), false)).toBe('zoomIn');
+    expect(decideShortcut(key('=', { ctrlKey: true }), true)).toBeNull();
+    expect(decideShortcut(key('='), false)).toBeNull();
+  });
+
+  test('Mod + - で縮小、Mod + 0 で画面に合わせ、Mod + 1 で 100% にする', () => {
+    expect(decideShortcut(key('-', { ctrlKey: true }), false)).toBe('zoomOut');
+    expect(decideShortcut(key('0', { metaKey: true, code: 'Digit0' }), true)).toBe('zoomFit');
+    expect(decideShortcut(key('1', { ctrlKey: true, code: 'Digit1' }), false)).toBe('zoom100');
+    expect(decideShortcut(key('0', { code: 'Digit0' }), false)).toBeNull();
+    expect(decideShortcut(key('-', { ctrlKey: true, altKey: true }), false)).toBeNull();
+  });
+
+  test('縮小・画面に合わせる・100% は、Shift を押している場合は扱わない', () => {
+    expect(decideShortcut(key('_', { ctrlKey: true, shiftKey: true }), false)).toBeNull();
+    expect(
+      decideShortcut(key(')', { ctrlKey: true, shiftKey: true, code: 'Digit0' }), false),
+    ).toBeNull();
+    expect(
+      decideShortcut(key('!', { ctrlKey: true, shiftKey: true, code: 'Digit1' }), false),
+    ).toBeNull();
+  });
+
+  test('テンキーの + - 0 1 も受け付ける', () => {
+    expect(decideShortcut(key('+', { ctrlKey: true, code: 'NumpadAdd' }), false)).toBe('zoomIn');
+    expect(decideShortcut(key('-', { ctrlKey: true, code: 'NumpadSubtract' }), false)).toBe(
+      'zoomOut',
+    );
+    expect(decideShortcut(key('0', { ctrlKey: true, code: 'Numpad0' }), false)).toBe('zoomFit');
+    expect(decideShortcut(key('1', { ctrlKey: true, code: 'Numpad1' }), false)).toBe('zoom100');
+  });
+
+  test('数字を Shift なしで入力できない配列(AZERTY 等)では、キーの位置で数字を判定する', () => {
+    expect(decideShortcut(key('à', { ctrlKey: true, code: 'Digit0' }), false)).toBe('zoomFit');
+    expect(decideShortcut(key('&', { metaKey: true, code: 'Digit1' }), true)).toBe('zoom100');
   });
 
   test('ラテン文字以外のキー配列では、物理キーの位置(code)で判定する', () => {
@@ -201,5 +430,21 @@ describe('nextToolbarIndex', () => {
     expect(nextToolbarIndex(1, 5, 'End', true)).toBe(4);
     expect(nextToolbarIndex(1, 5, 'ArrowDown', false)).toBeNull();
     expect(nextToolbarIndex(1, 5, 'Tab', false)).toBeNull();
+  });
+});
+
+describe('isHandKey', () => {
+  test('修飾キーのない Space', () => {
+    expect(isHandKey(key(' ', { code: 'Space' }))).toBe(true);
+    expect(isHandKey(key('a'))).toBe(false);
+  });
+
+  test('修飾キーを押している場合、IME で変換中、テキストの入力欄では扱わない', () => {
+    expect(isHandKey(key(' ', { code: 'Space', ctrlKey: true }))).toBe(false);
+    expect(isHandKey(key(' ', { code: 'Space', metaKey: true }))).toBe(false);
+    expect(isHandKey(key(' ', { code: 'Space', altKey: true }))).toBe(false);
+    expect(isHandKey(key(' ', { code: 'Space', shiftKey: true }))).toBe(false);
+    expect(isHandKey(key(' ', { code: 'Space', isComposing: true }))).toBe(false);
+    expect(isHandKey(key(' ', { code: 'Space', inTextField: true }))).toBe(false);
   });
 });

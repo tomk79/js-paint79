@@ -21,6 +21,10 @@ export declare const ICONS: {
     readonly rename: "M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4";
     readonly lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z";
     readonly close: "M6 6l12 12M18 6L6 18";
+    readonly zoomIn: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6";
+    readonly zoomOut: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M7.5 10.5h6";
+    readonly zoomFit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
+    readonly zoom100: "M5 5h14v14H5zM9 9h6v6H9z";
 };
 /** 部品のイベントリスナーを登録する。エディタの destroy() で signal を中断すると、まとめて解除される */
 export declare function listen<K extends keyof HTMLElementEventMap>(signal: AbortSignal, el: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void, capture?: boolean): void;

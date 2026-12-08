@@ -11,13 +11,36 @@ import {
 import type { MessageKey } from './messages.js';
 import type { PopupController } from './popup.js';
 
+export type ZoomAction = 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
+
 export interface ToolbarContext {
   paint79: Paint79;
   popups: PopupController;
   /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
   signal: AbortSignal;
   t: (key: MessageKey, params?: Record<string, string>) => string;
+  /** 表示倍率の操作(表示倍率はエディタが管理する) */
+  zoom: (action: ZoomAction) => void;
 }
+
+/** 表示倍率の表示に使う値 */
+export interface ZoomState {
+  /** 現在の表示倍率(UI の言語の書式) */
+  value: string;
+  /** 100% を、UI の言語の書式にしたもの */
+  actual: string;
+  canZoomIn: boolean;
+  canZoomOut: boolean;
+}
+
+/** 表示倍率の操作の項目(ポップオーバーとメニューで同じ順に並べる) */
+const ZOOM_ITEMS: { action: ZoomAction; icon: string; label: MessageKey | null }[] = [
+  { action: 'zoomOut', icon: ICONS.zoomOut, label: 'zoomOut' },
+  { action: 'zoomIn', icon: ICONS.zoomIn, label: 'zoomIn' },
+  { action: 'zoomFit', icon: ICONS.zoomFit, label: 'zoomFit' },
+  // 100% は、文言ではなく表示倍率と同じ書式の数値で表示する
+  { action: 'zoom100', icon: ICONS.zoom100, label: null },
+];
 
 export class Toolbar {
   readonly el: HTMLDivElement;
@@ -26,6 +49,12 @@ export class Toolbar {
   readonly layersButton: HTMLButtonElement;
   /** コンパクトレイアウトの「その他」メニュー */
   readonly moreMenu: HTMLDivElement;
+  /** 標準レイアウトの表示倍率のポップオーバー */
+  readonly zoomPopover: HTMLDivElement;
+  readonly #zoomButton: HTMLButtonElement;
+  readonly #zoomPopoverItems: Map<ZoomAction, HTMLButtonElement>;
+  readonly #zoomMenuItems: Map<ZoomAction, HTMLButtonElement>;
+  #zoomState: ZoomState | null = null;
   readonly #more: HTMLButtonElement;
   readonly #menuRedo: HTMLButtonElement;
   readonly #pen: HTMLButtonElement;
@@ -94,9 +123,42 @@ export class Toolbar {
       icon(ICONS.redo),
       h('span'),
     ]);
+    // 表示倍率の項目。ポップオーバーではボタン、メニューではメニュー項目として作る
+    const zoomItems = (role: string | null) =>
+      new Map(
+        ZOOM_ITEMS.map(({ action, icon: d }) => [
+          action,
+          h('button', { type: 'button', class: 'btn', role }, [icon(d), h('span')]),
+        ]),
+      );
+    this.#zoomPopoverItems = zoomItems(null);
+    this.#zoomMenuItems = zoomItems('menuitem');
     this.moreMenu = h('div', { class: 'popup menu', role: 'menu', tabindex: -1, hidden: true }, [
       this.#menuRedo,
+      ...this.#zoomMenuItems.values(),
     ]);
+    this.#zoomButton = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn zoom standard-only',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      [h('span', { class: 'zoom-value' })],
+    );
+    // 見出しは、ポップオーバーの名前(aria-label)と重複して読み上げないよう、支援技術からは隠す
+    this.zoomPopover = h(
+      'div',
+      { class: 'popup menu', role: 'dialog', tabindex: -1, hidden: true },
+      [
+        h('div', { class: 'field-label zoom-heading', 'aria-hidden': 'true' }, [
+          h('span', { class: 'zoom-label' }),
+          h('span', { class: 'zoom-heading-value' }),
+        ]),
+        ...this.#zoomPopoverItems.values(),
+      ],
+    );
 
     this.el = h('div', { class: 'toolbar', role: 'toolbar' }, [
       this.#pen,
@@ -107,6 +169,7 @@ export class Toolbar {
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.#undo,
       this.#redo,
+      this.#zoomButton,
       this.layersButton,
       this.#more,
     ]);
@@ -151,6 +214,19 @@ export class Toolbar {
       p().redo();
       ctx.popups.close();
     });
+    on(this.#zoomButton, 'click', () =>
+      ctx.popups.toggle(this.zoomPopover, this.#zoomButton, {
+        focus: this.#zoomPopoverItems.get('zoomIn') ?? null,
+      }),
+    );
+    // ポップオーバーは、続けて拡大・縮小できるよう、項目を押しても閉じない
+    for (const [action, el] of this.#zoomPopoverItems) on(el, 'click', () => ctx.zoom(action));
+    for (const [action, el] of this.#zoomMenuItems) {
+      on(el, 'click', () => {
+        ctx.zoom(action);
+        ctx.popups.close();
+      });
+    }
   }
 
   applyLocale(): void {
@@ -170,6 +246,16 @@ export class Toolbar {
     label(this.#more, 'more');
     this.moreMenu.setAttribute('aria-label', t('more'));
     find(this.#menuRedo, 'span').textContent = t('redo');
+    this.zoomPopover.setAttribute('aria-label', t('zoom'));
+    find(this.zoomPopover, '.zoom-label').textContent = t('zoom');
+    this.#zoomButton.title = t('zoom');
+    for (const { action, label: key } of ZOOM_ITEMS) {
+      if (!key) continue;
+      for (const items of [this.#zoomPopoverItems, this.#zoomMenuItems]) {
+        find(items.get(action)!, 'span').textContent = t(key);
+      }
+    }
+    if (this.#zoomState) this.renderZoom(this.#zoomState);
     this.widthPopover.setAttribute('aria-label', t('lineWidth'));
     this.#widthSlider.setAttribute('aria-label', t('lineWidth'));
     find(this.widthPopover, '.width-label').textContent = t('lineWidth');
@@ -187,6 +273,26 @@ export class Toolbar {
     this.#widthOutput.textContent = width;
     // 操作中のスライダーの値を書き換えないよう、値が異なる場合だけ設定する
     if (this.#widthSlider.value !== width) this.#widthSlider.value = width;
+  }
+
+  /** 表示倍率の表示を更新する */
+  renderZoom(state: ZoomState): void {
+    this.#zoomState = state;
+    find(this.#zoomButton, '.zoom-value').textContent = state.value;
+    find(this.zoomPopover, '.zoom-heading-value').textContent = state.value;
+    this.#zoomButton.setAttribute('aria-label', this.ctx.t('zoomLevel', { value: state.value }));
+    for (const items of [this.#zoomPopoverItems, this.#zoomMenuItems]) {
+      find(items.get('zoom100')!, 'span').textContent = state.actual;
+      const zoomIn = items.get('zoomIn')!;
+      const zoomOut = items.get('zoomOut')!;
+      // フォーカスのある項目を無効にすると、フォーカスがエディタの外に出て、Esc 等が効かなくなる。
+      // 先に反対の操作の項目へ移す
+      const root = this.el.getRootNode() as Document | ShadowRoot;
+      if (!state.canZoomIn && root.activeElement === zoomIn) zoomOut.focus();
+      if (!state.canZoomOut && root.activeElement === zoomOut) zoomIn.focus();
+      zoomIn.disabled = !state.canZoomIn;
+      zoomOut.disabled = !state.canZoomOut;
+    }
   }
 
   renderHistory(readOnly: boolean): void {

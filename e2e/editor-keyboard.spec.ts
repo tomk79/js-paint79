@@ -127,6 +127,8 @@ test.describe('ツールバー', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(pen).toBeFocused();
     await page.keyboard.press('ArrowLeft'); // 先頭から末尾へ回り込む
+    await expect(toolbar(page).getByRole('button', { name: /^表示倍率/ })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(toolbar(page).getByRole('button', { name: 'やり直す' })).toBeFocused();
     await page.keyboard.press('Home');
     await expect(pen).toBeFocused();
@@ -141,7 +143,9 @@ test.describe('ツールバー', () => {
 
   test('無効な項目は飛ばす', async ({ page }) => {
     // 初期状態では、元に戻す・やり直すは無効
-    await toolbar(page).getByRole('button', { name: 'ペン' }).focus();
+    await toolbar(page)
+      .getByRole('button', { name: /^表示倍率/ })
+      .focus();
     await page.keyboard.press('ArrowLeft');
     await expect(toolbar(page).getByRole('button', { name: '線の太さ' })).toBeFocused();
   });

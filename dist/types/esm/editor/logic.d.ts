@@ -10,6 +10,51 @@ export declare const STANDARD_MIN_HEIGHT = 480;
 export declare function layoutMode(width: number, height: number): LayoutMode;
 /** キャンバスを描画エリアに収める表示倍率。拡大はしない(docs/specs/editor.md の「描画エリア」) */
 export declare function fitScale(areaW: number, areaH: number, w: number, h: number): number;
+/** 表示倍率の段階(docs/specs/editor.md の「表示倍率」) */
+export declare const ZOOM_STEPS: readonly [0.1, 0.25, number, 0.5, number, 1, 1.5, 2, 3, 4, 6, 8, 12, 16];
+/** 表示倍率の範囲(ZOOM_STEPS の最初と最後) */
+export declare const ZOOM_MIN = 0.1;
+export declare const ZOOM_MAX = 16;
+/** 表示倍率の隣の段階。direction は 1 で拡大、-1 で縮小。それ以上進めない場合は null */
+export declare function zoomStep(scale: number, direction: 1 | -1): number | null;
+export interface Size {
+    width: number;
+    height: number;
+}
+/** 描画エリアでのキャンバスの表示。x, y は描画エリアの左上から見た、キャンバスの左上の位置(CSS ピクセル) */
+export interface View {
+    scale: number;
+    x: number;
+    y: number;
+}
+/**
+ * 1 方向について、キャンバスの表示上の大きさ(size × scale)が描画エリアより大きいか。
+ * 画面に合わせた倍率(area / size)で表示した場合に、浮動小数点の誤差で area をわずかに超えることが
+ * あるため、1/1000 CSS ピクセル未満の差ははみ出しとみなさない
+ */
+export declare function overflows(size: number, scale: number, area: number): boolean;
+/** 表示位置を、docs/specs/editor.md の「表示位置」の制約に収める */
+export declare function clampView(view: View, area: Size, canvas: Size): View;
+/** 描画エリアの (cx, cy) にあるキャンバス上の点を動かさずに、表示倍率を scale にする */
+export declare function zoomAround(view: View, scale: number, cx: number, cy: number): View;
+/** 表示倍率を範囲に収める。fit は画面に合わせた表示の倍率(それより小さい場合は下限になる) */
+export declare function clampZoom(scale: number, fit: number): number;
+/** 画面に合わせた表示(docs/specs/editor.md の「画面に合わせる」) */
+export declare function fitView(area: Size, canvas: Size): View;
+/** 修飾キーを押しながらのホイールで、表示倍率に掛ける係数。回転量に応じて連続的に拡縮する */
+export declare function wheelZoomFactor(deltaY: number, deltaMode: number, pageSize: number): number;
+/** 修飾キーのないホイールで、表示位置(キャンバスの位置)を動かす量 */
+export declare function wheelPan(deltaX: number, deltaY: number, deltaMode: number, shift: boolean, pageSize: number): {
+    dx: number;
+    dy: number;
+};
+/**
+ * ピクセルを補間せずに表示するか。内部解像度の 1 ピクセルが 2 × 2 デバイスピクセル以上に
+ * 拡大される場合(docs/specs/editor.md の「ドット表示」)
+ */
+export declare function isPixelated(scale: number, devicePixelRatio: number, pixelRatio: number): boolean;
+/** 表示倍率を、UI の言語の書式で百分率の整数にする */
+export declare function formatZoom(scale: number, locale: string): string;
 export interface KeyInput {
     key: string;
     code: string;
@@ -21,9 +66,11 @@ export interface KeyInput {
     /** フォーカスがテキストの入力欄にあるか */
     inTextField: boolean;
 }
-export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'escape';
+export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
 /** キー入力をショートカットの操作に対応付ける(docs/specs/editor.md の「ショートカット」) */
 export declare function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction | null;
+/** 押している間、ドラッグで表示位置を移動するキー(Space)か */
+export declare function isHandKey(input: KeyInput): boolean;
 /** レイヤーパネルの操作の有効・無効。edit は名前・表示・不透明度・合成モード・ロックの変更 */
 export interface LayerActions {
     add: boolean;

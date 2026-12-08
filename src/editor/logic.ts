@@ -30,6 +30,120 @@ export function fitScale(areaW: number, areaH: number, w: number, h: number): nu
   return Math.max(0, Math.min(1, areaW / w, areaH / h));
 }
 
+/** 表示倍率の段階(docs/specs/editor.md の「表示倍率」) */
+export const ZOOM_STEPS = [0.1, 0.25, 1 / 3, 0.5, 2 / 3, 1, 1.5, 2, 3, 4, 6, 8, 12, 16] as const;
+/** 表示倍率の範囲(ZOOM_STEPS の最初と最後) */
+export const ZOOM_MIN = 0.1;
+export const ZOOM_MAX = 16;
+
+/** 浮動小数点の誤差で、現在の段階と同じ値を「隣の段階」とみなさないための許容誤差(相対) */
+const ZOOM_EPSILON = 1e-9;
+
+/** 表示倍率の隣の段階。direction は 1 で拡大、-1 で縮小。それ以上進めない場合は null */
+export function zoomStep(scale: number, direction: 1 | -1): number | null {
+  if (direction > 0) {
+    return ZOOM_STEPS.find((s) => s > scale * (1 + ZOOM_EPSILON)) ?? null;
+  }
+  return [...ZOOM_STEPS].reverse().find((s) => s < scale * (1 - ZOOM_EPSILON)) ?? null;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** 描画エリアでのキャンバスの表示。x, y は描画エリアの左上から見た、キャンバスの左上の位置(CSS ピクセル) */
+export interface View {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * 1 方向について、キャンバスの表示上の大きさ(size × scale)が描画エリアより大きいか。
+ * 画面に合わせた倍率(area / size)で表示した場合に、浮動小数点の誤差で area をわずかに超えることが
+ * あるため、1/1000 CSS ピクセル未満の差ははみ出しとみなさない
+ */
+export function overflows(size: number, scale: number, area: number): boolean {
+  return size * scale - area > 1e-3;
+}
+
+/** 1 方向の表示位置。描画エリア以下なら中央、大きければ余白が見えない範囲に収める */
+function clampAxis(pos: number, size: number, scale: number, area: number): number {
+  const displayed = size * scale;
+  if (!overflows(size, scale, area)) return (area - displayed) / 2;
+  return Math.min(0, Math.max(area - displayed, pos));
+}
+
+/** 表示位置を、docs/specs/editor.md の「表示位置」の制約に収める */
+export function clampView(view: View, area: Size, canvas: Size): View {
+  return {
+    scale: view.scale,
+    x: clampAxis(view.x, canvas.width, view.scale, area.width),
+    y: clampAxis(view.y, canvas.height, view.scale, area.height),
+  };
+}
+
+/** 描画エリアの (cx, cy) にあるキャンバス上の点を動かさずに、表示倍率を scale にする */
+export function zoomAround(view: View, scale: number, cx: number, cy: number): View {
+  const ratio = scale / view.scale;
+  return { scale, x: cx - (cx - view.x) * ratio, y: cy - (cy - view.y) * ratio };
+}
+
+/** 表示倍率を範囲に収める。fit は画面に合わせた表示の倍率(それより小さい場合は下限になる) */
+export function clampZoom(scale: number, fit: number): number {
+  return Math.min(ZOOM_MAX, Math.max(Math.min(ZOOM_MIN, fit), scale));
+}
+
+/** 画面に合わせた表示(docs/specs/editor.md の「画面に合わせる」) */
+export function fitView(area: Size, canvas: Size): View {
+  const scale = fitScale(area.width, area.height, canvas.width, canvas.height);
+  return clampView({ scale, x: 0, y: 0 }, area, canvas);
+}
+
+/** ホイールの回転量をピクセルに換算する。deltaMode は WheelEvent.deltaMode(0: ピクセル、1: 行、2: ページ) */
+function wheelPixels(delta: number, deltaMode: number, pageSize: number): number {
+  if (deltaMode === 1) return delta * 16;
+  if (deltaMode === 2) return delta * pageSize;
+  return delta;
+}
+
+/** 修飾キーを押しながらのホイールで、表示倍率に掛ける係数。回転量に応じて連続的に拡縮する */
+export function wheelZoomFactor(deltaY: number, deltaMode: number, pageSize: number): number {
+  return Math.exp(-wheelPixels(deltaY, deltaMode, pageSize) * 0.002);
+}
+
+/** 修飾キーのないホイールで、表示位置(キャンバスの位置)を動かす量 */
+export function wheelPan(
+  deltaX: number,
+  deltaY: number,
+  deltaMode: number,
+  shift: boolean,
+  pageSize: number,
+): { dx: number; dy: number } {
+  let x = wheelPixels(deltaX, deltaMode, pageSize);
+  let y = wheelPixels(deltaY, deltaMode, pageSize);
+  // Shift + ホイールを横方向に変換しないブラウザ・OS では、縦の回転量を横に使う
+  if (shift && x === 0) [x, y] = [y, 0];
+  // 0 - v とするのは、-0 を作らないため
+  return { dx: 0 - x, dy: 0 - y };
+}
+
+/**
+ * ピクセルを補間せずに表示するか。内部解像度の 1 ピクセルが 2 × 2 デバイスピクセル以上に
+ * 拡大される場合(docs/specs/editor.md の「ドット表示」)
+ */
+export function isPixelated(scale: number, devicePixelRatio: number, pixelRatio: number): boolean {
+  return (scale * devicePixelRatio) / pixelRatio >= 2;
+}
+
+/** 表示倍率を、UI の言語の書式で百分率の整数にする */
+export function formatZoom(scale: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+    scale,
+  );
+}
+
 export interface KeyInput {
   key: string;
   code: string;
@@ -42,7 +156,8 @@ export interface KeyInput {
   inTextField: boolean;
 }
 
-export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'escape';
+export type ShortcutAction =
+  'undo' | 'redo' | 'pen' | 'eraser' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
 
 /**
  * ショートカットとして扱う文字。ラテン文字の配列では key の文字を使い(AZERTY 等で位置が異なるため)、
@@ -54,6 +169,28 @@ function letterOf(input: KeyInput): string | null {
   return m ? m[1]!.toLowerCase() : null;
 }
 
+/**
+ * ショートカットとして扱う数字。数字を Shift なしで入力できない配列(AZERTY 等)では key が数字に
+ * ならないため、数字のキーの位置(code)から求める
+ */
+function digitOf(input: KeyInput): string | null {
+  if (/^[0-9]$/.test(input.key)) return input.key;
+  const m = /^(?:Digit|Numpad)([0-9])$/.exec(input.code);
+  return m ? m[1]! : null;
+}
+
+/** Mod を押しているときの、表示倍率のショートカット */
+function zoomShortcut(input: KeyInput): ShortcutAction | null {
+  // + を入力するキーは配列によって異なり、Shift が必要な場合もある(日本語配列では Shift + ;)
+  if (['+', '=', ';'].includes(input.key)) return 'zoomIn';
+  if (input.shiftKey) return null;
+  if (input.key === '-') return 'zoomOut';
+  const digit = digitOf(input);
+  if (digit === '0') return 'zoomFit';
+  if (digit === '1') return 'zoom100';
+  return null;
+}
+
 /** キー入力をショートカットの操作に対応付ける(docs/specs/editor.md の「ショートカット」) */
 export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction | null {
   if (input.isComposing || input.inTextField || input.altKey) return null;
@@ -62,6 +199,10 @@ export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction 
   const otherMod = isMac ? input.ctrlKey : input.metaKey;
   if (input.key === 'Escape') {
     return mod || otherMod || input.shiftKey ? null : 'escape';
+  }
+  if (mod && !otherMod) {
+    const zoom = zoomShortcut(input);
+    if (zoom) return zoom;
   }
   const letter = letterOf(input);
   if (letter === null) return null;
@@ -77,6 +218,13 @@ export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction 
   if (letter === 'b') return 'pen';
   if (letter === 'e') return 'eraser';
   return null;
+}
+
+/** 押している間、ドラッグで表示位置を移動するキー(Space)か */
+export function isHandKey(input: KeyInput): boolean {
+  if (input.isComposing || input.inTextField) return false;
+  if (input.ctrlKey || input.metaKey || input.altKey || input.shiftKey) return false;
+  return input.key === ' ';
 }
 
 /** レイヤーパネルの操作の有効・無効。edit は名前・表示・不透明度・合成モード・ロックの変更 */

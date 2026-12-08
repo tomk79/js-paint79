@@ -208,6 +208,11 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+.zoom-value {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+}
+
 .compact-only {
   display: none !important;
 }
@@ -222,16 +227,27 @@ select {
   touch-action: none;
 }
 
+.area[data-hand],
+.area[data-hand] * {
+  cursor: grab;
+}
+
+.area[data-panning],
+.area[data-panning] * {
+  cursor: grabbing;
+}
+
 .area:focus-visible {
   outline-offset: -2px;
 }
 
 .stage {
   position: absolute;
-  inset-block-start: 0;
+  top: 0;
   left: 0;
   transform-origin: 0 0;
-  box-shadow: 0 0 0 1px var(--border);
+  /* 枠線は、表示倍率(--zoom。scale() で拡縮される)によらず 1 CSS ピクセルにする */
+  box-shadow: 0 0 0 calc(1px / var(--zoom, 1)) var(--border);
   /* キャンバスの内容は、右から左の言語でも反転しない */
   direction: ltr;
 }
@@ -445,6 +461,12 @@ select {
 .menu .btn {
   width: 100%;
   justify-content: flex-start;
+}
+
+.zoom-heading {
+  gap: 16px;
+  padding: 6px 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- コンパクトレイアウト ---- */

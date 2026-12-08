@@ -1,12 +1,24 @@
 import type Paint79 from '../index.js';
 import type { MessageKey } from './messages.js';
 import type { PopupController } from './popup.js';
+export type ZoomAction = 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
 export interface ToolbarContext {
     paint79: Paint79;
     popups: PopupController;
     /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
     signal: AbortSignal;
     t: (key: MessageKey, params?: Record<string, string>) => string;
+    /** 表示倍率の操作(表示倍率はエディタが管理する) */
+    zoom: (action: ZoomAction) => void;
+}
+/** 表示倍率の表示に使う値 */
+export interface ZoomState {
+    /** 現在の表示倍率(UI の言語の書式) */
+    value: string;
+    /** 100% を、UI の言語の書式にしたもの */
+    actual: string;
+    canZoomIn: boolean;
+    canZoomOut: boolean;
 }
 export declare class Toolbar {
     #private;
@@ -17,10 +29,14 @@ export declare class Toolbar {
     readonly layersButton: HTMLButtonElement;
     /** コンパクトレイアウトの「その他」メニュー */
     readonly moreMenu: HTMLDivElement;
+    /** 標準レイアウトの表示倍率のポップオーバー */
+    readonly zoomPopover: HTMLDivElement;
     constructor(ctx: ToolbarContext);
     applyLocale(): void;
     /** ツール・描画色・線の太さの表示を、Paint79 の状態に合わせる */
     renderTool(): void;
+    /** 表示倍率の表示を更新する */
+    renderZoom(state: ZoomState): void;
     renderHistory(readOnly: boolean): void;
     /** レイアウトが変わって表示される項目が変わった場合に、Tab で止まる項目を見直す */
     updateRoving(): void;

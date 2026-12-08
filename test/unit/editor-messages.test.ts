@@ -35,6 +35,11 @@ const SPEC: Record<MessageKey, [string, string]> = {
   'blend.overlay': ['オーバーレイ', 'Overlay'],
   'blend.darken': ['比較(暗)', 'Darken'],
   'blend.lighten': ['比較(明)', 'Lighten'],
+  zoom: ['表示倍率', 'Zoom'],
+  zoomLevel: ['表示倍率 {value}', 'Zoom {value}'],
+  zoomIn: ['拡大', 'Zoom in'],
+  zoomOut: ['縮小', 'Zoom out'],
+  zoomFit: ['画面に合わせる', 'Fit to screen'],
 };
 
 describe('UI の文言', () => {
@@ -52,6 +57,7 @@ describe('UI の文言', () => {
       expect(message(locale, key).trim(), key).not.toBe('');
     }
     expect(message(locale, 'showLayer')).toContain('{name}');
+    expect(message(locale, 'zoomLevel')).toContain('{value}');
   });
 
   test('{name} を置き換える', () => {
