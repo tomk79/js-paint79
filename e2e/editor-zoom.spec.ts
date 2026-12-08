@@ -303,27 +303,11 @@ test.describe('キャンバスの枠線', () => {
   });
 });
 
+/** キャンバスの image-rendering(補間せずに表示しているか) */
+const rendering = (page: Page) =>
+  page.evaluate(() => getComputedStyle(window.paint79.getCanvas()).imageRendering);
+
 test.describe('ドット表示', () => {
-  const rendering = (page: Page) =>
-    page.evaluate(() => getComputedStyle(window.paint79.getCanvas()).imageRendering);
-
-  test('判定には pixelRatio を使う(表示倍率 × devicePixelRatio ÷ pixelRatio が 2 以上)', async ({
-    page,
-  }) => {
-    // 600 x 450 ピクセルのキャンバスを、既定では 400 x 300 CSS ピクセルで表示する
-    await setupEditor(page, { width: 600, height: 450, pixelRatio: 1.5 });
-    await focusArea(page);
-    const dpr = await page.evaluate(() => devicePixelRatio);
-    await page.keyboard.press('ControlOrMeta+1');
-    for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+='); // 200%
-    expect((await view(page)).scale).toBeCloseTo(2, 3);
-    expect(await rendering(page)).toBe((2 * dpr) / 1.5 >= 2 ? 'pixelated' : 'auto');
-    await page.keyboard.press('ControlOrMeta+='); // 300%
-    expect((await view(page)).scale).toBeCloseTo(3, 3);
-    expect((3 * dpr) / 1.5).toBeGreaterThanOrEqual(2);
-    expect(await rendering(page)).toBe('pixelated');
-  });
-
   test('画像の 1 ピクセルが 2 デバイスピクセル以上になる場合は、補間せずに表示する', async ({
     page,
   }) => {
@@ -334,6 +318,30 @@ test.describe('ドット表示', () => {
     expect(await rendering(page)).toBe(dpr >= 2 ? 'pixelated' : 'auto');
     await page.keyboard.press('ControlOrMeta+=');
     await page.keyboard.press('ControlOrMeta+=');
+    expect(await rendering(page)).toBe('pixelated');
+  });
+});
+
+test.describe('ドット表示(devicePixelRatio 1)', () => {
+  // 期待値を実装と同じ式で求めないよう、devicePixelRatio を 1 に固定する
+  test.use({ deviceScaleFactor: 1 });
+
+  test('判定には pixelRatio を使う(表示倍率 × devicePixelRatio ÷ pixelRatio が 2 以上)', async ({
+    page,
+  }) => {
+    // 600 x 450 ピクセルのキャンバスを、既定では 400 x 300 CSS ピクセルで表示する
+    await setupEditor(page, { width: 600, height: 450, pixelRatio: 1.5 });
+    await focusArea(page);
+    const dpr = await page.evaluate(() => devicePixelRatio);
+    await page.keyboard.press('ControlOrMeta+1');
+    for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+='); // 200%
+    expect(dpr).toBe(1);
+    expect((await view(page)).scale).toBeCloseTo(2, 3);
+    // 2 × 1 ÷ 1.5 ≒ 1.33 < 2(pixelRatio を考慮しなければ 2 × 1 = 2 で補間しない表示になる)
+    expect(await rendering(page)).toBe('auto');
+    await page.keyboard.press('ControlOrMeta+='); // 300%
+    expect((await view(page)).scale).toBeCloseTo(3, 3);
+    // 3 × 1 ÷ 1.5 = 2
     expect(await rendering(page)).toBe('pixelated');
   });
 });

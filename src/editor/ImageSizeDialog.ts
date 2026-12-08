@@ -50,6 +50,12 @@ export class ImageSizeDialog {
     // ラベルの文言は applyLocale() で設定する
     const labelled = (cls: string, control: HTMLElement) =>
       h('label', { class: `field ${cls}` }, [h('span', { class: 'field-label' }), control]);
+    // 単位は言語によらず同じ表記にする。入力欄の名前(幅・高さ)に含めないよう、読み上げない
+    const withUnit = (input: HTMLInputElement) =>
+      h('span', { class: 'size-input' }, [
+        input,
+        h('span', { class: 'unit', 'aria-hidden': 'true' }, ['px']),
+      ]);
     const check = (control: HTMLInputElement, cls: string) =>
       h('label', { class: `check ${cls}` }, [control, h('span')]);
 
@@ -80,8 +86,8 @@ export class ImageSizeDialog {
     this.#form = h('form', { class: 'dialog-form', novalidate: true }, [
       this.#current,
       h('div', { class: 'size-fields' }, [
-        labelled('width-field', this.#width),
-        labelled('height-field', this.#height),
+        labelled('width-field', withUnit(this.#width)),
+        labelled('height-field', withUnit(this.#height)),
       ]),
       check(this.#keepAspect, 'keep-aspect'),
       h('fieldset', { class: 'modes' }, [
@@ -249,15 +255,23 @@ export class ImageSizeDialog {
       this.#showError('invalidSize');
       return;
     }
+    const p = this.ctx.paint79;
+    const before = p.getSize();
     try {
-      this.ctx.paint79.resize(width, height, {
+      p.resize(width, height, {
         mode: this.#mode(),
         anchor: this.#anchor(),
         interpolation: this.#interpolation.value as ResizeInterpolation,
       });
     } catch (e) {
+      // 変更を適用した後の例外(利用者のイベントリスナーが投げたもの等)は、閉じてから投げ直す
+      const after = p.getSize();
+      if (after.width !== before.width || after.height !== before.height) {
+        this.ctx.popups.close();
+        throw e;
+      }
       // 上限を超える(RangeError)、canvas を作成できない(Error)場合は、閉じずに知らせる
-      if (!(e instanceof Error)) throw e;
+      // (resize() は、これらの場合に状態を変更しない)
       this.#showError('sizeTooLarge');
       return;
     }

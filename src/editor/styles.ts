@@ -516,7 +516,19 @@ select {
   gap: 8px;
 }
 
+.size-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.size-input .unit {
+  color: var(--muted);
+}
+
 .size-fields input {
+  flex: 1 1 auto;
+  width: 0;
   min-width: 0;
   min-height: 44px;
   padding: 0 8px;

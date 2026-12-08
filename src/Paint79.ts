@@ -255,22 +255,28 @@ function resizedSurface(
   options: ResolvedResizeOptions,
 ): Surface {
   const { width, height } = size;
-  if (options.mode === 'canvas') {
-    const offset = anchorOffset(source, size, options.anchor);
-    return drawableSurface(width, height, (ctx) => ctx.drawImage(source, offset.x, offset.y));
+  try {
+    if (options.mode === 'canvas') {
+      const offset = anchorOffset(source, size, options.anchor);
+      return drawableSurface(width, height, (ctx) => ctx.drawImage(source, offset.x, offset.y));
+    }
+    if (options.interpolation === 'nearest') {
+      const pixels = context(source).getImageData(0, 0, source.width, source.height).data;
+      // 巨大な大きさでは、画素の配列を確保できずに RangeError になる。上限を超えた場合の
+      // RangeError と区別できるよう、canvas を作成できない場合と同じ Error にする
+      const data = resampleNearest(pixels, source.width, source.height, width, height);
+      return drawableSurface(width, height, (ctx) =>
+        ctx.putImageData(new ImageData(data, width, height), 0, 0),
+      );
+    }
+    return drawableSurface(width, height, (ctx) => {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, width, height);
+    });
+  } catch (e) {
+    throw new Error(`この大きさの canvas を作成できません: ${width} x ${height}`, { cause: e });
   }
-  if (options.interpolation === 'nearest') {
-    const pixels = context(source).getImageData(0, 0, source.width, source.height).data;
-    const data = resampleNearest(pixels, source.width, source.height, width, height);
-    return drawableSurface(width, height, (ctx) =>
-      ctx.putImageData(new ImageData(data, width, height), 0, 0),
-    );
-  }
-  return drawableSurface(width, height, (ctx) => {
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, width, height);
-  });
 }
 
 export default class Paint79 {
@@ -572,12 +578,15 @@ export default class Paint79 {
         `レイヤーのピクセル数の合計が上限(${MAX_OPEN_PIXELS})を超えるため、この大きさにはできません: ${width} x ${height}`,
       );
     }
+    const newSize = { width, height };
+    // 状態を変更する前に、すべてのレイヤーの canvas を作り終えておく(失敗した場合に、描画中の
+    // ストロークを含めて状態を変更しないため)。描画中のストロークは取り消すため、描き始める前の内容から作る
+    const newSurfaces = this.#committedLayers().map((l) =>
+      resizedSurface(l.surface, newSize, resolved),
+    );
     this.#cancelStroke();
     const oldSize = { width: this.#opts.width, height: this.#opts.height };
     const oldSurfaces = layers.map((l) => l.surface);
-    const newSize = { width, height };
-    // 状態を変更する前に、すべてのレイヤーの canvas を作り終えておく(失敗した場合に状態を変更しないため)
-    const newSurfaces = layers.map((l) => resizedSurface(l.surface, newSize, resolved));
     const apply = (size: { width: number; height: number }, surfaces: Surface[]) => {
       this.#opts.width = size.width;
       this.#opts.height = size.height;

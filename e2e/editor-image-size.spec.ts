@@ -20,6 +20,14 @@ const okButton = (page: Page) => dialog(page).getByRole('button', { name: '決�
 const cancelButton = (page: Page) => dialog(page).getByRole('button', { name: 'キャンセル' });
 const size = (page: Page) => page.evaluate(() => window.paint79.getSize());
 
+/** フォーカスがエディタの中にあるか(閉じた後も、キーボードで操作を続けられるように) */
+const focusInEditor = (page: Page) =>
+  page.evaluate(() => {
+    const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+    const active = root.activeElement;
+    return !!active && active.getClientRects().length > 0;
+  });
+
 /** 元の画像の (x, y) の色。列ごと・行ごとに異なる色にして、どの画素が写されたかを判別できるようにする */
 const patternAt = (x: number, y: number): RGBA => [x * 20, y * 20, 0, 255];
 
@@ -95,11 +103,23 @@ test.describe('開閉', () => {
     }
   });
 
-  test('レイアウトが切り替わると、キャンセルとして閉じる', async ({ page }) => {
+  test('レイアウトが切り替わると、キャンセルとして閉じる。フォーカスはエディタの中に残す', async ({
+    page,
+  }) => {
     await openButton(page).click();
     await resizeContainer(page, COMPACT);
     await expect(dialog(page)).toBeHidden();
     expect(await size(page)).toEqual({ width: 400, height: 300 });
+    await expect.poll(() => focusInEditor(page)).toBe(true);
+  });
+
+  test('コンパクトレイアウトから標準レイアウトに切り替わった場合も閉じる', async ({ page }) => {
+    await resizeContainer(page, COMPACT);
+    await toolbar(page).getByRole('button', { name: 'その他' }).click();
+    await page.getByRole('menuitem', { name: '画像サイズ' }).click();
+    await resizeContainer(page, STANDARD);
+    await expect(dialog(page)).toBeHidden();
+    await expect.poll(() => focusInEditor(page)).toBe(true);
   });
 });
 
@@ -120,6 +140,12 @@ test.describe('項目', () => {
     await expect(anchor(page, '中央')).toBeChecked();
     // 基準点は「余白を足す・端を切る」の場合だけ有効
     await expect(anchor(page, '中央')).toBeDisabled();
+  });
+
+  test('幅・高さの入力欄に、単位 px を言語によらず同じ表記で表示する', async ({ page }) => {
+    await expect(dialog(page).getByText('px', { exact: true })).toHaveCount(2);
+    await page.evaluate(() => window.editor.setLocale('ar'));
+    await expect(page.getByRole('dialog').getByText('px', { exact: true })).toHaveCount(2);
   });
 
   test('方法に応じて、補間と基準点の有効・無効を切り替える', async ({ page }) => {
@@ -262,6 +288,59 @@ test.describe('決定', () => {
   });
 });
 
+test.describe('決定(canvas を作成できない大きさ)', () => {
+  test('resize() が Error を投げた場合も、エラーを表示して閉じない', async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    await openButton(page).click();
+    await keepAspect(page).uncheck();
+    // レイヤーが 1 枚なら上限以内だが、この大きさの canvas は作成できない
+    await widthInput(page).fill('268435456');
+    await heightInput(page).fill('1');
+    await okButton(page).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      '画像が大きすぎるため、変更できません',
+    );
+    await expect(dialog(page)).toBeVisible();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+});
+
+test.describe('destroy', () => {
+  test('ダイアログを開いたまま破棄しても、例外を投げず、要素を残さない', async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await openButton(page).click();
+    await page.evaluate(() => window.editor.destroy());
+    expect(await page.locator('paint79-editor').count()).toBe(0);
+    // 外の押下の監視も解除されている
+    await page.mouse.click(5, 5);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('決定(リスナーの例外)', () => {
+  test('変更を適用した後に、利用者のリスナーが例外を投げても、エラーを表示せずに閉じる', async ({
+    page,
+  }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.evaluate(() =>
+      window.paint79.on('change', () => {
+        throw new Error('listener failed');
+      }),
+    );
+    await openButton(page).click();
+    await widthInput(page).fill('200');
+    await okButton(page).click();
+    await expect(dialog(page)).toBeHidden();
+    expect(await size(page)).toEqual({ width: 200, height: 150 });
+    // リスナーの例外は握りつぶさない
+    await expect.poll(() => errors).toContain('listener failed');
+  });
+});
+
 test.describe('読み取り専用モード', () => {
   test('ボタンを無効にする。開いている間に読み取り専用になったら、変更せずに閉じる', async ({
     page,
@@ -273,6 +352,7 @@ test.describe('読み取り専用モード', () => {
     await expect(dialog(page)).toBeHidden();
     await expect(openButton(page)).toBeDisabled();
     expect(await size(page)).toEqual({ width: 400, height: 300 });
+    await expect.poll(() => focusInEditor(page)).toBe(true);
   });
 });
 
@@ -290,6 +370,34 @@ test.describe('コンパクトレイアウト', () => {
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toBeHidden();
     await expect(more).toBeFocused();
+  });
+
+  test('開いている間、「その他」のボタンはメニューを開いた状態にしない。押すとキャンセルとして閉じる', async ({
+    page,
+  }) => {
+    await setupEditor(page, { width: 400, height: 300 }, COMPACT);
+    const more = toolbar(page).getByRole('button', { name: 'その他' });
+    await more.click();
+    await page.getByRole('menuitem', { name: '画像サイズ' }).click();
+    await widthInput(page).fill('200');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await more.click();
+    await expect(dialog(page)).toBeHidden();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+
+  test('ダイアログの外を押すと、キャンセルとして閉じる', async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, COMPACT);
+    await toolbar(page).getByRole('button', { name: 'その他' }).click();
+    await page.getByRole('menuitem', { name: '画像サイズ' }).click();
+    await widthInput(page).fill('200');
+    const box = await dialog(page).boundingBox();
+    const area = await page.getByRole('group', { name: '描画エリア' }).boundingBox();
+    // ダイアログの下の、描画エリアの中を押す
+    await page.mouse.click(area!.x + 10, box!.y + box!.height + 5);
+    await expect(dialog(page)).toBeHidden();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
   });
 
   test('読み取り専用モードでは、メニューの項目を無効にする', async ({ page }) => {

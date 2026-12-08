@@ -21,7 +21,7 @@ export interface ToolbarContext {
   t: (key: MessageKey, params?: Record<string, string>) => string;
   /** 表示倍率の操作(表示倍率はエディタが管理する) */
   zoom: (action: ZoomAction) => void;
-  /** 画像サイズのダイアログを開く。trigger は、閉じたときにフォーカスを戻す項目 */
+  /** 画像サイズのダイアログを開く。trigger はダイアログを開いた項目(閉じたときのフォーカスは、開く前にフォーカスがあった要素に戻す) */
   openImageSize: (trigger: HTMLElement) => void;
 }
 
@@ -245,9 +245,11 @@ export class Toolbar {
     on(this.#imageSize, 'click', () => ctx.openImageSize(this.#imageSize));
     on(this.#menuImageSize, 'click', () => {
       // メニューを閉じて「その他」のボタンにフォーカスを戻してから開く。ダイアログを閉じたときに、
-      // フォーカスを(非表示になった)メニューの項目ではなく、「その他」のボタンに戻すため
+      // フォーカスを(非表示になった)メニューの項目ではなく、開く前にフォーカスがあった「その他」の
+      // ボタンに戻すため。開いたのはメニューの項目なので、「その他」のボタンは、メニューを開いた
+      // 状態にもせず、押した場合はダイアログの外を押したものとして扱う
       ctx.popups.close();
-      ctx.openImageSize(this.#more);
+      ctx.openImageSize(this.#menuImageSize);
     });
     for (const [action, el] of this.#zoomMenuItems) {
       on(el, 'click', () => {

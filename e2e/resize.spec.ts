@@ -1,6 +1,17 @@
 // キャンバスサイズの変更(docs/specs/api.md の「キャンバスサイズの変更(resize())」)
 import { expect, test, type Page } from '@playwright/test';
-import { expectColor, pixel, setup, TRANSPARENT, WHITE, type RGBA } from './helpers/paint';
+import {
+  BLACK,
+  events,
+  expectColor,
+  pixel,
+  recordEvents,
+  setup,
+  TRANSPARENT,
+  WHITE,
+  type RGBA,
+} from './helpers/paint';
+import { sendPointer } from './helpers/pointer';
 
 const RED: RGBA = [255, 0, 0, 255];
 const BLUE: RGBA = [0, 0, 255, 255];
@@ -193,6 +204,38 @@ test.describe('履歴・検証', () => {
       return window.paint79.canUndo();
     });
     expect(canUndo).toBe(false);
+  });
+
+  test('サイズが変わらない場合は、イベントも発生しない', async ({ page }) => {
+    await setup(page, { width: 10, height: 10 });
+    await recordEvents(page, ['change', 'historychange']);
+    await page.evaluate(() => window.paint79.resize(10, 10, { mode: 'scale' }));
+    expect(await events(page)).toEqual([]);
+  });
+
+  test('canvas を作成できない大きさは Error で、描画中のストロークを含めて状態を変更しない', async ({
+    page,
+  }) => {
+    await setup(page, { width: 10, height: 10 });
+    await sendPointer(page, 'pointerdown', [2, 5]);
+    await sendPointer(page, 'pointermove', [8, 5]);
+    const r = await page.evaluate(() => {
+      const p = window.paint79;
+      let name = 'no error';
+      try {
+        // レイヤーが 1 枚なら上限(16384 x 16384)以内だが、この大きさの canvas は作成できない
+        p.resize(268435456, 1);
+      } catch (e) {
+        name = (e as Error).name;
+      }
+      return { name, canUndo: p.canUndo(), size: p.getSize() };
+    });
+    expect(r).toEqual({ name: 'Error', canUndo: false, size: { width: 10, height: 10 } });
+    // 描画中のストロークは取り消されず、続けて描き終えられる
+    expectColor(await pixel(page, 5, 5), BLACK);
+    await sendPointer(page, 'pointerup', [8, 5]);
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(true);
+    expectColor(await pixel(page, 5, 5), BLACK);
   });
 
   test('レイヤー画像のピクセル数の合計が上限を超える場合は RangeError で、状態を変更しない', async ({

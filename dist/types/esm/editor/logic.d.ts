@@ -49,7 +49,7 @@ export declare function wheelPan(deltaX: number, deltaY: number, deltaMode: numb
     dy: number;
 };
 /**
- * ピクセルを補間せずに表示するか。内部解像度の 1 ピクセルが 2 × 2 デバイスピクセル以上に
+ * ピクセルを補間せずに表示するか。画像の 1 ピクセルが 2 × 2 デバイスピクセル以上に
  * 拡大される場合(docs/specs/editor.md の「ドット表示」)
  */
 export declare function isPixelated(scale: number, devicePixelRatio: number, pixelRatio: number): boolean;

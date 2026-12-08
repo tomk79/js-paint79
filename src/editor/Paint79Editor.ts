@@ -635,8 +635,8 @@ export default class Paint79Editor {
     if (next === this.#layout && this.#root.dataset.layout) return;
     this.#layout = next;
     this.#root.dataset.layout = next;
-    // 切り替えたときは、開いていたメニュー・ポップオーバー・重ねて表示していたパネルを閉じる
-    this.#popups.close({ restoreFocus: false });
+    // 切り替えたときは、開いていたメニュー・ポップオーバー・ダイアログ・重ねて表示していたパネルを閉じる
+    this.#closePopup({ restoreFocus: false });
     const panel = this.#panel.el;
     this.#toolbar.updateRoving();
     if (next === 'compact') {
@@ -769,11 +769,26 @@ export default class Paint79Editor {
     this.#panel.render();
     this.#renderHistory();
     // 読み取り専用モードになったら、変更を適用せずにダイアログを閉じる
-    if (this.#paint79.isReadOnly() && this.#imageSize.isOpen) {
-      this.#popups.close();
-      // 開いた項目は無効になっているため、フォーカスが失われた場合は描画エリアに移す
-      if (!this.#host.shadowRoot!.activeElement) this.#area.focus({ preventScroll: true });
-    }
+    // (開いた項目は無効になっているため、フォーカスは戻せない)
+    if (this.#paint79.isReadOnly() && this.#imageSize.isOpen) this.#closePopup();
+  }
+
+  /**
+   * 開いているものを閉じる。フォーカスがその中にあり、閉じた後に表示されていない・無効な要素に
+   * 残る場合は、描画エリアに移す。フォーカスがエディタの外に出ると、キーボードで操作を続けられないため
+   */
+  #closePopup(options?: { restoreFocus?: boolean }): void {
+    const el = this.#popups.current;
+    if (!el) return;
+    const shadow = this.#host.shadowRoot!;
+    const inside = el.contains(shadow.activeElement);
+    this.#popups.close(options);
+    const active = shadow.activeElement;
+    const usable =
+      active instanceof HTMLElement &&
+      active.getClientRects().length > 0 &&
+      !(active as HTMLButtonElement).disabled;
+    if (inside && !usable) this.#area.focus({ preventScroll: true });
   }
 
   /** 画像サイズのダイアログを開く。開いている場合は閉じる */

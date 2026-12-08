@@ -13902,17 +13902,21 @@ function On(e, t, n) {
 }
 function kn(e, t, n) {
 	let { width: r, height: i } = t;
-	if (n.mode === "canvas") {
-		let a = Xt(e, t, n.anchor);
-		return Dn(r, i, (t) => t.drawImage(e, a.x, a.y));
+	try {
+		if (n.mode === "canvas") {
+			let a = Xt(e, t, n.anchor);
+			return Dn(r, i, (t) => t.drawImage(e, a.x, a.y));
+		}
+		if (n.interpolation === "nearest") {
+			let t = on(e).getImageData(0, 0, e.width, e.height).data, n = Qt(t, e.width, e.height, r, i);
+			return Dn(r, i, (e) => e.putImageData(new ImageData(n, r, i), 0, 0));
+		}
+		return Dn(r, i, (t) => {
+			t.imageSmoothingEnabled = !0, t.imageSmoothingQuality = "high", t.drawImage(e, 0, 0, r, i);
+		});
+	} catch (e) {
+		throw Error(`この大きさの canvas を作成できません: ${r} x ${i}`, { cause: e });
 	}
-	if (n.interpolation === "nearest") {
-		let t = on(e).getImageData(0, 0, e.width, e.height).data, n = Qt(t, e.width, e.height, r, i);
-		return Dn(r, i, (e) => e.putImageData(new ImageData(n, r, i), 0, 0));
-	}
-	return Dn(r, i, (t) => {
-		t.imageSmoothingEnabled = !0, t.imageSmoothingQuality = "high", t.drawImage(e, 0, 0, r, i);
-	});
 }
 // src/index.ts
 var An = class {
@@ -14077,17 +14081,18 @@ var An = class {
 			height: t,
 			layers: i.length
 		})) throw RangeError(`レイヤーのピクセル数の合計が上限(${q})を超えるため、この大きさにはできません: ${e} x ${t}`);
-		this.#z();
 		let a = {
-			width: this.#t.width,
-			height: this.#t.height
-		}, o = i.map((e) => e.surface), s = {
 			width: e,
 			height: t
-		}, c = i.map((e) => kn(e.surface, s, r)), l = (e, t) => {
+		}, o = this.#p().map((e) => kn(e.surface, a, r));
+		this.#z();
+		let s = {
+			width: this.#t.width,
+			height: this.#t.height
+		}, c = i.map((e) => e.surface), l = (e, t) => {
 			this.#t.width = e.width, this.#t.height = e.height, i.forEach((e, n) => e.surface = t[n]), this.#f();
 		};
-		l(s, c), this.#x(() => l(a, o), () => l(s, c), !1);
+		l(a, o), this.#x(() => l(s, c), () => l(a, o), !1);
 	}
 	getSize() {
 		return this.#u(), {
