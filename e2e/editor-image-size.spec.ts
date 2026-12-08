@@ -91,6 +91,26 @@ test.describe('開閉', () => {
     expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
   });
 
+  test('開いている間は、Esc 以外のショートカットを受け付けない', async ({ page }) => {
+    await page.evaluate(() => window.paint79.addLayer());
+    await openButton(page).click();
+    await keepAspect(page).focus();
+    const zoom = toolbar(page).getByRole('button', { name: /^表示倍率/ });
+    const zoomLabel = await zoom.getAttribute('aria-label');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('e');
+    await page.keyboard.press('ControlOrMeta+1');
+    await interpolation(page).focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    const r = await page.evaluate(() => ({
+      layers: window.paint79.getLayers().length,
+      tool: window.paint79.getTool(),
+    }));
+    expect(r).toEqual({ layers: 2, tool: 'pen' });
+    await expect(zoom).toHaveAttribute('aria-label', zoomLabel!);
+    await expect(dialog(page)).toBeVisible();
+  });
+
   test('フォーカスをダイアログの中に閉じ込める', async ({ page }) => {
     await openButton(page).click();
     for (let i = 0; i < 20; i++) {

@@ -19,8 +19,8 @@ new Paint79(container, options);
 
 | オプション | 型 | 既定値 | 説明 |
 | --- | --- | --- | --- |
-| `width` | `number` | 親要素の幅 × `pixelRatio` | キャンバスの幅(ピクセル数。正の整数) |
-| `height` | `number` | 親要素の高さ × `pixelRatio` | キャンバスの高さ(ピクセル数。正の整数) |
+| `width` | `number` | 親要素の幅 × `pixelRatio`(端数は切り捨て) | キャンバスの幅(ピクセル数。正の整数) |
+| `height` | `number` | 親要素の高さ × `pixelRatio`(端数は切り捨て) | キャンバスの高さ(ピクセル数。正の整数) |
 | `background` | `string \| null` | `'#ffffff'` | 背景色。`null` の場合は透明 |
 | `tool` | `'pen' \| 'eraser'` | `'pen'` | 初期ツール |
 | `color` | `string` | `'#000000'` | 初期の描画色(CSS カラー文字列) |
@@ -215,7 +215,7 @@ paint79.on('layerchange', (event) => {
 
 ### キャンバスサイズの既定値
 
-`width` / `height` を省略した場合は、`max(1, round(親要素の clientWidth × pixelRatio))` / `max(1, round(親要素の clientHeight × pixelRatio))` を使用します。canvas 要素が親要素いっぱいに表示されるようにするためです。`clientWidth` / `clientHeight` が `0` の場合は、それぞれ `300` / `150`(HTML の canvas 要素の既定のサイズ)を使用します。
+`width` / `height` を省略した場合は、`max(1, floor(親要素の clientWidth × pixelRatio))` / `max(1, floor(親要素の clientHeight × pixelRatio))` を使用します。canvas 要素が親要素いっぱいに表示されるようにするためです。切り捨てるのは、`pixelRatio` が `1.5` 等の端数の場合に、canvas 要素の表示上の大きさ(`キャンバスサイズ ÷ pixelRatio`)が親要素を超えないようにするためです。`clientWidth` / `clientHeight` が `0` の場合は、それぞれ `300` / `150`(HTML の canvas 要素の既定のサイズ)を使用します。
 
 ### キャンバスサイズの変更(`resize()`)
 

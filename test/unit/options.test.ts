@@ -42,12 +42,13 @@ describe('normalizeOptions', () => {
     expect([o.width, o.height]).toEqual([300, 150]);
   });
 
-  test('既定のサイズは、指定した pixelRatio を掛けて整数に丸める', () => {
+  test('既定のサイズは、指定した pixelRatio を掛けて端数を切り捨てる', () => {
+    // 表示上の大きさ(キャンバスサイズ ÷ pixelRatio)が親要素を超えないよう、切り捨てる
     const o = normalizeOptions(
       { pixelRatio: 1.5 },
       { ...env, containerWidth: 641, containerHeight: 3 },
     );
-    expect([o.width, o.height]).toEqual([962, 5]);
+    expect([o.width, o.height]).toEqual([961, 4]);
   });
 
   test('既定のサイズは 1 未満にならない', () => {

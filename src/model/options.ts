@@ -136,9 +136,10 @@ export function normalizeOptions(input: unknown, env: OptionsEnvironment): Resol
     : env.devicePixelRatio > 0
       ? env.devicePixelRatio
       : 1;
-  // 省略時は、canvas が親要素いっぱいに表示されるよう、親要素の大きさ × pixelRatio のピクセル数にする
+  // 省略時は、canvas が親要素いっぱいに表示されるよう、親要素の大きさ × pixelRatio のピクセル数にする。
+  // 四捨五入すると、pixelRatio が端数の場合に表示上の大きさ(÷ pixelRatio)が親要素を超えるため、切り捨てる
   const defaultSize = (container: number, fallback: number) =>
-    container > 0 ? Math.max(1, Math.round(container * pixelRatio)) : fallback;
+    container > 0 ? Math.max(1, Math.floor(container * pixelRatio)) : fallback;
 
   return {
     width: given('width')

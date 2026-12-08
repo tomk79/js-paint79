@@ -67,6 +67,27 @@ test.describe('コンストラクタ', () => {
     expect(r.canvas).toEqual(r.area);
   });
 
+  test('pixelRatio が端数の場合は、端数を切り捨て、表示倍率 100% のまま描画エリアに収める', async ({
+    page,
+  }) => {
+    await setupEditor(page, { pixelRatio: 1.5 });
+    const r = await page.evaluate(() => {
+      const c = window.paint79.getCanvas();
+      const area = c.closest('[aria-label="描画エリア"]') as HTMLElement;
+      return {
+        area: [area.clientWidth, area.clientHeight],
+        canvas: [c.width, c.height],
+        displayed: c.getBoundingClientRect().width,
+      };
+    });
+    // 前提: 描画エリアの幅か高さが奇数で、× 1.5 に端数が出る
+    expect(r.area.some((v) => v % 2 === 1)).toBe(true);
+    expect(r.canvas).toEqual(r.area.map((v) => Math.floor(v * 1.5)));
+    // 縮小せずに表示する(表示上の大きさ = キャンバスサイズ ÷ pixelRatio)
+    expect(r.displayed).toBeCloseTo(r.canvas[0]! / 1.5, 3);
+    await expect(page.getByRole('toolbar', { name: 'ツールバー' })).toContainText('100%');
+  });
+
   test('Paint79 のオプションを内部の Paint79 に渡す', async ({ page }) => {
     await setupEditor(page, { width: 120, height: 80, color: '#ff0000', lineWidth: 7 });
     const r = await page.evaluate(() => {

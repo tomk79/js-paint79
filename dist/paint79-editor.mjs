@@ -1993,7 +1993,7 @@ var se = class {
 		this.#c = new ne(d), this.#l = new J(d), this.#u = new K(d), l.prepend(this.#c.el), l.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.zoomPopover, this.#c.moreMenu, this.#u.el), this.#oe(), t.appendChild(this.#e);
 		let f = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
 		this.#g = o.pixelRatio === void 0 ? f > 0 ? f : 1 : o.pixelRatio;
-		let p = (e, t) => e > 0 ? Math.max(1, Math.round(e * this.#g)) : t;
+		let p = (e, t) => e > 0 ? Math.max(1, Math.floor(e * this.#g)) : t;
 		try {
 			this.#o = new e(c, {
 				...o,
@@ -2103,29 +2103,29 @@ var se = class {
 			altKey: e.altKey,
 			isComposing: e.isComposing,
 			inTextField: ae(t)
-		};
-		if (t === this.#n && N(n)) {
+		}, r = this.#u.isOpen;
+		if (!r && t === this.#n && N(n)) {
 			e.preventDefault(), this.#N(!0);
 			return;
 		}
-		let r = M(n, ie());
-		if (r === "escape") {
+		let i = M(n, ie());
+		if (i === "escape") {
 			if (!this.#s.current) return;
 			e.preventDefault(), this.#s.close();
 			return;
 		}
-		if (r !== null) {
+		if (i !== null && !r) {
 			e.preventDefault();
 			let t = this.#o, n = t.isReadOnly();
-			r === "undo" && !n ? t.undo() : r === "redo" && !n ? t.redo() : r === "pen" || r === "eraser" ? t.setTool(r) : r !== "undo" && r !== "redo" && this.#Z(r);
+			i === "undo" && !n ? t.undo() : i === "redo" && !n ? t.redo() : i === "pen" || i === "eraser" ? t.setTool(i) : i !== "undo" && i !== "redo" && this.#Z(i);
 			return;
 		}
 		if (e.key !== "Tab") return;
-		let i = this.#u.isOpen ? this.#u.focusables() : this.#a === "compact" && this.#s.isOpen(this.#l.el) ? this.#l.focusables() : null;
-		if (!i || i.length === 0) return;
+		let a = this.#u.isOpen ? this.#u.focusables() : this.#a === "compact" && this.#s.isOpen(this.#l.el) ? this.#l.focusables() : null;
+		if (!a || a.length === 0) return;
 		e.preventDefault();
-		let a = this.#e.shadowRoot.activeElement, o = a instanceof HTMLElement ? i.indexOf(a) : -1;
-		i[e.shiftKey ? o <= 0 ? i.length - 1 : o - 1 : o < 0 || o === i.length - 1 ? 0 : o + 1].focus();
+		let o = this.#e.shadowRoot.activeElement, s = o instanceof HTMLElement ? a.indexOf(o) : -1;
+		a[e.shiftKey ? s <= 0 ? a.length - 1 : s - 1 : s < 0 || s === a.length - 1 ? 0 : s + 1].focus();
 	}
 	#M(e, t) {
 		let n = this.#n.getBoundingClientRect();

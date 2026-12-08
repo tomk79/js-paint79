@@ -13512,7 +13512,7 @@ function Lt(e, t) {
 		if (!Array.isArray(n.pointerTypes)) throw Tt("pointerTypes", "配列");
 		a = n.pointerTypes.map((e) => At(e, wt, "pointerTypes"));
 	}
-	let o = r("pixelRatio") ? Et(n.pixelRatio, "pixelRatio") : t.devicePixelRatio > 0 ? t.devicePixelRatio : 1, s = (e, t) => e > 0 ? Math.max(1, Math.round(e * o)) : t;
+	let o = r("pixelRatio") ? Et(n.pixelRatio, "pixelRatio") : t.devicePixelRatio > 0 ? t.devicePixelRatio : 1, s = (e, t) => e > 0 ? Math.max(1, Math.floor(e * o)) : t;
 	return {
 		width: r("width") ? Dt(n.width, "width") : s(t.containerWidth, 300),
 		height: r("height") ? Dt(n.height, "height") : s(t.containerHeight, 150),

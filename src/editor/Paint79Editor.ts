@@ -184,7 +184,8 @@ export default class Paint79Editor {
       paintOptions.pixelRatio !== undefined ? paintOptions.pixelRatio : dpr > 0 ? dpr : 1;
     // 省略時のキャンバスサイズは、描画エリアいっぱいに表示されるピクセル数(docs/specs/editor.md)
     const defaultSize = (area: number, fallback: number) =>
-      area > 0 ? Math.max(1, Math.round(area * this.#pixelRatio)) : fallback;
+      // 四捨五入すると、pixelRatio が端数の場合に描画エリアをわずかに超え、100% 未満に縮小して表示される
+      area > 0 ? Math.max(1, Math.floor(area * this.#pixelRatio)) : fallback;
 
     try {
       this.#paint79 = new Paint79(stage, {
@@ -392,8 +393,11 @@ export default class Paint79Editor {
       isComposing: e.isComposing,
       inTextField: isTextField(target),
     };
+    // 画像サイズのダイアログを開いている間は、Esc 以外のショートカットを受け付けない
+    // (ダイアログの裏で、キャンバスやツールの状態を変えないため)。Tab はフォーカスの閉じ込めに使う
+    const modal = this.#imageSize.isOpen;
     // Space は、描画エリアにフォーカスがある場合だけ扱う(ボタン等では、その項目を押す操作にする)
-    if (target === this.#area && isHandKey(input)) {
+    if (!modal && target === this.#area && isHandKey(input)) {
       e.preventDefault();
       this.#setHand(true);
       return;
@@ -405,7 +409,7 @@ export default class Paint79Editor {
       this.#popups.close();
       return;
     }
-    if (action !== null) {
+    if (action !== null && !modal) {
       e.preventDefault();
       const p = this.#paint79;
       const readOnly = p.isReadOnly();
