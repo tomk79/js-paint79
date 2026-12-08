@@ -13581,8 +13581,11 @@ function Ht(e, t) {
 function Ut(e) {
 	return e.isStrokePointer ? e.pointerType === "mouse" && e.buttons === 0 ? "finish" : "extend" : "ignore";
 }
+function Wt(e) {
+	return e.readOnly || !e.pointerTypes.includes("pen") ? !1 : e.touchTypes.includes("stylus");
+}
 // src/model/History.ts
-var Wt = class {
+var Gt = class {
 	limit;
 	onChange = null;
 	done = [];
@@ -13610,7 +13613,7 @@ var Wt = class {
 	clear() {
 		this.done.length = 0, this.undone.length = 0, this.onChange?.();
 	}
-}, Gt = ["canvas", "scale"], Kt = [
+}, Kt = ["canvas", "scale"], qt = [
 	"top-left",
 	"top",
 	"top-right",
@@ -13620,37 +13623,37 @@ var Wt = class {
 	"bottom-left",
 	"bottom",
 	"bottom-right"
-], qt = ["smooth", "nearest"];
-function Jt(e) {
+], Jt = ["smooth", "nearest"];
+function Yt(e) {
 	if (e === void 0 && (e = {}), typeof e != "object" || !e || Array.isArray(e)) throw TypeError("options にはオブジェクトを指定してください");
 	let t = e;
 	return {
-		mode: t.mode === void 0 ? "canvas" : At(t.mode, Gt, "mode"),
-		anchor: t.anchor === void 0 ? "center" : At(t.anchor, Kt, "anchor"),
-		interpolation: t.interpolation === void 0 ? "smooth" : At(t.interpolation, qt, "interpolation")
+		mode: t.mode === void 0 ? "canvas" : At(t.mode, Kt, "mode"),
+		anchor: t.anchor === void 0 ? "center" : At(t.anchor, qt, "anchor"),
+		interpolation: t.interpolation === void 0 ? "smooth" : At(t.interpolation, Jt, "interpolation")
 	};
 }
-function Yt(e) {
+function Xt(e) {
 	return {
 		x: e.endsWith("left") ? 0 : e.endsWith("right") ? 1 : .5,
 		y: e.startsWith("top") ? 0 : e.startsWith("bottom") ? 1 : .5
 	};
 }
-function Xt(e, t, n) {
-	let r = Yt(n);
+function Zt(e, t, n) {
+	let r = Xt(n);
 	return {
 		x: Math.floor((t.width - e.width) * r.x),
 		y: Math.floor((t.height - e.height) * r.y)
 	};
 }
 // src/render/resample.ts
-function Zt(e, t) {
+function Qt(e, t) {
 	let n = new Int32Array(t);
 	for (let r = 0; r < t; r++) n[r] = Math.min(e - 1, Math.floor((2 * r + 1) * e / (2 * t)));
 	return n;
 }
-function Qt(e, t, n, r, i) {
-	let a = new Uint8ClampedArray(r * i * 4), o = Zt(t, r), s = Zt(n, i), c = e.byteOffset % 4 == 0 ? e : e.slice(), l = new Uint32Array(c.buffer, c.byteOffset, t * n), u = new Uint32Array(a.buffer);
+function $t(e, t, n, r, i) {
+	let a = new Uint8ClampedArray(r * i * 4), o = Qt(t, r), s = Qt(n, i), c = e.byteOffset % 4 == 0 ? e : e.slice(), l = new Uint32Array(c.buffer, c.byteOffset, t * n), u = new Uint32Array(a.buffer);
 	for (let e = 0; e < i; e++) {
 		let n = s[e] * t, i = e * r;
 		for (let e = 0; e < r; e++) u[i + e] = l[n + o[e]];
@@ -13658,7 +13661,7 @@ function Qt(e, t, n, r, i) {
 	return a;
 }
 // src/model/LayerStack.ts
-var $t = class {
+var en = class {
 	locale = "ja";
 	list = [];
 	activeLayerId = "";
@@ -13722,7 +13725,7 @@ var $t = class {
 		this.require(e), this.activeLayerId = e;
 	}
 	info() {
-		return this.list.map((e) => en(e));
+		return this.list.map((e) => tn(e));
 	}
 	setOrder(e, t) {
 		this.list = [...e], this.setActive(t);
@@ -13731,7 +13734,7 @@ var $t = class {
 		this.setOrder(e, t), this.nameCounter = e.length;
 	}
 };
-function en(e) {
+function tn(e) {
 	return {
 		id: e.id,
 		name: e.name,
@@ -13742,83 +13745,83 @@ function en(e) {
 	};
 }
 // src/render/color.ts
-var tn = null;
-function nn(e) {
-	if (tn ??= document.createElement("canvas").getContext("2d"), !tn) return !0;
-	tn.fillStyle = "#000000", tn.fillStyle = e;
-	let t = tn.fillStyle;
-	return tn.fillStyle = "#ffffff", tn.fillStyle = e, t === tn.fillStyle;
+var nn = null;
+function rn(e) {
+	if (nn ??= document.createElement("canvas").getContext("2d"), !nn) return !0;
+	nn.fillStyle = "#000000", nn.fillStyle = e;
+	let t = nn.fillStyle;
+	return nn.fillStyle = "#ffffff", nn.fillStyle = e, t === nn.fillStyle;
 }
-function rn(e, t) {
-	if (!nn(e)) throw RangeError(`${t} に CSS カラーとして解釈できない値が指定されました: ${e}`);
+function an(e, t) {
+	if (!rn(e)) throw RangeError(`${t} に CSS カラーとして解釈できない値が指定されました: ${e}`);
 	return e;
 }
 // src/render/blend.ts
-function an(e) {
+function on(e) {
 	return e === "normal" ? "source-over" : e;
 }
 // src/render/surface.ts
-function on(e) {
+function sn(e) {
 	let t = e.getContext("2d");
 	if (!t) throw Error("canvas の 2D コンテキストを取得できません");
 	return t;
 }
-function sn(e, t) {
+function cn(e, t) {
 	let n = document.createElement("canvas");
 	return n.width = e, n.height = t, n;
 }
-function cn(e) {
-	let t = sn(e.width, e.height);
-	return on(t).drawImage(e, 0, 0), t;
+function ln(e) {
+	let t = cn(e.width, e.height);
+	return sn(t).drawImage(e, 0, 0), t;
 }
-function ln(e, t) {
-	let n = sn(t.width, t.height);
-	return on(n).drawImage(e, t.x, t.y, t.width, t.height, 0, 0, t.width, t.height), n;
+function un(e, t) {
+	let n = cn(t.width, t.height);
+	return sn(n).drawImage(e, t.x, t.y, t.width, t.height, 0, 0, t.width, t.height), n;
 }
-function un(e, t, n) {
-	let r = on(e);
+function dn(e, t, n) {
+	let r = sn(e);
 	r.save(), r.setTransform(1, 0, 0, 1, 0, 0), r.globalAlpha = 1, r.globalCompositeOperation = "source-over", r.clearRect(n.x, n.y, n.width, n.height), r.drawImage(t, n.x, n.y), r.restore();
 }
-function dn(e, t) {
-	un(e, t, {
+function fn(e, t) {
+	dn(e, t, {
 		x: 0,
 		y: 0,
 		width: e.width,
 		height: e.height
 	});
 }
-function fn(e) {
-	let t = on(e);
+function pn(e) {
+	let t = sn(e);
 	t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.clearRect(0, 0, e.width, e.height), t.restore();
 }
-function pn(e, t) {
-	e.save(), e.setTransform(1, 0, 0, 1, 0, 0), e.globalAlpha = t.opacity, e.globalCompositeOperation = an(t.blendMode), e.drawImage(t.surface, 0, 0), e.restore();
-}
-function mn(e, t, n) {
-	let r = on(e);
-	r.save(), r.setTransform(1, 0, 0, 1, 0, 0), r.globalAlpha = 1, r.globalCompositeOperation = "source-over", r.clearRect(0, 0, e.width, e.height), n !== null && (r.fillStyle = n, r.fillRect(0, 0, e.width, e.height)), r.restore();
-	for (let e of t) e.visible && pn(r, e);
+function mn(e, t) {
+	e.save(), e.setTransform(1, 0, 0, 1, 0, 0), e.globalAlpha = t.opacity, e.globalCompositeOperation = on(t.blendMode), e.drawImage(t.surface, 0, 0), e.restore();
 }
 function hn(e, t, n) {
+	let r = sn(e);
+	r.save(), r.setTransform(1, 0, 0, 1, 0, 0), r.globalAlpha = 1, r.globalCompositeOperation = "source-over", r.clearRect(0, 0, e.width, e.height), n !== null && (r.fillStyle = n, r.fillRect(0, 0, e.width, e.height)), r.restore();
+	for (let e of t) e.visible && mn(r, e);
+}
+function gn(e, t, n) {
 	return new Promise((r, i) => {
 		e.toBlob((e) => e ? r(e) : i(/* @__PURE__ */ Error("画像を書き出せませんでした")), t, n);
 	});
 }
 // src/render/stroke.ts
-function gn(e, t) {
-	let n = on(e);
+function _n(e, t) {
+	let n = sn(e);
 	return n.save(), n.setTransform(1, 0, 0, 1, 0, 0), n.globalAlpha = 1, n.globalCompositeOperation = t.tool === "eraser" ? "destination-out" : "source-over", n.strokeStyle = t.color, n.fillStyle = t.color, n.lineCap = "round", n.lineJoin = "round", n;
 }
-function _n(e, t, n) {
-	let r = gn(e, n);
+function vn(e, t, n) {
+	let r = _n(e, n);
 	r.beginPath(), r.arc(t.x, t.y, t.width / 2, 0, Math.PI * 2), r.fill(), r.restore();
 }
-function vn(e, t, n, r) {
-	let i = gn(e, r);
+function yn(e, t, n, r) {
+	let i = _n(e, r);
 	i.lineWidth = (t.width + n.width) / 2, i.beginPath(), i.moveTo(t.x, t.y), i.lineTo(n.x, n.y), i.stroke(), i.restore();
 }
 // src/Paint79.ts
-var yn = [
+var bn = [
 	"strokestart",
 	"strokeend",
 	"change",
@@ -13826,8 +13829,8 @@ var yn = [
 	"toolchange",
 	"layerchange",
 	"readonlychange"
-], bn = "source には Blob、ArrayBuffer、Uint8Array、URL 文字列のいずれかを指定してください";
-function xn(e) {
+], xn = "source には Blob、ArrayBuffer、Uint8Array、URL 文字列のいずれかを指定してください";
+function Sn(e) {
 	return {
 		name: e.name,
 		visible: e.visible,
@@ -13836,7 +13839,7 @@ function xn(e) {
 		blendMode: e.blendMode
 	};
 }
-async function Sn(e) {
+async function Cn(e) {
 	if (e instanceof Uint8Array) return e;
 	if (e instanceof ArrayBuffer) return new Uint8Array(e);
 	if (e instanceof Blob) return new Uint8Array(await e.arrayBuffer());
@@ -13845,9 +13848,9 @@ async function Sn(e) {
 		if (!t.ok) throw Error(`画像を取得できません(HTTP ${t.status}): ${e}`);
 		return new Uint8Array(await t.arrayBuffer());
 	}
-	throw TypeError(bn);
+	throw TypeError(xn);
 }
-async function Cn(e, t = !1) {
+async function wn(e, t = !1) {
 	try {
 		let n = new Blob([e]);
 		return await (t ? createImageBitmap(n, { colorSpaceConversion: "none" }) : createImageBitmap(n));
@@ -13855,7 +13858,7 @@ async function Cn(e, t = !1) {
 		throw Error("画像をデコードできません", { cause: e });
 	}
 }
-async function wn(e) {
+async function Tn(e) {
 	if (typeof ImageBitmap < "u" && e instanceof ImageBitmap) return e;
 	if (e instanceof HTMLImageElement) {
 		if (!e.complete || e.naturalWidth === 0) try {
@@ -13865,10 +13868,10 @@ async function wn(e) {
 		}
 		return e;
 	}
-	return Cn(await Sn(e));
+	return wn(await Cn(e));
 }
-function Tn(e) {
-	let t = on(sn(1, 1));
+function En(e) {
+	let t = sn(cn(1, 1));
 	t.drawImage(e, 0, 0);
 	try {
 		return t.getImageData(0, 0, 1, 1), !1;
@@ -13876,15 +13879,15 @@ function Tn(e) {
 		return !0;
 	}
 }
-function En(e, t, n, r) {
-	return Dn(t, n, (i) => {
+function Dn(e, t, n, r) {
+	return On(t, n, (i) => {
 		r ? i.drawImage(e, 0, 0, t, n) : i.drawImage(e, 0, 0);
 	});
 }
-function Dn(e, t, n) {
-	let r = sn(e, t);
+function On(e, t, n) {
+	let r = cn(e, t);
 	try {
-		let i = on(r);
+		let i = sn(r);
 		if (i.fillStyle = "#000000", i.fillRect(e - 1, t - 1, 1, 1), i.getImageData(e - 1, t - 1, 1, 1).data[3] !== 255) throw Error("canvas に描画できません");
 		i.clearRect(e - 1, t - 1, 1, 1), n(i);
 	} catch (n) {
@@ -13893,24 +13896,24 @@ function Dn(e, t, n) {
 	if (r.width !== e || r.height !== t) throw Error(`この大きさの画像は読み込めません: ${e} x ${t}`);
 	return r;
 }
-function On(e, t, n) {
-	return Dn(e, t, (e) => {
+function kn(e, t, n) {
+	return On(e, t, (e) => {
 		if (n.width === 0 || n.height === 0) return;
 		let t = new ImageData(n.rgba, n.width, n.height);
 		e.putImageData(t, n.left, n.top);
 	});
 }
-function kn(e, t, n) {
+function An(e, t, n) {
 	let { width: r, height: i } = t;
 	try {
 		if (n.mode === "canvas") {
-			let a = Xt(e, t, n.anchor);
-			return Dn(r, i, (t) => t.drawImage(e, a.x, a.y));
+			let a = Zt(e, t, n.anchor);
+			return On(r, i, (t) => t.drawImage(e, a.x, a.y));
 		}
-		return n.interpolation === "nearest" ? Dn(r, i, (t) => {
-			let n = on(e).getImageData(0, 0, e.width, e.height).data, a = Qt(n, e.width, e.height, r, i);
+		return n.interpolation === "nearest" ? On(r, i, (t) => {
+			let n = sn(e).getImageData(0, 0, e.width, e.height).data, a = $t(n, e.width, e.height, r, i);
 			t.putImageData(new ImageData(a, r, i), 0, 0);
-		}) : Dn(r, i, (t) => {
+		}) : On(r, i, (t) => {
 			t.imageSmoothingEnabled = !0, t.imageSmoothingQuality = "high", t.drawImage(e, 0, 0, r, i);
 		});
 	} catch (e) {
@@ -13918,15 +13921,15 @@ function kn(e, t, n) {
 	}
 }
 // src/index.ts
-var An = class {
+var jn = class {
 	static async hasData(e) {
-		return w(await Sn(e));
+		return w(await Cn(e));
 	}
 	#e;
 	#t;
-	#n = new $t();
+	#n = new en();
 	#r;
-	#i = new t(yn);
+	#i = new t(bn);
 	#a = [];
 	#o = !1;
 	#s = !1;
@@ -13941,7 +13944,7 @@ var An = class {
 			containerWidth: e.clientWidth,
 			containerHeight: e.clientHeight,
 			devicePixelRatio: window.devicePixelRatio
-		}), rn(this.#t.color, "color"), this.#t.background !== null && rn(this.#t.background, "background"), this.#r = new Wt(this.#t.historyLimit), this.#r.onChange = () => this.#v(), this.#n.locale = this.#t.locale;
+		}), an(this.#t.color, "color"), this.#t.background !== null && an(this.#t.background, "background"), this.#r = new Gt(this.#t.historyLimit), this.#r.onChange = () => this.#v(), this.#n.locale = this.#t.locale;
 		let n = document.createElement("canvas");
 		n.style.display = "block", n.style.touchAction = "none", n.style.userSelect = "none", n.style.setProperty("-webkit-user-select", "none"), n.style.setProperty("-webkit-touch-callout", "none"), this.#e = n, this.#f();
 		let r = this.#n.create(this.#d());
@@ -13954,7 +13957,7 @@ var An = class {
 		return this.#u(), this.#t.tool;
 	}
 	setColor(e) {
-		this.#u(), this.#y("color", rn(Mt(e), "color"));
+		this.#u(), this.#y("color", an(Mt(e), "color"));
 	}
 	getColor() {
 		return this.#u(), this.#t.color;
@@ -13985,7 +13988,7 @@ var An = class {
 	getLayer(e) {
 		if (this.#u(), typeof e != "string") throw TypeError("layerId には文字列を指定してください");
 		let t = this.#n.get(e);
-		return t ? en(t) : null;
+		return t ? tn(t) : null;
 	}
 	addLayer(e) {
 		this.#u();
@@ -14002,8 +14005,8 @@ var An = class {
 		this.#u();
 		let t = this.#n.require(e);
 		this.#R(t);
-		let n = this.#S(), r = this.#n.create(cn(t.surface), {
-			...xn(t),
+		let n = this.#S(), r = this.#n.create(ln(t.surface), {
+			...Sn(t),
 			name: xt(this.#t.locale, t.name)
 		});
 		return this.#n.insert(r, this.#n.indexOf(e) + 1), this.#w(n), r.id;
@@ -14019,15 +14022,15 @@ var An = class {
 		if (n === 0) return !1;
 		let r = this.#n.layers[n - 1];
 		this.#R(t, r);
-		let i = this.#S(), a = cn(r.surface);
-		pn(on(r.surface), t);
-		let o = cn(r.surface);
+		let i = this.#S(), a = ln(r.surface);
+		mn(sn(r.surface), t);
+		let o = ln(r.surface);
 		this.#n.remove(e), this.#n.activeId === e && this.#n.setActive(r.id);
 		let s = this.#S();
 		return this.#x(() => {
-			this.#C(i), dn(r.surface, a);
+			this.#C(i), fn(r.surface, a);
 		}, () => {
-			this.#C(s), dn(r.surface, o);
+			this.#C(s), fn(r.surface, o);
 		}, !0), !0;
 	}
 	setLayerProperties(e, t) {
@@ -14047,8 +14050,8 @@ var An = class {
 		this.#u();
 		let t = e === void 0 ? this.#n.active : this.#n.require(e);
 		this.#R(t);
-		let n = cn(t.surface);
-		fn(t.surface), this.#x(() => dn(t.surface, n), () => fn(t.surface), !1);
+		let n = ln(t.surface);
+		pn(t.surface), this.#x(() => fn(t.surface, n), () => pn(t.surface), !1);
 	}
 	undo() {
 		return this.#u(), this.#z(), this.#r.undo();
@@ -14067,12 +14070,12 @@ var An = class {
 	}
 	clear() {
 		this.#u(), this.#z();
-		let e = [...this.#n.layers], t = e.map((e) => cn(e.surface));
-		e.forEach((e) => fn(e.surface)), this.#x(() => e.forEach((e, n) => dn(e.surface, t[n])), () => e.forEach((e) => fn(e.surface)), !1);
+		let e = [...this.#n.layers], t = e.map((e) => ln(e.surface));
+		e.forEach((e) => pn(e.surface)), this.#x(() => e.forEach((e, n) => fn(e.surface, t[n])), () => e.forEach((e) => pn(e.surface)), !1);
 	}
 	resize(e, t, n) {
 		this.#u(), Dt(e, "width"), Dt(t, "height");
-		let r = Jt(n);
+		let r = Yt(n);
 		if (e === this.#t.width && t === this.#t.height) return;
 		let i = [...this.#n.layers];
 		if (J({
@@ -14083,7 +14086,7 @@ var An = class {
 		let a = {
 			width: e,
 			height: t
-		}, o = this.#p().map((e) => kn(e.surface, a, r));
+		}, o = this.#p().map((e) => An(e.surface, a, r));
 		this.#z();
 		let s = {
 			width: this.#t.width,
@@ -14102,7 +14105,7 @@ var An = class {
 	setBackground(e) {
 		this.#u();
 		let t = Pt(e);
-		t !== null && rn(t, "background");
+		t !== null && an(t, "background");
 		let n = this.#t.background;
 		t !== n && (this.#t.background = t, this.#x(() => this.#t.background = n, () => this.#t.background = t, !1));
 	}
@@ -14125,10 +14128,10 @@ var An = class {
 			activeLayerId: this.#n.activeId
 		}, i = n.map((e) => ({
 			id: e.id,
-			...xn(e)
-		})), a = hn(this.#m(n), "image/png");
+			...Sn(e)
+		})), a = gn(this.#m(n), "image/png");
 		if (!t) return a;
-		let o = n.map((e) => hn(e.surface, "image/png")), s = async (e) => new Uint8Array(await (await e).arrayBuffer()), [c, ...l] = await Promise.all([s(a), ...o.map(s)]), u = C(c, {
+		let o = n.map((e) => gn(e.surface, "image/png")), s = async (e) => new Uint8Array(await (await e).arrayBuffer()), [c, ...l] = await Promise.all([s(a), ...o.map(s)]), u = C(c, {
 			...r,
 			layers: i.map((e, t) => ({
 				...e,
@@ -14141,12 +14144,12 @@ var An = class {
 		this.#u();
 		let { width: e, height: t } = this.#t;
 		ft(e, t);
-		let n = (e) => on(e).getImageData(0, 0, e.width, e.height).data, r = this.#p(), i = r.map((e) => ({
-			...xn(e),
+		let n = (e) => sn(e).getImageData(0, 0, e.width, e.height).data, r = this.#p(), i = r.map((e) => ({
+			...Sn(e),
 			rgba: n(e.surface)
 		})), a = this.#t.background;
 		if (a !== null) {
-			let r = sn(e, t), o = on(r);
+			let r = cn(e, t), o = sn(r);
 			o.fillStyle = a, o.fillRect(0, 0, e, t), i.unshift({
 				name: St(this.#t.locale),
 				visible: !0,
@@ -14168,21 +14171,21 @@ var An = class {
 	}
 	async open(e, t) {
 		this.#u();
-		let n = t?.ignoreMismatch !== void 0 && Ot(t.ignoreMismatch, "ignoreMismatch"), r = await Sn(e);
+		let n = t?.ignoreMismatch !== void 0 && Ot(t.ignoreMismatch, "ignoreMismatch"), r = await Cn(e);
 		if (we(r)) return this.#E(r);
 		let i = M(r, { ignoreMismatch: n }), a;
 		if (i.status === "restored") {
 			let { data: e, size: t } = i, n = await this.#T(e, t);
 			if (n) {
-				this.#u(), this.#z(), this.#t.width = t.width, this.#t.height = t.height, this.#t.background = e.background !== null && nn(e.background) ? e.background : null;
-				let r = e.layers.map((e, t) => this.#n.create(n[t], xn(e), e.id));
+				this.#u(), this.#z(), this.#t.width = t.width, this.#t.height = t.height, this.#t.background = e.background !== null && rn(e.background) ? e.background : null;
+				let r = e.layers.map((e, t) => this.#n.create(n[t], Sn(e), e.id));
 				return this.#n.replaceAll(r, e.activeLayerId), this.#D(), { restored: !0 };
 			}
 			a = "corrupted";
 		} else a = i.status;
-		let o = await Cn(r);
+		let o = await wn(r);
 		this.#u();
-		let { width: s, height: c } = o, l = En(o, s, c, !1);
+		let { width: s, height: c } = o, l = Dn(o, s, c, !1);
 		o.close(), this.#z(), this.#t.width = s, this.#t.height = c;
 		let u = this.#n.create(l, { name: bt(this.#t.locale, 1) });
 		return this.#n.replaceAll([u], u.id), this.#D(), {
@@ -14194,23 +14197,23 @@ var An = class {
 		return this.#u(), this.#m(this.#p()).toDataURL(e, t);
 	}
 	async toBlob(e, t) {
-		return this.#u(), hn(this.#m(this.#p()), e, t);
+		return this.#u(), gn(this.#m(this.#p()), e, t);
 	}
 	async loadImage(e, t) {
 		this.#u();
-		let n = t?.layerId === void 0 ? null : this.#n.require(t.layerId).id, r = await wn(e);
-		if (this.#u(), Tn(r)) throw Error("別オリジンの画像を CORS の許可なしに読み込んだ場合など、ピクセルを読み出せない画像は描画できません");
+		let n = t?.layerId === void 0 ? null : this.#n.require(t.layerId).id, r = await Tn(e);
+		if (this.#u(), En(r)) throw Error("別オリジンの画像を CORS の許可なしに読み込んだ場合など、ピクセルを読み出せない画像は描画できません");
 		let i = (e) => {
-			let t = on(e);
+			let t = sn(e);
 			t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.drawImage(r, 0, 0), t.restore();
 		};
 		if (n !== null) {
 			let e = this.#n.require(n);
 			this.#R(e);
-			let t = cn(e.surface);
+			let t = ln(e.surface);
 			i(e.surface);
-			let r = cn(e.surface);
-			return this.#x(() => dn(e.surface, t), () => dn(e.surface, r), !1), e.id;
+			let r = ln(e.surface);
+			return this.#x(() => fn(e.surface, t), () => fn(e.surface, r), !1), e.id;
 		}
 		let a = this.#S(), o = this.#n.create(this.#d());
 		return i(o.surface), this.#n.insert(o, this.#n.indexOf(this.#n.activeId) + 1), this.#w(a), o.id;
@@ -14230,7 +14233,7 @@ var An = class {
 		if (this.#o) throw Error("この Paint79 インスタンスは destroy() 済みです");
 	}
 	#d() {
-		return sn(this.#e.width, this.#e.height);
+		return cn(this.#e.width, this.#e.height);
 	}
 	#f() {
 		let { width: e, height: t, pixelRatio: n } = this.#t;
@@ -14245,11 +14248,11 @@ var An = class {
 	}
 	#m(e) {
 		if (!this.#c) return this.#e;
-		let t = sn(this.#e.width, this.#e.height);
-		return mn(t, e, this.#t.background), t;
+		let t = cn(this.#e.width, this.#e.height);
+		return hn(t, e, this.#t.background), t;
 	}
 	#h() {
-		mn(this.#e, this.#n.layers, this.#t.background);
+		hn(this.#e, this.#n.layers, this.#t.background);
 	}
 	#g(e, t) {
 		this.#i.emit(e, t);
@@ -14292,7 +14295,7 @@ var An = class {
 		return {
 			order: e,
 			activeId: this.#n.activeId,
-			props: e.map((e) => [e, xn(e)])
+			props: e.map((e) => [e, Sn(e)])
 		};
 	}
 	#C(e) {
@@ -14312,11 +14315,11 @@ var An = class {
 		for (let r of e.layers) {
 			let e;
 			try {
-				e = await Cn(r.image, !0);
+				e = await wn(r.image, !0);
 			} catch {
 				return null;
 			}
-			n.push(En(e, t.width, t.height, !1)), e.close();
+			n.push(Dn(e, t.width, t.height, !1)), e.close();
 		}
 		return n;
 	}
@@ -14343,9 +14346,9 @@ var An = class {
 				i = "corrupted";
 			}
 			if (t) {
-				let e = t.layers.map((e) => On(n, r, e));
+				let e = t.layers.map((e) => kn(n, r, e));
 				this.#z(), this.#t.width = n, this.#t.height = r, this.#t.background = null;
-				let i = t.layers.map((t, n) => this.#n.create(e[n], xn(t))), a = i[t.activeIndex ?? i.length - 1];
+				let i = t.layers.map((t, n) => this.#n.create(e[n], Sn(t))), a = i[t.activeIndex ?? i.length - 1];
 				return this.#n.replaceAll(i, a.id), this.#D(), { restored: !0 };
 			}
 		}
@@ -14356,7 +14359,7 @@ var An = class {
 			throw Error("PSD を読み込めません", { cause: e });
 		}
 		if (!a) throw Error("PSD に統合画像がないため、読み込めません");
-		let o = On(n, r, {
+		let o = kn(n, r, {
 			left: 0,
 			top: 0,
 			...a
@@ -14377,6 +14380,15 @@ var An = class {
 			this.#e.addEventListener(e, n), this.#a.push(() => this.#e.removeEventListener(e, n));
 		};
 		e("pointerdown", (e) => this.#k(e)), e("pointermove", (e) => this.#N(e)), e("pointerup", (e) => this.#P(e)), e("pointercancel", (e) => this.#L(e)), e("lostpointercapture", (e) => this.#F(e));
+		let t = (e) => {
+			let t = e.changedTouches;
+			t && Wt({
+				touchTypes: Array.from(t, (e) => e.touchType),
+				readOnly: this.#t.readOnly,
+				pointerTypes: this.#t.pointerTypes
+			}) && e.preventDefault();
+		};
+		for (let e of ["touchstart", "touchmove"]) this.#e.addEventListener(e, t, { passive: !1 }), this.#a.push(() => this.#e.removeEventListener(e, t));
 	}
 	#k(e) {
 		if (e.pointerType === "pen" && (this.#s = !0), e.pointerType === "mouse" && e.button !== 0) return;
@@ -14414,7 +14426,7 @@ var An = class {
 			pointerId: e.pointerId,
 			pointerType: e.pointerType,
 			layer: t,
-			backup: cn(t.surface),
+			backup: ln(t.surface),
 			points: [],
 			style: {
 				tool: this.#t.tool,
@@ -14428,7 +14440,7 @@ var An = class {
 				height: n.height
 			}
 		}, i = this.#A(e, r);
-		r.points.push(i), this.#c = r, _n(t.surface, i, r.style), this.#h(), this.#g("strokestart", {
+		r.points.push(i), this.#c = r, vn(t.surface, i, r.style), this.#h(), this.#g("strokestart", {
 			pointerType: r.pointerType,
 			layerId: t.id,
 			x: i.x,
@@ -14439,7 +14451,7 @@ var An = class {
 	#M(e, t) {
 		for (let n of t) {
 			let t = this.#A(n, e), r = e.points[e.points.length - 1];
-			(t.x !== r.x || t.y !== r.y) && (vn(e.layer.surface, r, t, e.style), e.points.push(t));
+			(t.x !== r.x || t.y !== r.y) && (yn(e.layer.surface, r, t, e.style), e.points.push(t));
 		}
 		this.#h();
 	}
@@ -14474,7 +14486,7 @@ var An = class {
 					y: r,
 					width: i.width
 				};
-				vn(e.layer.surface, i, t, e.style), e.points.push(t);
+				yn(e.layer.surface, i, t, e.style), e.points.push(t);
 			}
 		}
 		this.#c = null, this.#h();
@@ -14483,13 +14495,13 @@ var An = class {
 			height: this.#t.height
 		});
 		if (i && i.width > 0 && i.height > 0) {
-			let e = ln(r, i), t = ln(n.surface, i);
+			let e = un(r, i), t = un(n.surface, i);
 			this.#r.push({
 				undo: () => {
-					un(n.surface, e, i), this.#b(!1);
+					dn(n.surface, e, i), this.#b(!1);
 				},
 				redo: () => {
-					un(n.surface, t, i), this.#b(!1);
+					dn(n.surface, t, i), this.#b(!1);
 				}
 			});
 		}
@@ -14506,9 +14518,9 @@ var An = class {
 	}
 	#z() {
 		let e = this.#c;
-		return e ? (this.#c = null, dn(e.layer.surface, e.backup), this.#h(), !0) : !1;
+		return e ? (this.#c = null, fn(e.layer.surface, e.backup), this.#h(), !0) : !1;
 	}
 };
-export { An as default };
+export { jn as default };
 
 //# sourceMappingURL=paint79.mjs.map

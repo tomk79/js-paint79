@@ -18,6 +18,7 @@ import { assertPsdSize, encodePsd, type PsdLayer } from './format/psd/encode.js'
 import {
   decidePointerDown,
   decidePointerMove,
+  shouldSuppressTouchDefault,
   strokeBounds,
   strokeWidth,
   toCanvasPoint,
@@ -1090,6 +1091,26 @@ export default class Paint79 {
     listen('pointercancel', (e) => this.#onPointerCancel(e));
     // ポインターの捕捉が解除された場合は、pointerup を取りこぼしたものとして確定する
     listen('lostpointercapture', (e) => this.#onLostPointerCapture(e));
+
+    // iPadOS では、ペンの入力をスクリブル(手書き入力)や拡大鏡が先に受け取り、素早く書いたストロークの
+    // pointerdown が届かないことがある。タッチイベントの既定の動作を抑止すると、これらのジェスチャーに
+    // 使われなくなる(Pointer Events は別に届く)。preventDefault() するため passive にしない
+    const onTouch = (e: Event) => {
+      // TouchEvent のない環境もあるため、changedTouches の有無で扱う
+      const touches = (e as Partial<TouchEvent>).changedTouches;
+      if (!touches) return;
+      const suppress = shouldSuppressTouchDefault({
+        // touchType は Safari が通知するプロパティで、TypeScript の DOM の型定義にはない
+        touchTypes: Array.from(touches, (t) => (t as Touch & { touchType?: string }).touchType),
+        readOnly: this.#opts.readOnly,
+        pointerTypes: this.#opts.pointerTypes,
+      });
+      if (suppress) e.preventDefault();
+    };
+    for (const type of ['touchstart', 'touchmove']) {
+      this.#canvas.addEventListener(type, onTouch, { passive: false });
+      this.#unbind.push(() => this.#canvas.removeEventListener(type, onTouch));
+    }
   }
 
   #onPointerDown(e: PointerEvent): void {

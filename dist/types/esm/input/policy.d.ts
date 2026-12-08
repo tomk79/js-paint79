@@ -73,3 +73,15 @@ export interface PointerMoveContext {
  * マウスのボタンがすべて離されている場合は、pointerup を取りこぼしたものとしてストロークを確定する。
  */
 export declare function decidePointerMove(c: PointerMoveContext): 'extend' | 'finish' | 'ignore';
+export interface TouchDefaultContext {
+    /** タッチイベントで変化した接触の Touch.touchType('stylus' / 'direct'。通知しないブラウザでは undefined) */
+    touchTypes: readonly (string | undefined)[];
+    readOnly: boolean;
+    pointerTypes: readonly string[];
+}
+/**
+ * canvas 上のタッチイベント(touchstart / touchmove)の既定の動作を抑止するか。
+ * iPadOS のスクリブル(手書き入力)や拡大鏡がペンの入力を先に受け取らないよう、ペンで描画できる間の
+ * ペンの接触でだけ抑止する。抑止すると click 等が発生しなくなるため、指の接触では抑止しない
+ */
+export declare function shouldSuppressTouchDefault(c: TouchDefaultContext): boolean;

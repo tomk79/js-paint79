@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   decidePointerDown,
   decidePointerMove,
+  shouldSuppressTouchDefault,
   strokeBounds,
   strokeWidth,
   toCanvasPoint,
@@ -196,6 +197,42 @@ describe('decidePointerMove', () => {
     );
     expect(decidePointerMove({ isStrokePointer: true, pointerType: 'touch', buttons: 0 })).toBe(
       'extend',
+    );
+  });
+});
+
+describe('shouldSuppressTouchDefault', () => {
+  const drawable = { readOnly: false, pointerTypes: ['mouse', 'touch', 'pen'] };
+
+  test('ペンで描画できる間の、ペンの接触では抑止する', () => {
+    expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: ['stylus'] })).toBe(true);
+  });
+
+  test('読み取り専用モードでは抑止しない', () => {
+    expect(
+      shouldSuppressTouchDefault({ ...drawable, readOnly: true, touchTypes: ['stylus'] }),
+    ).toBe(false);
+  });
+
+  test('pointerTypes に pen を含まない場合は抑止しない', () => {
+    expect(
+      shouldSuppressTouchDefault({
+        ...drawable,
+        pointerTypes: ['mouse', 'touch'],
+        touchTypes: ['stylus'],
+      }),
+    ).toBe(false);
+  });
+
+  test('指の接触と、touchType を通知しないブラウザの接触では抑止しない', () => {
+    expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: ['direct'] })).toBe(false);
+    expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: [undefined] })).toBe(false);
+    expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: [] })).toBe(false);
+  });
+
+  test('指とペンの接触が同時に変化した場合は抑止する', () => {
+    expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: ['direct', 'stylus'] })).toBe(
+      true,
     );
   });
 });

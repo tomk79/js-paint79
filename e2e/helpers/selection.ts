@@ -34,3 +34,33 @@ export async function expectSelectable(target: Locator): Promise<void> {
     if (p !== '-webkit-touch-callout') expect(value).not.toBe('none');
   }
 }
+
+/**
+ * 要素に、touchType を指定した 1 点の接触の touchstart / touchmove を合成して送り、既定の動作が抑止されたかを返す。
+ * デスクトップの Firefox・WebKit には TouchEvent・Touch のコンストラクタがないため、Event に
+ * changedTouches / touches を持たせて代用する
+ */
+export async function touchDefaultPrevented(
+  target: Locator,
+  type: 'touchstart' | 'touchmove',
+  touchType: 'stylus' | 'direct',
+): Promise<boolean> {
+  return target.evaluate(
+    (el, { type, touchType }) => {
+      const r = el.getBoundingClientRect();
+      const touch = {
+        identifier: 1,
+        target: el,
+        touchType,
+        clientX: r.left + r.width / 2,
+        clientY: r.top + r.height / 2,
+      };
+      const e = new Event(type, { bubbles: true, cancelable: true, composed: true });
+      Object.defineProperty(e, 'changedTouches', { value: [touch] });
+      Object.defineProperty(e, 'touches', { value: [touch] });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    },
+    { type, touchType },
+  );
+}
