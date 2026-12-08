@@ -4,6 +4,7 @@ import type { LayerInfo } from './model/LayerStack.js';
 export type { BlendMode } from './format/paint79-chunk.js';
 export type { Paint79Options, PointerType, Tool } from './model/options.js';
 export type { LayerInfo } from './model/LayerStack.js';
+export type { ResizeAnchor, ResizeInterpolation, ResizeMode, ResizeOptions, } from './model/resize.js';
 export interface AddLayerOptions {
     name?: string;
     visible?: boolean;

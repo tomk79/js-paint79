@@ -167,7 +167,7 @@ test.describe('resize', () => {
   }) => {
     await setup(page, { width: 100, height: 100, lineWidth: 6, pixelRatio: 2 });
     await line(page, 30);
-    await page.evaluate(() => window.paint79.resize(200, 50));
+    await page.evaluate(() => window.paint79.resize(200, 50, { anchor: 'top-left' }));
     const size = await page.evaluate(() => {
       const c = window.paint79.getCanvas();
       return [c.width, c.height, c.style.width, c.style.height];
@@ -200,8 +200,8 @@ test.describe('resize', () => {
     await setup(page, { width: 100, height: 100, lineWidth: 6 });
     await line(page, 80);
     await page.evaluate(() => {
-      window.paint79.resize(100, 50);
-      window.paint79.resize(100, 100);
+      window.paint79.resize(100, 50, { anchor: 'top-left' });
+      window.paint79.resize(100, 100, { anchor: 'top-left' });
     });
     expectColor(await pixel(page, 50, 80), WHITE);
     await page.evaluate(() => {

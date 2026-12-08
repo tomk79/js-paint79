@@ -16,6 +16,10 @@ declare namespace Paint79 {
   export type Paint79EventName = _types.Paint79EventName;
   export type Paint79Options = _types.Paint79Options;
   export type PointerType = _types.PointerType;
+  export type ResizeAnchor = _types.ResizeAnchor;
+  export type ResizeInterpolation = _types.ResizeInterpolation;
+  export type ResizeMode = _types.ResizeMode;
+  export type ResizeOptions = _types.ResizeOptions;
   export type Tool = _types.Tool;
 }
 export = Paint79;

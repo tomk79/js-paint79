@@ -26,6 +26,13 @@ import {
 } from './input/policy.js';
 import { History } from './model/History.js';
 import { exceedsOpenPixelLimit, MAX_OPEN_PIXELS } from './model/limits.js';
+import {
+  anchorOffset,
+  normalizeResizeOptions,
+  type ResizeOptions,
+  type ResolvedResizeOptions,
+} from './model/resize.js';
+import { resampleNearest } from './render/resample.js';
 import { LayerStack, toInfo, type Layer } from './model/LayerStack.js';
 import {
   backgroundLayerName,
@@ -238,6 +245,31 @@ function rasterSurface(
       raster.height,
     );
     ctx.putImageData(image, raster.left, raster.top);
+  });
+}
+
+/** キャンバスサイズを変更したレイヤーの canvas を作る(docs/specs/api.md の「キャンバスサイズの変更(resize())」) */
+function resizedSurface(
+  source: Surface,
+  size: { width: number; height: number },
+  options: ResolvedResizeOptions,
+): Surface {
+  const { width, height } = size;
+  if (options.mode === 'canvas') {
+    const offset = anchorOffset(source, size, options.anchor);
+    return drawableSurface(width, height, (ctx) => ctx.drawImage(source, offset.x, offset.y));
+  }
+  if (options.interpolation === 'nearest') {
+    const pixels = context(source).getImageData(0, 0, source.width, source.height).data;
+    const data = resampleNearest(pixels, source.width, source.height, width, height);
+    return drawableSurface(width, height, (ctx) =>
+      ctx.putImageData(new ImageData(data, width, height), 0, 0),
+    );
+  }
+  return drawableSurface(width, height, (ctx) => {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, width, height);
   });
 }
 
@@ -528,22 +560,24 @@ export default class Paint79 {
     );
   }
 
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, options?: ResizeOptions): void {
     this.#alive();
     validatePixelSize(width, 'width');
     validatePixelSize(height, 'height');
+    const resolved = normalizeResizeOptions(options);
     if (width === this.#opts.width && height === this.#opts.height) return;
-    this.#cancelStroke();
     const layers = [...this.#layers.layers];
+    if (exceedsOpenPixelLimit({ width, height, layers: layers.length })) {
+      throw new RangeError(
+        `レイヤーのピクセル数の合計が上限(${MAX_OPEN_PIXELS})を超えるため、この大きさにはできません: ${width} x ${height}`,
+      );
+    }
+    this.#cancelStroke();
     const oldSize = { width: this.#opts.width, height: this.#opts.height };
     const oldSurfaces = layers.map((l) => l.surface);
     const newSize = { width, height };
-    // 描画内容は左上を基準に保持する
-    const newSurfaces = layers.map((l) => {
-      const s = createSurface(width, height);
-      context(s).drawImage(l.surface, 0, 0);
-      return s;
-    });
+    // 状態を変更する前に、すべてのレイヤーの canvas を作り終えておく(失敗した場合に状態を変更しないため)
+    const newSurfaces = layers.map((l) => resizedSurface(l.surface, newSize, resolved));
     const apply = (size: { width: number; height: number }, surfaces: Surface[]) => {
       this.#opts.width = size.width;
       this.#opts.height = size.height;

@@ -1,3 +1,4 @@
+import { type ResizeOptions } from './model/resize.js';
 import { type Locale } from './model/locale.js';
 import type { AddLayerOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, Tool } from './types.js';
 export default class Paint79 {
@@ -32,7 +33,7 @@ export default class Paint79 {
     canRedo(): boolean;
     clearHistory(): void;
     clear(): void;
-    resize(width: number, height: number): void;
+    resize(width: number, height: number, options?: ResizeOptions): void;
     /** 現在のキャンバスサイズ(ピクセル数) */
     getSize(): {
         width: number;

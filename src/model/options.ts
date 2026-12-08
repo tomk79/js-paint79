@@ -73,7 +73,11 @@ function validateString(value: unknown, name: string): string {
   return value;
 }
 
-function validateEnum<T extends string>(value: unknown, values: readonly T[], name: string): T {
+export function validateEnum<T extends string>(
+  value: unknown,
+  values: readonly T[],
+  name: string,
+): T {
   if (typeof value !== 'string') throw typeError(name, '文字列');
   if (!values.includes(value as T)) {
     throw new RangeError(

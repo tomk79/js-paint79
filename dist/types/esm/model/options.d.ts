@@ -38,6 +38,7 @@ export declare function validatePositiveNumber(value: unknown, name: string): nu
 /** キャンバスサイズ(ピクセル数)の検証。正の整数のみ受け付ける */
 export declare function validatePixelSize(value: unknown, name: string): number;
 export declare function validateBoolean(value: unknown, name: string): boolean;
+export declare function validateEnum<T extends string>(value: unknown, values: readonly T[], name: string): T;
 export declare const validateTool: (value: unknown) => Tool;
 export declare const validateColor: (value: unknown) => string;
 export declare const validateLineWidth: (value: unknown) => number;
