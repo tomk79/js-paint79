@@ -6,6 +6,7 @@ import Paint79 from '../index.js';
 import { isRtlLocale, validateLocale, type Locale } from '../model/locale.js';
 import type { Paint79Options } from '../model/options.js';
 import { h } from './dom.js';
+import { ImageSizeDialog } from './ImageSizeDialog.js';
 import { LayerPanel } from './LayerPanel.js';
 import { message, type MessageKey } from './messages.js';
 import {
@@ -80,6 +81,7 @@ export default class Paint79Editor {
   readonly #popups: PopupController;
   readonly #toolbar: Toolbar;
   readonly #panel: LayerPanel;
+  readonly #imageSize: ImageSizeDialog;
   /** 登録したイベントリスナー(内部の Paint79 と DOM)の解除 */
   readonly #unbind: (() => void)[] = [];
   /** UI の部品が登録したイベントリスナーを、destroy() でまとめて解除する */
@@ -160,15 +162,18 @@ export default class Paint79Editor {
       signal: this.#abort.signal,
       t: this.#t,
       zoom: (action: ZoomAction) => this.#zoom(action),
+      openImageSize: (trigger: HTMLElement) => this.#openImageSize(trigger),
     };
     this.#toolbar = new Toolbar(ctx);
     this.#panel = new LayerPanel(ctx);
+    this.#imageSize = new ImageSizeDialog(ctx);
     editor.prepend(this.#toolbar.el);
     editor.append(this.#panel.el);
     this.#root.append(
       this.#toolbar.widthPopover,
       this.#toolbar.zoomPopover,
       this.#toolbar.moreMenu,
+      this.#imageSize.el,
     );
     this.#applyColorScheme();
     container.appendChild(this.#host);
@@ -283,7 +288,10 @@ export default class Paint79Editor {
     on('strokestart', () => (this.#strokeStarted = true));
     on('strokeend', () => (this.#stroke = null));
     // resize() や open() でキャンバスサイズが変わった場合に、画面に合わせた表示に戻す
-    on('change', () => this.#layoutView());
+    on('change', () => {
+      this.#layoutView();
+      this.#imageSize.refreshSize();
+    });
 
     const listen = <K extends keyof HTMLElementEventMap>(
       el: HTMLElement,
@@ -407,25 +415,28 @@ export default class Paint79Editor {
       else if (action !== 'undo' && action !== 'redo') this.#zoom(action);
       return;
     }
-    // コンパクトレイアウトで重ねて表示しているレイヤーパネルは、モーダルなダイアログとして
-    // フォーカスをパネルの中に閉じ込める
+    // 画像サイズのダイアログと、コンパクトレイアウトで重ねて表示しているレイヤーパネルは、
+    // モーダルなダイアログとして、フォーカスをその中に閉じ込める
     // Tab による移動は、すべてここで行う(ブラウザによっては Tab でボタンにフォーカスを移さず、
-    // 既定の動作に任せるとパネルの外に出てしまうため)
-    if (e.key === 'Tab' && this.#layout === 'compact' && this.#popups.isOpen(this.#panel.el)) {
-      const items = this.#panel.focusables();
-      if (items.length === 0) return;
-      e.preventDefault();
-      const active = this.#host.shadowRoot!.activeElement;
-      const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
-      const next = e.shiftKey
-        ? index <= 0
-          ? items.length - 1
-          : index - 1
-        : index < 0 || index === items.length - 1
-          ? 0
-          : index + 1;
-      items[next]!.focus();
-    }
+    // 既定の動作に任せるとダイアログの外に出てしまうため)
+    if (e.key !== 'Tab') return;
+    const items = this.#imageSize.isOpen
+      ? this.#imageSize.focusables()
+      : this.#layout === 'compact' && this.#popups.isOpen(this.#panel.el)
+        ? this.#panel.focusables()
+        : null;
+    if (!items || items.length === 0) return;
+    e.preventDefault();
+    const active = this.#host.shadowRoot!.activeElement;
+    const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+    const next = e.shiftKey
+      ? index <= 0
+        ? items.length - 1
+        : index - 1
+      : index < 0 || index === items.length - 1
+        ? 0
+        : index + 1;
+    items[next]!.focus();
   }
 
   /** 描画エリアの座標(左上が原点)に変換する */
@@ -637,7 +648,6 @@ export default class Paint79Editor {
     }
   }
 
-  /** 内部の Paint79 の canvas。内部の Paint79 が直接 destroy() されている場合は null */
   /** 内部の Paint79 のキャンバスサイズ。内部の Paint79 が直接 destroy() されていた場合は null */
   #canvasPixels(): Size | null {
     try {
@@ -758,6 +768,22 @@ export default class Paint79Editor {
     this.#toolbar.renderTool();
     this.#panel.render();
     this.#renderHistory();
+    // 読み取り専用モードになったら、変更を適用せずにダイアログを閉じる
+    if (this.#paint79.isReadOnly() && this.#imageSize.isOpen) {
+      this.#popups.close();
+      // 開いた項目は無効になっているため、フォーカスが失われた場合は描画エリアに移す
+      if (!this.#host.shadowRoot!.activeElement) this.#area.focus({ preventScroll: true });
+    }
+  }
+
+  /** 画像サイズのダイアログを開く。開いている場合は閉じる */
+  #openImageSize(trigger: HTMLElement): void {
+    if (this.#imageSize.isOpen) {
+      this.#popups.close();
+      return;
+    }
+    if (this.#paint79.isReadOnly()) return;
+    this.#imageSize.open(trigger);
   }
 
   #renderHistory(): void {
@@ -776,6 +802,7 @@ export default class Paint79Editor {
     this.#toolbar.applyLocale();
     this.#renderZoom();
     this.#panel.applyLocale();
+    this.#imageSize.applyLocale();
     // 文字の方向と文言の長さが変わると、トリガーの位置が変わる
     this.#popups.reposition();
   }

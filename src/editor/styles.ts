@@ -20,6 +20,7 @@ export const CSS = `
   --border: #d0d0d7;
   --accent: #2563eb;
   --accent-text: #ffffff;
+  --danger: #c62828;
   --selected: #dbe6fd;
   --hover: rgba(0, 0, 0, 0.06);
   --area: #e2e2e7;
@@ -46,6 +47,7 @@ export const CSS = `
   --border: #44454e;
   --accent: #7aa2ff;
   --accent-text: #10131a;
+  --danger: #ff8a80;
   --selected: #2c3a5e;
   --hover: rgba(255, 255, 255, 0.08);
   --area: #141518;
@@ -62,6 +64,7 @@ export const CSS = `
     --border: #44454e;
     --accent: #7aa2ff;
     --accent-text: #10131a;
+    --danger: #ff8a80;
     --selected: #2c3a5e;
     --hover: rgba(255, 255, 255, 0.08);
     --area: #141518;
@@ -467,6 +470,122 @@ select {
   gap: 16px;
   padding: 6px 10px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- 画像サイズのダイアログ ---- */
+
+.dialog {
+  /* エディタの中央に表示する。収まらない場合はダイアログの中をスクロールする */
+  inset: 0;
+  width: min(360px, calc(100% - 16px));
+  height: fit-content;
+  max-height: calc(100% - 16px);
+  margin: auto;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 12px 16px;
+}
+
+.dialog:not([data-open]) {
+  display: none;
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.dialog-form {
+  display: grid;
+  gap: 10px;
+}
+
+.dialog-form p {
+  margin: 0;
+}
+
+.current-size {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.size-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.size-fields input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.dialog .check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dialog .modes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dialog .modes legend {
+  padding: 0;
+}
+
+.method-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-auto-rows: 44px;
+  justify-content: start;
+  /* キャンバスの内容は、右から左の言語でも反転しないため、基準点の並びも反転しない */
+  direction: ltr;
+}
+
+.anchor-grid input {
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.anchor-grid input:disabled,
+.dialog select:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.dialog-error {
+  color: var(--danger);
 }
 
 /* ---- コンパクトレイアウト ---- */

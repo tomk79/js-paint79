@@ -10,6 +10,8 @@ export interface ToolbarContext {
     t: (key: MessageKey, params?: Record<string, string>) => string;
     /** 表示倍率の操作(表示倍率はエディタが管理する) */
     zoom: (action: ZoomAction) => void;
+    /** 画像サイズのダイアログを開く。trigger は、閉じたときにフォーカスを戻す項目 */
+    openImageSize: (trigger: HTMLElement) => void;
 }
 /** 表示倍率の表示に使う値 */
 export interface ZoomState {

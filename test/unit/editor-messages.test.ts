@@ -40,6 +40,29 @@ const SPEC: Record<MessageKey, [string, string]> = {
   zoomIn: ['拡大', 'Zoom in'],
   zoomOut: ['縮小', 'Zoom out'],
   zoomFit: ['画面に合わせる', 'Fit to screen'],
+  imageSize: ['画像サイズ', 'Image size'],
+  currentSize: ['現在のサイズ: {width} × {height} px', 'Current size: {width} × {height} px'],
+  width: ['幅', 'Width'],
+  height: ['高さ', 'Height'],
+  keepAspectRatio: ['縦横比を保つ', 'Keep aspect ratio'],
+  resizeMethod: ['方法', 'Method'],
+  'resize.scale': ['拡大・縮小', 'Scale'],
+  'resize.canvas': ['余白を足す・端を切る', 'Extend or crop'],
+  interpolation: ['補間', 'Interpolation'],
+  'interpolation.smooth': ['なめらか', 'Smooth'],
+  'interpolation.nearest': ['ドット(補間しない)', 'Nearest neighbor'],
+  anchor: ['基準点', 'Anchor'],
+  'anchor.top-left': ['左上', 'Top left'],
+  'anchor.top': ['上', 'Top'],
+  'anchor.top-right': ['右上', 'Top right'],
+  'anchor.left': ['左', 'Left'],
+  'anchor.center': ['中央', 'Center'],
+  'anchor.right': ['右', 'Right'],
+  'anchor.bottom-left': ['左下', 'Bottom left'],
+  'anchor.bottom': ['下', 'Bottom'],
+  'anchor.bottom-right': ['右下', 'Bottom right'],
+  invalidSize: ['1 以上の整数を入力してください', 'Enter a whole number of 1 or more'],
+  sizeTooLarge: ['画像が大きすぎるため、変更できません', 'The image is too large to resize'],
 };
 
 describe('UI の文言', () => {
@@ -58,6 +81,8 @@ describe('UI の文言', () => {
     }
     expect(message(locale, 'showLayer')).toContain('{name}');
     expect(message(locale, 'zoomLevel')).toContain('{value}');
+    expect(message(locale, 'currentSize')).toContain('{width}');
+    expect(message(locale, 'currentSize')).toContain('{height}');
   });
 
   test('{name} を置き換える', () => {

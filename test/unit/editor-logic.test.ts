@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
+  aspectSize,
+  parseSizeInput,
   decideShortcut,
   displayLineWidth,
   fitScale,
@@ -446,5 +448,29 @@ describe('isHandKey', () => {
     expect(isHandKey(key(' ', { code: 'Space', shiftKey: true }))).toBe(false);
     expect(isHandKey(key(' ', { code: 'Space', isComposing: true }))).toBe(false);
     expect(isHandKey(key(' ', { code: 'Space', inTextField: true }))).toBe(false);
+  });
+});
+
+describe('画像サイズのダイアログ(docs/specs/editor.md の「画像サイズ」)', () => {
+  test('parseSizeInput: 1 以上の整数だけを受け付ける', () => {
+    expect(parseSizeInput('800')).toBe(800);
+    expect(parseSizeInput(' 12 ')).toBe(12);
+    expect(parseSizeInput('1')).toBe(1);
+    for (const text of ['', '0', '-3', '1.5', '1e3', 'abc', '12px', '٣']) {
+      expect(parseSizeInput(text), text).toBeNull();
+    }
+  });
+
+  test('aspectSize: もう一方の値を、現在のキャンバスの縦横比から求める', () => {
+    const current = { width: 800, height: 600 };
+    expect(aspectSize('width', 400, current)).toBe(300);
+    expect(aspectSize('height', 300, current)).toBe(400);
+    // round(1001 × 600 ÷ 800) = round(750.75) = 751
+    expect(aspectSize('width', 1001, current)).toBe(751);
+  });
+
+  test('aspectSize: 1 未満にはしない', () => {
+    expect(aspectSize('width', 1, { width: 1000, height: 10 })).toBe(1);
+    expect(aspectSize('height', 1, { width: 10, height: 1000 })).toBe(1);
   });
 });

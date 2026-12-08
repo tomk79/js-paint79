@@ -21,6 +21,8 @@ export interface ToolbarContext {
   t: (key: MessageKey, params?: Record<string, string>) => string;
   /** 表示倍率の操作(表示倍率はエディタが管理する) */
   zoom: (action: ZoomAction) => void;
+  /** 画像サイズのダイアログを開く。trigger は、閉じたときにフォーカスを戻す項目 */
+  openImageSize: (trigger: HTMLElement) => void;
 }
 
 /** 表示倍率の表示に使う値 */
@@ -57,6 +59,8 @@ export class Toolbar {
   #zoomState: ZoomState | null = null;
   readonly #more: HTMLButtonElement;
   readonly #menuRedo: HTMLButtonElement;
+  readonly #imageSize: HTMLButtonElement;
+  readonly #menuImageSize: HTMLButtonElement;
   readonly #pen: HTMLButtonElement;
   readonly #eraser: HTMLButtonElement;
   readonly #color: HTMLInputElement;
@@ -133,9 +137,25 @@ export class Toolbar {
       );
     this.#zoomPopoverItems = zoomItems(null);
     this.#zoomMenuItems = zoomItems('menuitem');
+    this.#imageSize = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn icon-only image-size standard-only',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      [icon(ICONS.imageSize)],
+    );
+    this.#menuImageSize = h(
+      'button',
+      { type: 'button', class: 'btn', role: 'menuitem', 'aria-haspopup': 'dialog' },
+      [icon(ICONS.imageSize), h('span')],
+    );
     this.moreMenu = h('div', { class: 'popup menu', role: 'menu', tabindex: -1, hidden: true }, [
       this.#menuRedo,
       ...this.#zoomMenuItems.values(),
+      this.#menuImageSize,
     ]);
     this.#zoomButton = h(
       'button',
@@ -170,6 +190,7 @@ export class Toolbar {
       this.#undo,
       this.#redo,
       this.#zoomButton,
+      this.#imageSize,
       this.layersButton,
       this.#more,
     ]);
@@ -221,6 +242,13 @@ export class Toolbar {
     );
     // ポップオーバーは、続けて拡大・縮小できるよう、項目を押しても閉じない
     for (const [action, el] of this.#zoomPopoverItems) on(el, 'click', () => ctx.zoom(action));
+    on(this.#imageSize, 'click', () => ctx.openImageSize(this.#imageSize));
+    on(this.#menuImageSize, 'click', () => {
+      // メニューを閉じて「その他」のボタンにフォーカスを戻してから開く。ダイアログを閉じたときに、
+      // フォーカスを(非表示になった)メニューの項目ではなく、「その他」のボタンに戻すため
+      ctx.popups.close();
+      ctx.openImageSize(this.#more);
+    });
     for (const [action, el] of this.#zoomMenuItems) {
       on(el, 'click', () => {
         ctx.zoom(action);
@@ -244,6 +272,8 @@ export class Toolbar {
     label(this.#redo, 'redo');
     label(this.layersButton, 'layers');
     label(this.#more, 'more');
+    label(this.#imageSize, 'imageSize');
+    find(this.#menuImageSize, 'span').textContent = t('imageSize');
     this.moreMenu.setAttribute('aria-label', t('more'));
     find(this.#menuRedo, 'span').textContent = t('redo');
     this.zoomPopover.setAttribute('aria-label', t('zoom'));
@@ -303,6 +333,8 @@ export class Toolbar {
     this.#undo.disabled = readOnly || !p.canUndo();
     this.#redo.disabled = readOnly || !p.canRedo();
     this.#menuRedo.disabled = this.#redo.disabled;
+    this.#imageSize.disabled = readOnly;
+    this.#menuImageSize.disabled = readOnly;
     // Tab で止まる項目が無効になった場合は、別の項目に移す
     this.updateRoving();
   }

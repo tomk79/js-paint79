@@ -1,0 +1,300 @@
+// Paint79Editor の画像サイズのダイアログ(docs/specs/editor.md の「画像サイズ」)
+import { expect, test, type Page } from '@playwright/test';
+import { COMPACT, resizeContainer, setupEditor, STANDARD } from './helpers/editor';
+import { expectColor, pixel, WHITE, type RGBA } from './helpers/paint';
+
+const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'ツールバー' });
+const openButton = (page: Page) => toolbar(page).getByRole('button', { name: '画像サイズ' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: '画像サイズ' });
+const widthInput = (page: Page) => dialog(page).getByRole('spinbutton', { name: '幅' });
+const heightInput = (page: Page) => dialog(page).getByRole('spinbutton', { name: '高さ' });
+const keepAspect = (page: Page) => dialog(page).getByRole('checkbox', { name: '縦横比を保つ' });
+const method = (page: Page, name: '拡大・縮小' | '余白を足す・端を切る') =>
+  dialog(page).getByRole('radio', { name });
+const interpolation = (page: Page) => dialog(page).getByRole('combobox', { name: '補間' });
+const anchor = (page: Page, name: string) =>
+  dialog(page)
+    .getByRole('radiogroup', { name: '基準点' })
+    .getByRole('radio', { name, exact: true });
+const okButton = (page: Page) => dialog(page).getByRole('button', { name: '決定' });
+const cancelButton = (page: Page) => dialog(page).getByRole('button', { name: 'キャンセル' });
+const size = (page: Page) => page.evaluate(() => window.paint79.getSize());
+
+/** 元の画像の (x, y) の色。列ごと・行ごとに異なる色にして、どの画素が写されたかを判別できるようにする */
+const patternAt = (x: number, y: number): RGBA => [x * 20, y * 20, 0, 255];
+
+/** アクティブレイヤーに、patternAt() の模様を描く(キャンバスと同じ大きさ) */
+async function fillPattern(page: Page) {
+  await page.evaluate(async () => {
+    const p = window.paint79;
+    const { width: w, height: h } = p.getSize();
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const image = new ImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) image.data.set([x * 20, y * 20, 0, 255], (y * w + x) * 4);
+    }
+    c.getContext('2d')!.putImageData(image, 0, 0);
+    await p.loadImage(await createImageBitmap(c), { layerId: p.getActiveLayerId() });
+  });
+}
+
+test.describe('開閉', () => {
+  test.beforeEach(async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+  });
+
+  test('ツールバーのボタンで、モーダルなダイアログを開く', async ({ page }) => {
+    await expect(openButton(page)).toHaveAttribute('aria-haspopup', 'dialog');
+    await openButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toHaveAttribute('aria-modal', 'true');
+    await expect(widthInput(page)).toBeFocused();
+  });
+
+  test('キャンセルで、変更せずに閉じ、開いた項目にフォーカスを戻す', async ({ page }) => {
+    await openButton(page).click();
+    await widthInput(page).fill('200');
+    await cancelButton(page).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(openButton(page)).toBeFocused();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+
+  test('Esc キーで、キャンセルとして閉じる(入力欄にフォーカスがある場合も)', async ({ page }) => {
+    await openButton(page).click();
+    await widthInput(page).fill('200');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(openButton(page)).toBeFocused();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+
+  test('ダイアログの外を押すと、キャンセルとして閉じる。ストロークは開始しない', async ({
+    page,
+  }) => {
+    await openButton(page).click();
+    await widthInput(page).fill('200');
+    const area = await page.getByRole('group', { name: '描画エリア' }).boundingBox();
+    await page.mouse.click(area!.x + 10, area!.y + 10);
+    await expect(dialog(page)).toBeHidden();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
+  });
+
+  test('フォーカスをダイアログの中に閉じ込める', async ({ page }) => {
+    await openButton(page).click();
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press(i % 3 === 0 ? 'Shift+Tab' : 'Tab');
+      const inside = await page.evaluate(() => {
+        const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
+        return !!root.activeElement?.closest('[role="dialog"]');
+      });
+      expect(inside).toBe(true);
+    }
+  });
+
+  test('レイアウトが切り替わると、キャンセルとして閉じる', async ({ page }) => {
+    await openButton(page).click();
+    await resizeContainer(page, COMPACT);
+    await expect(dialog(page)).toBeHidden();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+});
+
+test.describe('項目', () => {
+  test.beforeEach(async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    await openButton(page).click();
+  });
+
+  test('開いたときの値', async ({ page }) => {
+    await expect(dialog(page)).toContainText('現在のサイズ: 400 × 300 px');
+    await expect(widthInput(page)).toHaveValue('400');
+    await expect(heightInput(page)).toHaveValue('300');
+    await expect(keepAspect(page)).toBeChecked();
+    await expect(method(page, '拡大・縮小')).toBeChecked();
+    await expect(interpolation(page)).toHaveValue('smooth');
+    await expect(interpolation(page)).toBeEnabled();
+    await expect(anchor(page, '中央')).toBeChecked();
+    // 基準点は「余白を足す・端を切る」の場合だけ有効
+    await expect(anchor(page, '中央')).toBeDisabled();
+  });
+
+  test('方法に応じて、補間と基準点の有効・無効を切り替える', async ({ page }) => {
+    await method(page, '余白を足す・端を切る').check();
+    await expect(interpolation(page)).toBeDisabled();
+    await expect(anchor(page, '左上')).toBeEnabled();
+    await method(page, '拡大・縮小').check();
+    await expect(interpolation(page)).toBeEnabled();
+    await expect(anchor(page, '左上')).toBeDisabled();
+  });
+
+  test('縦横比を保つ: 一方を変えると、もう一方を現在のキャンバスの縦横比に合わせる', async ({
+    page,
+  }) => {
+    await widthInput(page).fill('200');
+    await expect(heightInput(page)).toHaveValue('150');
+    await heightInput(page).fill('600');
+    await expect(widthInput(page)).toHaveValue('800');
+  });
+
+  test('縦横比を保つをオフにすると連動しない。オンに戻すと、幅に合わせて高さを変える', async ({
+    page,
+  }) => {
+    await keepAspect(page).uncheck();
+    await widthInput(page).fill('200');
+    await expect(heightInput(page)).toHaveValue('300');
+    await keepAspect(page).check();
+    await expect(heightInput(page)).toHaveValue('150');
+  });
+
+  test('幅・高さが正しい値でない間は、もう一方を変えない', async ({ page }) => {
+    await widthInput(page).fill('');
+    await expect(heightInput(page)).toHaveValue('300');
+  });
+
+  test('開くたびに、開いたときの値に戻す', async ({ page }) => {
+    await keepAspect(page).uncheck();
+    await widthInput(page).fill('123');
+    await method(page, '余白を足す・端を切る').check();
+    await anchor(page, '右下').check();
+    await cancelButton(page).click();
+    await openButton(page).click();
+    await expect(widthInput(page)).toHaveValue('400');
+    await expect(keepAspect(page)).toBeChecked();
+    await expect(method(page, '拡大・縮小')).toBeChecked();
+    await expect(anchor(page, '中央')).toBeChecked();
+  });
+
+  test('開いている間に API でキャンバスサイズが変わったら、現在のサイズの表示を更新する', async ({
+    page,
+  }) => {
+    await widthInput(page).fill('200');
+    await page.evaluate(() => window.paint79.resize(100, 50));
+    await expect(dialog(page)).toContainText('現在のサイズ: 100 × 50 px');
+    // 入力中の値は変えない
+    await expect(widthInput(page)).toHaveValue('200');
+    // 縦横比の計算には新しい大きさを使う
+    await widthInput(page).fill('300');
+    await expect(heightInput(page)).toHaveValue('150');
+  });
+
+  test('基準点の並びは、UI を左右反転する言語でも反転しない', async ({ page }) => {
+    await page.evaluate(() => window.editor.setLocale('ar'));
+    // ダイアログの名前も ar の文言になるため、名前で探さない
+    const box = async (name: string) =>
+      page.getByRole('dialog').getByRole('radio', { name, exact: true }).boundingBox();
+    // ar の「左上」「右上」
+    const topLeft = await box('أعلى اليسار');
+    const topRight = await box('أعلى اليمين');
+    expect(topLeft!.x).toBeLessThan(topRight!.x);
+  });
+});
+
+test.describe('決定', () => {
+  test('拡大・縮小(ドット): resize() を呼び出して閉じる', async ({ page }) => {
+    await setupEditor(page, { width: 10, height: 10 }, STANDARD);
+    await fillPattern(page);
+    await openButton(page).click();
+    await interpolation(page).selectOption('nearest');
+    await widthInput(page).fill('20');
+    await expect(heightInput(page)).toHaveValue('20');
+    await okButton(page).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(openButton(page)).toBeFocused();
+    expect(await size(page)).toEqual({ width: 20, height: 20 });
+    expectColor(await pixel(page, 6, 14), patternAt(3, 7), 0);
+    expectColor(await pixel(page, 7, 15), patternAt(3, 7), 0);
+    // 1 つの履歴になる
+    await page.evaluate(() => window.paint79.undo());
+    expect(await size(page)).toEqual({ width: 10, height: 10 });
+  });
+
+  test('余白を足す・端を切る: 選んだ基準点で、resize() を呼び出す', async ({ page }) => {
+    await setupEditor(page, { width: 10, height: 10 }, STANDARD);
+    await fillPattern(page);
+    await openButton(page).click();
+    await method(page, '余白を足す・端を切る').check();
+    await anchor(page, '右下').check();
+    await keepAspect(page).uncheck();
+    await widthInput(page).fill('15');
+    await heightInput(page).fill('12');
+    await okButton(page).click();
+    expect(await size(page)).toEqual({ width: 15, height: 12 });
+    expectColor(await pixel(page, 5, 2), patternAt(0, 0), 0);
+    expectColor(await pixel(page, 4, 2), WHITE, 0);
+  });
+
+  test('入力欄で Enter キーを押すと決定する', async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    await openButton(page).click();
+    await widthInput(page).fill('200');
+    await widthInput(page).press('Enter');
+    await expect(dialog(page)).toBeHidden();
+    expect(await size(page)).toEqual({ width: 200, height: 150 });
+  });
+
+  test('幅・高さが 1 以上の整数でない場合は、エラーを表示して閉じない', async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    await openButton(page).click();
+    await keepAspect(page).uncheck();
+    await widthInput(page).fill('0');
+    await okButton(page).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText('1 以上の整数を入力してください');
+    await expect(dialog(page)).toBeVisible();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+
+  test('画像が大きすぎる場合は、エラーを表示して閉じない', async ({ page }) => {
+    await setupEditor(page, { width: 100, height: 100 }, STANDARD);
+    await page.evaluate(() => window.paint79.addLayer());
+    await openButton(page).click();
+    // 16384 x 16384 のレイヤー 2 枚は上限を超える
+    await widthInput(page).fill('16384');
+    await okButton(page).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      '画像が大きすぎるため、変更できません',
+    );
+    await expect(dialog(page)).toBeVisible();
+    expect(await size(page)).toEqual({ width: 100, height: 100 });
+  });
+});
+
+test.describe('読み取り専用モード', () => {
+  test('ボタンを無効にする。開いている間に読み取り専用になったら、変更せずに閉じる', async ({
+    page,
+  }) => {
+    await setupEditor(page, { width: 400, height: 300 }, STANDARD);
+    await openButton(page).click();
+    await widthInput(page).fill('200');
+    await page.evaluate(() => window.paint79.setReadOnly(true));
+    await expect(dialog(page)).toBeHidden();
+    await expect(openButton(page)).toBeDisabled();
+    expect(await size(page)).toEqual({ width: 400, height: 300 });
+  });
+});
+
+test.describe('コンパクトレイアウト', () => {
+  test('「その他」メニューから開き、閉じると「その他」のボタンにフォーカスを戻す', async ({
+    page,
+  }) => {
+    await setupEditor(page, { width: 400, height: 300 }, COMPACT);
+    await expect(openButton(page)).toBeHidden();
+    const more = toolbar(page).getByRole('button', { name: 'その他' });
+    await more.click();
+    await page.getByRole('menuitem', { name: '画像サイズ' }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.getByRole('menu')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(more).toBeFocused();
+  });
+
+  test('読み取り専用モードでは、メニューの項目を無効にする', async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300, readOnly: true }, COMPACT);
+    await toolbar(page).getByRole('button', { name: 'その他' }).click();
+    await expect(page.getByRole('menuitem', { name: '画像サイズ' })).toBeDisabled();
+  });
+});

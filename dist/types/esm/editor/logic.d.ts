@@ -102,3 +102,16 @@ export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 export declare function validateColorScheme(value: unknown, name?: string): ColorScheme;
 /** ツールバー内で矢印キー等を押したときに、フォーカスを移す項目のインデックス */
 export declare function nextToolbarIndex(current: number, count: number, key: string, rtl: boolean): number | null;
+/**
+ * 画像サイズのダイアログの幅・高さの入力。1 以上の整数でなければ null。
+ * Number() は '1e3' や前後の空白以外の表記も受け付けるため、ASCII の数字だけを許す
+ */
+export declare function parseSizeInput(text: string): number | null;
+/**
+ * 縦横比を保つ場合の、もう一方の値。比率は入力中の値ではなく現在のキャンバスサイズから求める
+ * (入力を繰り返しても、丸めの誤差が積み重ならないようにするため)
+ */
+export declare function aspectSize(changed: 'width' | 'height', value: number, current: {
+    width: number;
+    height: number;
+}): number;

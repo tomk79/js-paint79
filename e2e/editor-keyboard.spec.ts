@@ -127,6 +127,8 @@ test.describe('ツールバー', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(pen).toBeFocused();
     await page.keyboard.press('ArrowLeft'); // 先頭から末尾へ回り込む
+    await expect(toolbar(page).getByRole('button', { name: '画像サイズ' })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(toolbar(page).getByRole('button', { name: /^表示倍率/ })).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(toolbar(page).getByRole('button', { name: 'やり直す' })).toBeFocused();

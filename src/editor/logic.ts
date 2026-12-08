@@ -315,3 +315,28 @@ export function nextToolbarIndex(
   if (key === backward) return (current - 1 + count) % count;
   return null;
 }
+
+/**
+ * 画像サイズのダイアログの幅・高さの入力。1 以上の整数でなければ null。
+ * Number() は '1e3' や前後の空白以外の表記も受け付けるため、ASCII の数字だけを許す
+ */
+export function parseSizeInput(text: string): number | null {
+  const t = text.trim();
+  if (!/^[0-9]+$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isSafeInteger(n) && n >= 1 ? n : null;
+}
+
+/**
+ * 縦横比を保つ場合の、もう一方の値。比率は入力中の値ではなく現在のキャンバスサイズから求める
+ * (入力を繰り返しても、丸めの誤差が積み重ならないようにするため)
+ */
+export function aspectSize(
+  changed: 'width' | 'height',
+  value: number,
+  current: { width: number; height: number },
+): number {
+  const ratio =
+    changed === 'width' ? current.height / current.width : current.width / current.height;
+  return Math.max(1, Math.round(value * ratio));
+}

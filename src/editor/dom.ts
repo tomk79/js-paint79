@@ -58,6 +58,7 @@ export const ICONS = {
   zoomOut: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M7.5 10.5h6',
   zoomFit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   zoom100: 'M5 5h14v14H5zM9 9h6v6H9z',
+  imageSize: 'M4 12h8v8H4zM14 4h6v6M20 4l-8 8',
 } as const;
 
 /** 部品のイベントリスナーを登録する。エディタの destroy() で signal を中断すると、まとめて解除される */
