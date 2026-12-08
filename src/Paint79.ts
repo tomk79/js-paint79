@@ -584,6 +584,15 @@ export default class Paint79 {
     return this.#canvas;
   }
 
+  /**
+   * 描画中のストロークを、pointercancel と同じく取り消す。アプリケーションが 2 本指のピンチ等の
+   * ジェスチャーを扱う際に、1 本目の指で描き始めたストロークを取り消すために使う
+   */
+  cancelStroke(): boolean {
+    this.#alive();
+    return this.#cancelStroke();
+  }
+
   // ---- 保存・読み込み ----
 
   async exportPNG(options?: ExportPNGOptions): Promise<Blob> {
@@ -1222,12 +1231,13 @@ export default class Paint79 {
     if (this.#stroke && layers.includes(this.#stroke.layer)) this.#cancelStroke();
   }
 
-  /** 描画中のストロークを取り消す(履歴にもイベントにも残さない) */
-  #cancelStroke(): void {
+  /** 描画中のストロークを取り消す(履歴にもイベントにも残さない)。取り消した場合 true */
+  #cancelStroke(): boolean {
     const stroke = this.#stroke;
-    if (!stroke) return;
+    if (!stroke) return false;
     this.#stroke = null;
     restoreAll(stroke.layer.surface, stroke.backup);
     this.#render();
+    return true;
   }
 }

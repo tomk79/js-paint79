@@ -312,3 +312,64 @@ test.describe('pointerup の取りこぼし', () => {
     expectColor(await pixel(page, 75, 30), WHITE);
   });
 });
+
+test.describe('cancelStroke()', () => {
+  test('描画中のストロークを取り消して true を返す。履歴に記録せず、strokeend / change は発生しない', async ({
+    page,
+  }) => {
+    await strokeInProgress(page);
+    await recordEvents(page, ['strokeend', 'change', 'historychange']);
+    const r = await page.evaluate(() => window.paint79.cancelStroke());
+    expect(r).toBe(true);
+    expectColor(await pixel(page, 30, 70), WHITE);
+    expectColor(await pixel(page, 50, 30), BLACK);
+    // リドゥできる状態も変わらない(取り消したストロークは履歴に影響しない)
+    expect(await page.evaluate(() => window.paint79.canRedo())).toBe(true);
+    // 取り消したポインターの、その後の pointermove / pointerup は無視する
+    await continueStroke(page);
+    expectColor(await pixel(page, 70, 70), WHITE);
+    expect(await events(page)).toEqual([]);
+  });
+
+  test('描画中のストロークがなければ、何もせずに false を返す', async ({ page }) => {
+    await setup(page, { width: 100, height: 100, lineWidth: 6 });
+    await drawStroke(page, [
+      [10, 30],
+      [90, 30],
+    ]);
+    await recordEvents(page, ['strokeend', 'change', 'historychange']);
+    expect(await page.evaluate(() => window.paint79.cancelStroke())).toBe(false);
+    expectColor(await pixel(page, 50, 30), BLACK);
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(true);
+    expect(await events(page)).toEqual([]);
+  });
+
+  test('取り消した後は、次の pointerdown から新しいストロークを描ける', async ({ page }) => {
+    await strokeInProgress(page);
+    await page.evaluate(() => window.paint79.cancelStroke());
+    await drawStroke(page, [
+      [10, 50],
+      [90, 50],
+    ]);
+    expectColor(await pixel(page, 50, 50), BLACK);
+    expect((await events(page)).map((e) => e.name)).toEqual(['strokeend']);
+  });
+
+  test('読み取り専用モードでも呼び出せる。destroy() の後は Error', async ({ page }) => {
+    await strokeInProgress(page);
+    const r = await page.evaluate(() => {
+      const p = window.paint79;
+      p.setReadOnly(true);
+      const cancelled = p.cancelStroke();
+      p.destroy();
+      let error = '';
+      try {
+        p.cancelStroke();
+      } catch (e) {
+        error = (e as Error).constructor.name;
+      }
+      return { cancelled, error };
+    });
+    expect(r).toEqual({ cancelled: true, error: 'Error' });
+  });
+});

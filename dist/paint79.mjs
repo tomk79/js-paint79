@@ -14028,6 +14028,9 @@ var bn = class {
 	getCanvas() {
 		return this.#u(), this.#e;
 	}
+	cancelStroke() {
+		return this.#u(), this.#B();
+	}
 	async exportPNG(e) {
 		this.#u();
 		let t = e?.embedData === void 0 || Dt(e.embedData, "embedData"), n = this.#m(), r = {
@@ -14429,7 +14432,7 @@ var bn = class {
 	}
 	#B() {
 		let e = this.#c;
-		e && (this.#c = null, tn(e.layer.surface, e.backup), this.#g());
+		return e ? (this.#c = null, tn(e.layer.surface, e.backup), this.#g(), !0) : !1;
 	}
 };
 export { bn as default };

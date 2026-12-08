@@ -36,6 +36,11 @@ export default class Paint79 {
     setBackground(color: string | null): void;
     getBackground(): string | null;
     getCanvas(): HTMLCanvasElement;
+    /**
+     * 描画中のストロークを、pointercancel と同じく取り消す。アプリケーションが 2 本指のピンチ等の
+     * ジェスチャーを扱う際に、1 本目の指で描き始めたストロークを取り消すために使う
+     */
+    cancelStroke(): boolean;
     exportPNG(options?: ExportPNGOptions): Promise<Blob>;
     exportPSD(): Promise<Blob>;
     open(source: ImageSource, options?: OpenOptions): Promise<OpenResult>;
