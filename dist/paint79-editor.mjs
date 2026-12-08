@@ -1562,8 +1562,7 @@ var te = class {
 			this.#E = {
 				id: e.pointerId,
 				x: e.clientX,
-				y: e.clientY,
-				view: this.#g
+				y: e.clientY
 			}, this.#n.dataset.panning = "";
 		}
 	}
@@ -1574,12 +1573,13 @@ var te = class {
 			this.#F(e);
 			return;
 		}
-		if (this.#b) return;
-		let n = t.view;
+		let n = e.clientX - t.x, r = e.clientY - t.y;
+		if (t.x = e.clientX, t.y = e.clientY, this.#b) return;
+		let i = this.#g;
 		this.#q({
-			scale: n.scale,
-			x: n.x + e.clientX - t.x,
-			y: n.y + e.clientY - t.y
+			scale: i.scale,
+			x: i.x + n,
+			y: i.y + r
 		});
 	}
 	#F(e) {

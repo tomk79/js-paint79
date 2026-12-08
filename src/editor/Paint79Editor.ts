@@ -119,8 +119,11 @@ export default class Paint79Editor {
   #touchLocked = false;
   /** Space を押している間(ドラッグで表示位置を移動する) */
   #hand = false;
-  /** Space を押しながらのドラッグ。開始時のポインターの位置(クライアント座標)と表示 */
-  #pan: { id: number; x: number; y: number; view: View } | null = null;
+  /**
+   * Space を押しながらのドラッグ。直前のポインターの位置(クライアント座標)。
+   * 移動量を現在の表示に加えるため、ドラッグの途中でほかの操作により表示が変わっても、それを保つ
+   */
+  #pan: { id: number; x: number; y: number } | null = null;
   /**
    * Safari のトラックパッドのピンチ(ジェスチャーのイベント)。基準にする表示倍率と、その時点の
    * イベントの scale(gesturestart からの累積の倍率)。ignored のジェスチャーは、終わるまで拡縮に使わない
@@ -450,7 +453,7 @@ export default class Paint79Editor {
     } catch {
       // 合成イベント等で、ポインターが存在しない場合は捕捉しない
     }
-    this.#pan = { id: e.pointerId, x: e.clientX, y: e.clientY, view: this.#view };
+    this.#pan = { id: e.pointerId, x: e.clientX, y: e.clientY };
     this.#area.dataset.panning = '';
   }
 
@@ -463,9 +466,13 @@ export default class Paint79Editor {
       this.#onPanUp(e);
       return;
     }
+    const dx = e.clientX - pan.x;
+    const dy = e.clientY - pan.y;
+    pan.x = e.clientX;
+    pan.y = e.clientY;
     if (this.#stroke) return;
-    const v = pan.view;
-    this.#setView({ scale: v.scale, x: v.x + e.clientX - pan.x, y: v.y + e.clientY - pan.y });
+    const v = this.#view;
+    this.#setView({ scale: v.scale, x: v.x + dx, y: v.y + dy });
   }
 
   #onPanUp(e: PointerEvent): void {

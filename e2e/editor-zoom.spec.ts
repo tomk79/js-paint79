@@ -1037,6 +1037,22 @@ test.describe('Space を押しながらドラッグ', () => {
     await page.keyboard.up('Space');
   });
 
+  test('ドラッグの途中で拡大・縮小しても、その後の移動で表示倍率を戻さない', async ({ page }) => {
+    await page.keyboard.down('Space');
+    await point(page, 'pointerdown', 1, 200, 200, 'mouse');
+    await point(page, 'pointermove', 1, 190, 200, 'mouse');
+    await page.keyboard.press('ControlOrMeta+='); // 200% → 300%
+    const zoomed = await view(page);
+    expect(zoomed.scale).toBeCloseTo(3, 3);
+    await point(page, 'pointermove', 1, 180, 195, 'mouse');
+    const after = await view(page);
+    expect(after.scale).toBeCloseTo(3, 3);
+    expect(after.x).toBeCloseTo(zoomed.x - 10, 0);
+    expect(after.y).toBeCloseTo(zoomed.y - 5, 0);
+    await point(page, 'pointerup', 1, 180, 195, 'mouse');
+    await page.keyboard.up('Space');
+  });
+
   test('Space の既定の動作(ページのスクロール)を抑止する', async ({ page }) => {
     await page.evaluate(() => {
       const w = window as unknown as { __prevented: boolean[] };
