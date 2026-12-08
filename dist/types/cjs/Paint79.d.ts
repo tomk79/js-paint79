@@ -33,6 +33,11 @@ export default class Paint79 {
     clearHistory(): void;
     clear(): void;
     resize(width: number, height: number): void;
+    /** 現在のキャンバスサイズ(ピクセル数) */
+    getSize(): {
+        width: number;
+        height: number;
+    };
     setBackground(color: string | null): void;
     getBackground(): string | null;
     getCanvas(): HTMLCanvasElement;

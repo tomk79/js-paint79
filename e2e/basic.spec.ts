@@ -319,3 +319,46 @@ test.describe('色の検証', () => {
     });
   });
 });
+
+test.describe('getSize', () => {
+  test('現在のキャンバスサイズをピクセル数で返す(pixelRatio によらない)', async ({ page }) => {
+    await setup(page, { width: 120, height: 80, pixelRatio: 2 });
+    expect(await page.evaluate(() => window.paint79.getSize())).toEqual({ width: 120, height: 80 });
+  });
+
+  test('resize()、open()、アンドゥ・リドゥの後の大きさを返す', async ({ page }) => {
+    await setup(page, { width: 120, height: 80 });
+    const sizes = await page.evaluate(async () => {
+      const p = window.paint79;
+      const out = [];
+      p.resize(200, 50);
+      out.push(p.getSize());
+      p.undo();
+      out.push(p.getSize());
+      p.redo();
+      out.push(p.getSize());
+      const c = document.createElement('canvas');
+      c.width = 30;
+      c.height = 20;
+      await p.open(await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png')));
+      out.push(p.getSize());
+      return out;
+    });
+    expect(sizes).toEqual([
+      { width: 200, height: 50 },
+      { width: 120, height: 80 },
+      { width: 200, height: 50 },
+      { width: 30, height: 20 },
+    ]);
+  });
+
+  test('返したオブジェクトを変更しても、キャンバスサイズは変わらない', async ({ page }) => {
+    await setup(page, { width: 120, height: 80 });
+    const size = await page.evaluate(() => {
+      const s = window.paint79.getSize();
+      s.width = 1;
+      return window.paint79.getSize();
+    });
+    expect(size).toEqual({ width: 120, height: 80 });
+  });
+});

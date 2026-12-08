@@ -19,11 +19,12 @@ const options: Paint79Options = { width: 100 };
 const paint79: Paint79 = new Paint79(document.body, options);
 paint79.setColor('#ff0000');
 const layers: LayerInfo[] = paint79.getLayers();
+const size: { width: number; height: number } = paint79.getSize();
 const hasData: Promise<boolean> = Paint79.hasData(new Blob());
 paint79.on('layerchange', (event: Paint79EventMap['layerchange']) => event.activeLayerId);
 // @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる
 paint79.setColor(1);
-export { layers, hasData };
+export { layers, size, hasData };
 `;
 
 // CommonJS で書いた利用者のコード。require() はクラスそのものを返し、型はその名前空間から参照する
@@ -33,11 +34,12 @@ const options: Paint79.Paint79Options = { width: 100 };
 const paint79: Paint79 = new Paint79(document.body, options);
 paint79.setColor('#ff0000');
 const layers: Paint79.LayerInfo[] = paint79.getLayers();
+const size: { width: number; height: number } = paint79.getSize();
 const hasData: Promise<boolean> = Paint79.hasData(new Blob());
 paint79.on('layerchange', (event: Paint79.Paint79EventMap['layerchange']) => event.activeLayerId);
 // @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる
 paint79.setColor(1);
-export = { layers, hasData };
+export = { layers, size, hasData };
 `;
 
 // Paint79Editor(@tomk79/paint79/editor)を ESM で使うコード

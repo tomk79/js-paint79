@@ -14022,6 +14022,12 @@ var xn = class {
 		};
 		s(a, o), this.#x(() => s(r, i), () => s(a, o), !1);
 	}
+	getSize() {
+		return this.#u(), {
+			width: this.#t.width,
+			height: this.#t.height
+		};
+	}
 	setBackground(e) {
 		this.#u();
 		let t = Pt(e);

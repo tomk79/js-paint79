@@ -1682,7 +1682,7 @@ var te = class {
 	}
 	#W() {
 		try {
-			return this.#o.getCanvas();
+			return this.#o.getSize();
 		} catch {
 			return null;
 		}
@@ -1697,8 +1697,8 @@ var te = class {
 		let e = this.#W();
 		if (!e) return;
 		let t = {
-			width: parseFloat(e.style.width),
-			height: parseFloat(e.style.height)
+			width: e.width / this.#h,
+			height: e.height / this.#h
 		}, n = this.#G(), r = this.#v;
 		if (r && r.width === t.width && r.height === t.height || (this.#_ = !0), this.#_) this.#g = S(n, t);
 		else {

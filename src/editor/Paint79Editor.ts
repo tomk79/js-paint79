@@ -638,9 +638,10 @@ export default class Paint79Editor {
   }
 
   /** 内部の Paint79 の canvas。内部の Paint79 が直接 destroy() されている場合は null */
-  #canvas(): HTMLCanvasElement | null {
+  /** 内部の Paint79 のキャンバスサイズ。内部の Paint79 が直接 destroy() されていた場合は null */
+  #canvasPixels(): Size | null {
     try {
-      return this.#paint79.getCanvas();
+      return this.#paint79.getSize();
     } catch {
       return null;
     }
@@ -656,9 +657,13 @@ export default class Paint79Editor {
    * 表示倍率を保ち、描画エリアの中央に表示していた点を中央に保つ
    */
   #layoutView(): void {
-    const canvas = this.#canvas();
-    if (!canvas) return;
-    const size = { width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) };
+    const pixels = this.#canvasPixels();
+    if (!pixels) return;
+    // 表示倍率 100% の大きさ(キャンバスサイズ ÷ pixelRatio。docs/specs/editor.md の「表示倍率」)
+    const size = {
+      width: pixels.width / this.#pixelRatio,
+      height: pixels.height / this.#pixelRatio,
+    };
     const area = this.#areaRect();
     const prev = this.#canvasSize;
     if (!prev || prev.width !== size.width || prev.height !== size.height) this.#fitted = true;

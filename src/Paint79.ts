@@ -558,6 +558,12 @@ export default class Paint79 {
     );
   }
 
+  /** 現在のキャンバスサイズ(ピクセル数) */
+  getSize(): { width: number; height: number } {
+    this.#alive();
+    return { width: this.#opts.width, height: this.#opts.height };
+  }
+
   setBackground(color: string | null): void {
     this.#alive();
     const next = validateBackground(color);
