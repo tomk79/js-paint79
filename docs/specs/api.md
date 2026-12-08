@@ -105,6 +105,7 @@ new Paint79(container, options);
 | `setBackground(color)` | `void` | 背景色を変更する。`null` で透明(アンドゥ可能) |
 | `getBackground()` | `string \| null` | 現在の背景色を返す |
 | `getCanvas()` | `HTMLCanvasElement` | 画面表示用の canvas 要素を返す |
+| `cancelStroke()` | `boolean` | 描画中のストロークを取り消す。取り消すストロークがあった場合 `true`(詳細は後述) |
 
 ### 保存・読み込み
 
@@ -239,6 +240,10 @@ paint79.on('layerchange', (event) => {
 - **パームリジェクション**: `palmRejection` が `true` の場合、そのインスタンスでペン入力を一度でも検出した後は、タッチ入力を無視します。タッチによるストロークの描画中にペン入力を検出した場合は、そのタッチのストロークを取り消し、ペンのストロークを開始します
 - ポインターを動かさずに離した場合は、点を 1 つ描画します
 - `pointercancel` によって中断されたストロークは取り消され、履歴にも記録されません。この場合 `strokeend` と `change` は発生しません
+- **`cancelStroke()`**: 描画中のストロークを、`pointercancel` を受けた場合と同じく取り消します。アプリケーションが独自の UI でジェスチャー(2 本の指でのピンチ等)を扱う際に、1 本目の指で描き始めたストロークを取り消すために使います
+  - 取り消すストロークがあった場合は `true`、なかった場合は何もせずに `false` を返します
+  - 取り消したストロークのポインターの、その後の `pointermove` / `pointerup` は無視します。新しいストロークは、次の `pointerdown` から開始します
+  - 読み取り専用モードでも呼び出せます
 - ストロークの描画中に、そのストロークに影響する次の API が呼び出された場合も、描画中のストロークは同様に取り消されます。操作はストロークを取り消した状態に対して適用されます
   - `undo()`、`redo()`、`open()`、`resize()`、`clear()`
   - 描画中のレイヤーを対象とする `clearLayer()`、`removeLayer()`、`duplicateLayer()`、`loadImage({ layerId })`
