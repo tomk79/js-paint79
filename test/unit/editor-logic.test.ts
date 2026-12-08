@@ -469,6 +469,12 @@ describe('画像サイズのダイアログ(docs/specs/editor.md の「画像サ
     expect(aspectSize('width', 1001, current)).toBe(751);
   });
 
+  test('aspectSize: 比率の浮動小数点の誤差で、ちょうど .5 の値を切り捨てない', () => {
+    // round(15 × 49 ÷ 6) = round(122.5) = 123。15 × (49 ÷ 6) は 122.49999999999999 になる
+    expect(aspectSize('width', 15, { width: 6, height: 49 })).toBe(123);
+    expect(aspectSize('height', 15, { width: 49, height: 6 })).toBe(123);
+  });
+
   test('aspectSize: 1 未満にはしない', () => {
     expect(aspectSize('width', 1, { width: 1000, height: 10 })).toBe(1);
     expect(aspectSize('height', 1, { width: 10, height: 1000 })).toBe(1);

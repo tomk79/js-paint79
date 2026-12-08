@@ -336,7 +336,9 @@ export function aspectSize(
   value: number,
   current: { width: number; height: number },
 ): number {
-  const ratio =
-    changed === 'width' ? current.height / current.width : current.width / current.height;
-  return Math.max(1, Math.round(value * ratio));
+  const [other, base] =
+    changed === 'width' ? [current.height, current.width] : [current.width, current.height];
+  // 比率を先に求めると、浮動小数点の誤差でちょうど .5 の値が切り捨てられることがあるため、
+  // 整数どうしを掛けてから割る
+  return Math.max(1, Math.round((value * other) / base));
 }

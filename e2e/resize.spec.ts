@@ -238,6 +238,31 @@ test.describe('履歴・検証', () => {
     expectColor(await pixel(page, 5, 5), BLACK);
   });
 
+  test('nearest でも、canvas を作成できない大きさは、画素を計算する前に Error にする', async ({
+    page,
+  }) => {
+    await setup(page, { width: 10, height: 10 });
+    await fillPattern(page, 10, 10);
+    const r = await page.evaluate(() => {
+      const p = window.paint79;
+      let name = 'no error';
+      const start = performance.now();
+      try {
+        // レイヤーが 1 枚なら上限以内だが、この大きさの canvas は作成できない。
+        // 画素を先に計算すると、出力の配列(1 GiB)の確保と 2 億回を超えるループで長く止まる
+        p.resize(268435456, 1, { mode: 'scale', interpolation: 'nearest' });
+      } catch (e) {
+        name = (e as Error).name;
+      }
+      return { name, elapsed: performance.now() - start, canUndo: p.canUndo(), size: p.getSize() };
+    });
+    expect(r).toMatchObject({ name: 'Error', canUndo: true, size: { width: 10, height: 10 } });
+    // 画素の計算はタブを止めるほど重いため、計算しないことを所要時間で確かめる
+    // (先に計算すると、どのエンジンでも 500ms を超える。計算しなければ数ミリ秒で終わる)
+    expect(r.elapsed).toBeLessThan(200);
+    expectColor(await pixel(page, 9, 9), patternAt(9, 9), 0);
+  });
+
   test('レイヤー画像のピクセル数の合計が上限を超える場合は RangeError で、状態を変更しない', async ({
     page,
   }) => {

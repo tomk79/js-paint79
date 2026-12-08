@@ -261,13 +261,15 @@ function resizedSurface(
       return drawableSurface(width, height, (ctx) => ctx.drawImage(source, offset.x, offset.y));
     }
     if (options.interpolation === 'nearest') {
-      const pixels = context(source).getImageData(0, 0, source.width, source.height).data;
-      // 巨大な大きさでは、画素の配列を確保できずに RangeError になる。上限を超えた場合の
-      // RangeError と区別できるよう、canvas を作成できない場合と同じ Error にする
-      const data = resampleNearest(pixels, source.width, source.height, width, height);
-      return drawableSurface(width, height, (ctx) =>
-        ctx.putImageData(new ImageData(data, width, height), 0, 0),
-      );
+      // 画素の計算は、出力の大きさに比例してメモリと時間を使うため、canvas を作成・描画できることを
+      // 確かめた後(drawableSurface が draw を呼ぶ時点)に行う
+      return drawableSurface(width, height, (ctx) => {
+        const pixels = context(source).getImageData(0, 0, source.width, source.height).data;
+        // 巨大な大きさでは、画素の配列を確保できずに RangeError になる。上限を超えた場合の
+        // RangeError と区別できるよう、canvas を作成できない場合と同じ Error にする
+        const data = resampleNearest(pixels, source.width, source.height, width, height);
+        ctx.putImageData(new ImageData(data, width, height), 0, 0);
+      });
     }
     return drawableSurface(width, height, (ctx) => {
       ctx.imageSmoothingEnabled = true;

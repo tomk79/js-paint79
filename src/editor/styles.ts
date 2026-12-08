@@ -582,12 +582,21 @@ select {
   direction: ltr;
 }
 
+.anchor-cell {
+  display: flex;
+  cursor: pointer;
+}
+
 .anchor-grid input {
   width: 18px;
   height: 18px;
   margin: auto;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.anchor-cell:has(input:disabled) {
+  cursor: default;
 }
 
 .anchor-grid input:disabled,

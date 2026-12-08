@@ -78,9 +78,12 @@ export class ImageSizeDialog {
         h('input', { type: 'radio', name: 'anchor', value: anchor }),
       ]),
     );
-    this.#anchorGroup = h('div', { class: 'anchor-grid', role: 'radiogroup' }, [
-      ...this.#anchors.values(),
-    ]);
+    // ラジオボタンの円だけでなく、44 x 44 のマス全体を押せるように、マスを label にする
+    this.#anchorGroup = h(
+      'div',
+      { class: 'anchor-grid', role: 'radiogroup' },
+      [...this.#anchors.values()].map((input) => h('label', { class: 'anchor-cell' }, [input])),
+    );
     this.#error = h('p', { class: 'dialog-error', role: 'alert', hidden: true });
 
     this.#form = h('form', { class: 'dialog-form', novalidate: true }, [

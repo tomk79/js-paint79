@@ -237,6 +237,19 @@ test.describe('項目', () => {
     const topRight = await box('أعلى اليمين');
     expect(topLeft!.x).toBeLessThan(topRight!.x);
   });
+
+  test('基準点は、44 x 44 CSS ピクセルのマス全体を押して選べる', async ({ page }) => {
+    await method(page, '余白を足す・端を切る').check();
+    const group = await dialog(page).getByRole('radiogroup', { name: '基準点' }).boundingBox();
+    expect(group!.width).toBeGreaterThanOrEqual(44 * 3);
+    expect(group!.height).toBeGreaterThanOrEqual(44 * 3);
+    // 右下のマスの、左上の隅の近く(ラジオボタンの円の外)を押す
+    await page.mouse.click(group!.x + 44 * 2 + 3, group!.y + 44 * 2 + 3);
+    await expect(anchor(page, '右下')).toBeChecked();
+    // 左上のマスの、右下の隅の近く
+    await page.mouse.click(group!.x + 44 - 3, group!.y + 44 - 3);
+    await expect(anchor(page, '左上')).toBeChecked();
+  });
 });
 
 test.describe('決定', () => {

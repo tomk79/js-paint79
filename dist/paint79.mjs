@@ -13907,11 +13907,10 @@ function kn(e, t, n) {
 			let a = Xt(e, t, n.anchor);
 			return Dn(r, i, (t) => t.drawImage(e, a.x, a.y));
 		}
-		if (n.interpolation === "nearest") {
-			let t = on(e).getImageData(0, 0, e.width, e.height).data, n = Qt(t, e.width, e.height, r, i);
-			return Dn(r, i, (e) => e.putImageData(new ImageData(n, r, i), 0, 0));
-		}
-		return Dn(r, i, (t) => {
+		return n.interpolation === "nearest" ? Dn(r, i, (t) => {
+			let n = on(e).getImageData(0, 0, e.width, e.height).data, a = Qt(n, e.width, e.height, r, i);
+			t.putImageData(new ImageData(a, r, i), 0, 0);
+		}) : Dn(r, i, (t) => {
 			t.imageSmoothingEnabled = !0, t.imageSmoothingQuality = "high", t.drawImage(e, 0, 0, r, i);
 		});
 	} catch (e) {
