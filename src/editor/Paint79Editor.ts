@@ -87,6 +87,11 @@ export default class Paint79Editor {
   #locale: Locale;
   #colorScheme: ColorScheme;
   #destroyed = false;
+  /**
+   * 内部の Paint79 の pixelRatio(ドット表示の判定に使う)。canvas の実ピクセル数は丸められて
+   * いるため、そこから求めると指定した値と一致しない場合がある
+   */
+  #pixelRatio = 1;
   /** 描画エリアでのキャンバスの表示 */
   #view: View = { scale: 1, x: 0, y: 0 };
   /** 画面に合わせた表示か(docs/specs/editor.md の「画面に合わせる」) */
@@ -183,6 +188,11 @@ export default class Paint79Editor {
       this.#host.remove();
       throw e;
     }
+
+    // Paint79 と同じ規則で決める(コンストラクタで検証済み)
+    const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 0;
+    this.#pixelRatio =
+      paintOptions.pixelRatio !== undefined ? paintOptions.pixelRatio : dpr > 0 ? dpr : 1;
 
     this.#applyLocale();
     this.#bind();
@@ -309,7 +319,8 @@ export default class Paint79Editor {
     // ポインターのイベントを Paint79 に渡さない
     listen(this.#area, 'pointerdown', (e) => this.#onPanDown(e), true);
     listen(this.#area, 'pointermove', (e) => this.#onPanMove(e), true);
-    for (const type of ['pointerup', 'pointercancel'] as const) {
+    // 捕捉を失った場合も、pointerup を取りこぼしたものとしてドラッグを終える
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       listen(this.#area, type, (e) => this.#onPanUp(e), true);
     }
     listen(this.#area, 'pointerdown', (e) => this.#onTouchDown(e), true);
@@ -328,6 +339,13 @@ export default class Paint79Editor {
       if (e.key === ' ') this.#setHand(false);
     });
     listen(this.#area, 'focusout', () => this.#setHand(false));
+    // ウィンドウの外で Space を離した場合は keyup を受け取れないため、フォーカスを失ったら離したとみなす
+    const win = this.#host.ownerDocument.defaultView;
+    if (win) {
+      const onBlur = () => this.#setHand(false);
+      win.addEventListener('blur', onBlur);
+      this.#unbind.push(() => win.removeEventListener('blur', onBlur));
+    }
     // ホイールの既定の動作(ページの拡大・スクロール)を抑止するため、passive にしない
     const onWheel = (e: WheelEvent) => this.#onWheel(e);
     this.#area.addEventListener('wheel', onWheel, { passive: false });
@@ -424,6 +442,8 @@ export default class Paint79Editor {
     e.preventDefault();
     // 同じポインターの pointerdown は、pointerup を取りこぼしたものとして、ドラッグし直す
     if (this.#pan && this.#pan.id !== e.pointerId) return;
+    // ピンチの後、すべての指を離すまでは、指でドラッグしない(主ポインターの指は新しい操作)
+    if (e.pointerType === 'touch' && this.#touchLocked && !e.isPrimary) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     try {
       this.#area.setPointerCapture(e.pointerId);
@@ -438,6 +458,11 @@ export default class Paint79Editor {
     const pan = this.#pan;
     if (!pan || e.pointerId !== pan.id) return;
     e.stopPropagation();
+    // ボタンがすべて離されたマウスの移動は、pointerup を取りこぼしたものとしてドラッグを終える
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      this.#onPanUp(e);
+      return;
+    }
     if (this.#stroke) return;
     const v = pan.view;
     this.#setView({ scale: v.scale, x: v.x + e.clientX - pan.x, y: v.y + e.clientY - pan.y });
@@ -489,6 +514,11 @@ export default class Paint79Editor {
       } catch {
         // 合成イベント等で、ポインターが存在しない場合は捕捉しない
       }
+    }
+    // Space を押しながら指でドラッグしていた場合は、ドラッグを終えてピンチにする
+    if (this.#pan) {
+      this.#pan = null;
+      delete this.#area.dataset.panning;
     }
     const g = this.#pinchGeometry(ids);
     this.#pinch = { ids, dist: g.dist, mid: g.mid, view: this.#view };
@@ -627,7 +657,15 @@ export default class Paint79Editor {
       const v = this.#view;
       const dx = (area.width - this.#areaSize.width) / 2;
       const dy = (area.height - this.#areaSize.height) / 2;
-      this.#view = clampView({ scale: v.scale, x: v.x + dx, y: v.y + dy }, area, size);
+      const moved = { scale: v.scale, x: v.x + dx, y: v.y + dy };
+      // 新しい描画エリアで、表示倍率が範囲の外になる場合(下限は画面に合わせた倍率による)は、
+      // 中央の点を保って範囲内に収める
+      const scale = clampZoom(v.scale, fitView(area, size).scale);
+      const zoomed =
+        scale === v.scale || v.scale <= 0
+          ? moved
+          : zoomAround(moved, scale, area.width / 2, area.height / 2);
+      this.#view = clampView(zoomed, area, size);
     }
     this.#canvasSize = size;
     this.#areaSize = area;
@@ -638,12 +676,8 @@ export default class Paint79Editor {
   #setView(view: View): void {
     const size = this.#canvasSize;
     if (!size) return;
-    const next = clampView(view, this.#areaRect(), size);
-    const v = this.#view;
-    // 表示が変わらない操作(収まっている方向への移動等)では、画面に合わせた表示のままにする
-    if (next.scale === v.scale && next.x === v.x && next.y === v.y) return;
     this.#fitted = false;
-    this.#view = next;
+    this.#view = clampView(view, this.#areaRect(), size);
     this.#applyView();
   }
 
@@ -689,12 +723,8 @@ export default class Paint79Editor {
     s.transform = `translate(${x}px, ${y}px) scale(${scale})`;
     // 倍率が 0(描画エリアの大きさが 0)のときに、0 で割らないようにする
     s.setProperty('--zoom', String(Math.max(scale, 1e-6)));
-    const canvas = this.#canvas();
-    const size = this.#canvasSize;
-    // 内部解像度の倍率は、公開 API で取得できる canvas の実ピクセル数と CSS の大きさから求める
-    const pixelRatio = canvas && size && size.width > 0 ? canvas.width / size.width : 1;
     const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
-    s.imageRendering = isPixelated(scale, dpr, pixelRatio) ? 'pixelated' : '';
+    s.imageRendering = isPixelated(scale, dpr, this.#pixelRatio) ? 'pixelated' : '';
     this.#renderZoom();
   }
 

@@ -190,6 +190,22 @@ test.describe('画面に合わせた表示', () => {
     expect((await view(page)).scale).toBeCloseTo(fit, 4);
   });
 
+  test('描画エリアの大きさが変わり、表示倍率が範囲の外になった場合は、範囲内に収める', async ({
+    page,
+  }) => {
+    // 描画エリアの幅 520 では、画面に合わせた倍率は 520 / 8000 = 6.5%
+    await setupEditor(page, { width: 8000, height: 200 });
+    await wheel(page, 100, 100, { deltaY: 100000, ctrlKey: true });
+    await wheel(page, 100, 100, { deltaY: -100, ctrlKey: true });
+    const scale = (await view(page)).scale;
+    expect(scale).toBeGreaterThan((await view(page)).areaW / 8000);
+    expect(scale).toBeLessThan(0.1);
+    // 描画エリアを広げ、画面に合わせた倍率が 10% を超えると、下限は 10% になる
+    await resizeContainer(page, { width: 1400, height: 600 });
+    await expect.poll(async () => (await view(page)).areaW).toBeGreaterThan(800);
+    await expect.poll(async () => (await view(page)).scale).toBeCloseTo(0.1, 3);
+  });
+
   test('キャンバスサイズが変わらない操作では、表示を変えない', async ({ page }) => {
     await setupEditor(page, { width: 400, height: 300 });
     await focusArea(page);
@@ -218,24 +234,16 @@ test.describe('画面に合わせた表示', () => {
       .toBe(true);
   });
 
-  test('表示が変わらない操作では、画面に合わせた表示のままにする', async ({ page }) => {
-    await setupEditor(page, { width: 1000, height: 800 });
+  test('表示が変わらない操作でも、操作をすると画面に合わせた表示ではなくなる', async ({ page }) => {
+    // 描画エリアに収まり、画面に合わせた倍率が 100% になる大きさ
+    await setupEditor(page, { width: 500, height: 400 });
     await focusArea(page);
-    // キャンバスが描画エリアに収まっているので、Space + ドラッグでは表示が変わらない
-    const box = (await area(page).boundingBox())!;
-    await page.keyboard.down('Space');
-    await page.mouse.move(box.x + 200, box.y + 200);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 150, box.y + 150, { steps: 3 });
-    await page.mouse.up();
-    await page.keyboard.up('Space');
+    expect((await view(page)).scale).toBeCloseTo(1, 3);
+    await page.keyboard.press('ControlOrMeta+1');
     await resizeContainer(page, { width: 700, height: 500 });
-    await expect
-      .poll(async () => {
-        const v = await view(page);
-        return Math.abs(v.scale - Math.min(1, v.areaW / 1000, v.areaH / 800)) < 0.001;
-      })
-      .toBe(true);
+    await expect.poll(async () => (await view(page)).areaW).toBeLessThan(500);
+    // 100% を保つ(画面に合わせた表示なら、収まるように縮小される)
+    await expect.poll(async () => (await view(page)).scale).toBeCloseTo(1, 3);
   });
 
   test('拡大した後は、描画エリアの大きさが変わっても、表示倍率と中央の点を保つ', async ({
@@ -299,6 +307,19 @@ test.describe('キャンバスの枠線', () => {
 test.describe('ドット表示', () => {
   const rendering = (page: Page) =>
     page.evaluate(() => getComputedStyle(window.paint79.getCanvas()).imageRendering);
+
+  test('判定には、内部解像度の実ピクセル数ではなく pixelRatio を使う', async ({ page }) => {
+    // 401 × 1.5 = 601.5 は 602 に丸められるため、実ピクセル数から求めた倍率は 1.5 にならない
+    await setupEditor(page, { width: 401, height: 300, pixelRatio: 1.5 });
+    await focusArea(page);
+    const dpr = await page.evaluate(() => devicePixelRatio);
+    await page.keyboard.press('ControlOrMeta+1');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+='); // 300%
+    expect((await view(page)).scale).toBeCloseTo(3, 3);
+    // 3 × devicePixelRatio / 1.5 が 2 以上
+    expect((3 * dpr) / 1.5).toBeGreaterThanOrEqual(2);
+    expect(await rendering(page)).toBe('pixelated');
+  });
 
   test('内部解像度の 1 ピクセルが 2 デバイスピクセル以上になる場合は、補間せずに表示する', async ({
     page,
@@ -394,6 +415,10 @@ test.describe('ツールバー', () => {
     for (let i = 0; i < 13; i++) await page.keyboard.press('Enter');
     expect((await view(page)).scale).toBeCloseTo(0.1, 3);
     await expect(zoomIn).toBeFocused();
+    // 下限から一度に上限まで拡大しても(ホイール)、フォーカスはポップオーバーの中に残る
+    await wheel(page, 50, 50, { deltaY: -100000, ctrlKey: true });
+    expect((await view(page)).scale).toBeCloseTo(16, 3);
+    await expect(popover(page).getByRole('button', { name: '縮小' })).toBeFocused();
     // Esc で閉じられる
     await page.keyboard.press('Escape');
     await expect(popover(page)).toBeHidden();
@@ -938,6 +963,78 @@ test.describe('Space を押しながらドラッグ', () => {
     expect(after.x).toBeCloseTo(before.x - 20, 0);
     expect(after.y).toBeCloseTo(before.y - 10, 0);
     expect(await page.evaluate(() => window.paint79.canUndo())).toBe(false);
+  });
+
+  test('指でドラッグしている途中に 2 本目の指が触れたら、ドラッグを終えてピンチにする', async ({
+    page,
+  }) => {
+    await page.keyboard.down('Space');
+    await point(page, 'pointerdown', 11, 200, 200);
+    await point(page, 'pointerdown', 12, 250, 200);
+    await point(page, 'pointermove', 12, 300, 200);
+    const pinched = await view(page);
+    expect(pinched.scale).toBeCloseTo(4, 3);
+    await point(page, 'pointerup', 12, 300, 200);
+    // 残った指を動かしても、表示は変わらない
+    await point(page, 'pointermove', 11, 150, 150);
+    // すべての指を離すまでは、新しい指でもドラッグしない
+    await point(page, 'pointerdown', 13, 100, 100);
+    await point(page, 'pointermove', 13, 50, 50);
+    expect(await view(page)).toEqual(pinched);
+    await point(page, 'pointerup', 13, 50, 50);
+    await point(page, 'pointerup', 11, 150, 150);
+    await page.keyboard.up('Space');
+  });
+
+  test('ポインターの捕捉を失ったら、ドラッグを終える', async ({ page }) => {
+    await page.keyboard.down('Space');
+    const before = await view(page);
+    await point(page, 'pointerdown', 1, 200, 200, 'mouse');
+    await page.evaluate(() =>
+      window.paint79
+        .getCanvas()
+        .closest('[aria-label]')!
+        .dispatchEvent(
+          new PointerEvent('lostpointercapture', { pointerId: 1, pointerType: 'mouse' }),
+        ),
+    );
+    await point(page, 'pointermove', 1, 150, 150, 'mouse');
+    expect(await view(page)).toEqual(before);
+    await page.keyboard.up('Space');
+  });
+
+  test('マウスのボタンがすべて離されている pointermove を受けたら、ドラッグを終える', async ({
+    page,
+  }) => {
+    await page.keyboard.down('Space');
+    const before = await view(page);
+    await point(page, 'pointerdown', 1, 200, 200, 'mouse');
+    await page.evaluate(() => {
+      const c = window.paint79.getCanvas();
+      const a = c.closest('[aria-label]')!.getBoundingClientRect();
+      c.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          composed: true,
+          pointerId: 1,
+          pointerType: 'mouse',
+          clientX: a.left + 150,
+          clientY: a.top + 150,
+          buttons: 0,
+        }),
+      );
+    });
+    await point(page, 'pointermove', 1, 100, 100, 'mouse');
+    expect(await view(page)).toEqual(before);
+    await page.keyboard.up('Space');
+  });
+
+  test('ウィンドウのフォーカスを失ったら、Space を押していない状態に戻す', async ({ page }) => {
+    await page.keyboard.down('Space');
+    expect(await areaCursor(page)).toBe('grab');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    expect(await areaCursor(page)).not.toBe('grab');
+    await page.keyboard.up('Space');
   });
 
   test('Space の既定の動作(ページのスクロール)を抑止する', async ({ page }) => {

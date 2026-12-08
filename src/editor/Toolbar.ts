@@ -286,7 +286,10 @@ export class Toolbar {
       const zoomIn = items.get('zoomIn')!;
       const zoomOut = items.get('zoomOut')!;
       // フォーカスのある項目を無効にすると、フォーカスがエディタの外に出て、Esc 等が効かなくなる。
-      // 先に反対の操作の項目へ移す
+      // 有効になる項目を先に有効にし、そこへフォーカスを移してから、無効にする
+      // (下限から一度に上限まで変わる場合は、移す先がまだ無効のことがあるため)
+      if (state.canZoomIn) zoomIn.disabled = false;
+      if (state.canZoomOut) zoomOut.disabled = false;
       const root = this.el.getRootNode() as Document | ShadowRoot;
       if (!state.canZoomIn && root.activeElement === zoomIn) zoomOut.focus();
       if (!state.canZoomOut && root.activeElement === zoomOut) zoomIn.focus();
