@@ -79,6 +79,26 @@ export const CSS = `
   box-sizing: border-box;
 }
 
+/* ペンで描く手のひらが UI に触れたまま止まると、iOS はそれを長押しとして扱って選択を始め、
+   その後のペンの入力が描画に届かなくなるため、選択と長押しのメニューを抑止する
+   (docs/specs/editor.md の「選択の抑止」)。WebKit では user-select と -webkit-user-select が別に扱われ、
+   古い Safari は接頭辞付きにしか対応していないため、両方を指定する */
+.root,
+.root * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 文字を入力する欄では、入力した文字を選択・編集できるようにする。iOS では、選択を抑止した欄に
+   文字を入力できなくなることもある */
+.root input[type='number'],
+.root input[type='text'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 button,
 input,
 select {

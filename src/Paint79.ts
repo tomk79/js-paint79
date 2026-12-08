@@ -317,7 +317,13 @@ export default class Paint79 {
     canvas.style.display = 'block';
     // タッチ操作でページがスクロール・拡大されないようにする
     canvas.style.touchAction = 'none';
+    // ペンで描く手のひらが触れたまま止まると、iOS はそれを長押しとして扱って選択を始め、
+    // その後のペンの入力が描画に届かなくなる。touch-action ではこれを止められないため、
+    // 選択と長押しのメニューを抑止する。WebKit では user-select と -webkit-user-select が別に扱われ、
+    // 古い Safari は接頭辞付きにしか対応していないため、両方を指定する
     canvas.style.userSelect = 'none';
+    canvas.style.setProperty('-webkit-user-select', 'none');
+    canvas.style.setProperty('-webkit-touch-callout', 'none');
     this.#canvas = canvas;
     this.#applySize();
 

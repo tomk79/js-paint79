@@ -13943,7 +13943,7 @@ var An = class {
 			devicePixelRatio: window.devicePixelRatio
 		}), rn(this.#t.color, "color"), this.#t.background !== null && rn(this.#t.background, "background"), this.#r = new Wt(this.#t.historyLimit), this.#r.onChange = () => this.#v(), this.#n.locale = this.#t.locale;
 		let n = document.createElement("canvas");
-		n.style.display = "block", n.style.touchAction = "none", n.style.userSelect = "none", this.#e = n, this.#f();
+		n.style.display = "block", n.style.touchAction = "none", n.style.userSelect = "none", n.style.setProperty("-webkit-user-select", "none"), n.style.setProperty("-webkit-touch-callout", "none"), this.#e = n, this.#f();
 		let r = this.#n.create(this.#d());
 		this.#n.insert(r, 0), this.#n.setActive(r.id), e.appendChild(n), this.#h(), this.#O();
 	}
