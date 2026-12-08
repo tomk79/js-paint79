@@ -47,7 +47,7 @@ Vite や webpack などのバンドラーを使う場合は、上記のように
 `<script>` タグで読み込むと、グローバル変数 `Paint79` として利用できます。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@tomk79/paint79@0.1.0/dist/paint79.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tomk79/paint79@0.2.0/dist/paint79.js"></script>
 <script>
   const paint79 = new Paint79(document.getElementById('paint-area'));
 </script>
@@ -59,11 +59,11 @@ ES Modules として読み込む場合は、`dist/paint79.mjs`(標準の UI は 
 
 ```html
 <script type="module">
-  import Paint79 from 'https://cdn.jsdelivr.net/npm/@tomk79/paint79@0.1.0/dist/paint79.mjs';
+  import Paint79 from 'https://cdn.jsdelivr.net/npm/@tomk79/paint79@0.2.0/dist/paint79.mjs';
 </script>
 ```
 
-URL の `0.1.0` は、利用するバージョンに置き換えてください。CDN から読み込む場合は、jsDelivr のパッケージのページで確認できる SRI ハッシュを `integrity` 属性に指定する(`crossorigin="anonymous"` も併せて指定する)と、配信されるファイルが改ざんされていないことをブラウザに検証させられます。npm でインストールしたファイル(`node_modules/@tomk79/paint79/dist/` 以下)を、自分のサーバーに置いて読み込むこともできます。
+URL の `0.2.0` は、利用するバージョンに置き換えてください。CDN から読み込む場合は、jsDelivr のパッケージのページで確認できる SRI ハッシュを `integrity` 属性に指定する(`crossorigin="anonymous"` も併せて指定する)と、配信されるファイルが改ざんされていないことをブラウザに検証させられます。npm でインストールしたファイル(`node_modules/@tomk79/paint79/dist/` 以下)を、自分のサーバーに置いて読み込むこともできます。
 
 ## 基本的な使い方
 

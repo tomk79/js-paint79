@@ -1,6 +1,6 @@
 {
   "name": "@tomk79/paint79",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ブラウザ上に canvas を展開し、マウス・タッチ・ペンで絵を描く UI を提供するライブラリ。レイヤー情報を埋め込んだ PNG を保存形式とする。",
   "keywords": [
     "canvas",
