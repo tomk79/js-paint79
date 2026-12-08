@@ -4,6 +4,15 @@
 
 > **Note:** 本ライブラリは開発中です。API は実装状況により変更される可能性があります。
 
+## デモ
+
+ブラウザで試せます。iPad 等のタッチ・ペンデバイスでも動作を確認できます。
+
+- [標準の UI(Paint79Editor)のデモ](https://tomk79.github.io/js-paint79/demo/editor.html)
+- [Paint79 本体のデモ](https://tomk79.github.io/js-paint79/demo/)
+
+デモは `develop` ブランチの最新の状態から自動で公開しているため、npm で公開しているバージョンとは動作が異なる場合があります。
+
 ## 特徴
 
 - Pointer Events ベースで、マウス・タッチ・ペンを統一的に扱います
