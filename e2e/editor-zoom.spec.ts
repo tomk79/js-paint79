@@ -727,6 +727,67 @@ async function canvasAt(page: Page, ax: number, ay: number) {
   return { x: ((ax - v.x) / v.scale) * density, y: ((ay - v.y) / v.scale) * density };
 }
 
+test.describe('スポイトの操作中', () => {
+  test.beforeEach(async ({ page }) => {
+    await setupEditor(page, { width: 400, height: 300, background: '#336699', tool: 'eyedropper' });
+  });
+
+  /** 描画エリアの座標の点を、マウスで押す(キャンバスの外の余白も押せるよう、描画エリアに送る) */
+  async function areaDown(page: Page, ax: number, ay: number, button = 0) {
+    await page.evaluate(
+      ({ ax, ay, button }) => {
+        const c = window.paint79.getCanvas();
+        const el = c.closest<HTMLElement>('[aria-label]')!;
+        const a = el.getBoundingClientRect();
+        const r = c.getBoundingClientRect();
+        const x = a.left + ax;
+        const y = a.top + ay;
+        const onCanvas = x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+        const target = onCanvas ? c : el;
+        target.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            clientX: x,
+            clientY: y,
+            button,
+            buttons: button === 0 ? 1 : 2,
+          }),
+        );
+      },
+      { ax, ay, button },
+    );
+  }
+
+  test('キャンバスを押してから離すまでは、ピンチ以外の拡大・縮小を行わない', async ({ page }) => {
+    const v0 = await view(page);
+    await areaDown(page, v0.areaW / 2, v0.areaH / 2);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#336699');
+    await wheel(page, v0.areaW / 2, v0.areaH / 2, { deltaY: -200, ctrlKey: true });
+    expect(await view(page)).toEqual(v0);
+  });
+
+  test('キャンバスの外の余白を押した場合は、操作中として扱わない', async ({ page }) => {
+    const v0 = await view(page);
+    expect(v0.x).toBeGreaterThan(10);
+    await areaDown(page, 5, 5);
+    await wheel(page, v0.areaW / 2, v0.areaH / 2, { deltaY: -200, ctrlKey: true });
+    expect((await view(page)).scale).toBeGreaterThan(1);
+  });
+
+  test('操作が始まらない押し方(マウスの主ボタン以外)は、操作中として扱わない', async ({ page }) => {
+    const v0 = await view(page);
+    await areaDown(page, v0.areaW / 2, v0.areaH / 2, 2);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#000000');
+    await wheel(page, v0.areaW / 2, v0.areaH / 2, { deltaY: -200, ctrlKey: true });
+    expect((await view(page)).scale).toBeGreaterThan(1);
+  });
+});
+
 test.describe('ピンチ', () => {
   test('2 本目の指で、1 本目の指で描きかけていたストロークを取り消し、ピンチで拡大・移動する', async ({
     page,
@@ -812,6 +873,72 @@ test.describe('ピンチ', () => {
     await point(page, 'pointerup', 21, cx + 20, cy + 40);
     const p = await canvasAt(page, cx, cy + 40);
     expectColor(await pixel(page, p.x, p.y), BLACK);
+  });
+
+  test('2 本目の指で、1 本目の指で操作していたスポイトを取り消し、描画色を元に戻してピンチにする', async ({
+    page,
+  }) => {
+    await setupEditor(page, {
+      width: 400,
+      height: 300,
+      background: '#336699',
+      color: '#123456',
+      tool: 'eyedropper',
+    });
+    const v0 = await view(page);
+    const cx = v0.areaW / 2;
+    const cy = v0.areaH / 2;
+    await point(page, 'pointerdown', 11, cx - 25, cy);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#336699');
+    await point(page, 'pointerdown', 12, cx + 25, cy);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#123456');
+    await point(page, 'pointermove', 12, cx + 75, cy);
+    expect((await view(page)).scale).toBeCloseTo(2, 3);
+    await point(page, 'pointerup', 11, cx - 25, cy);
+    await point(page, 'pointerup', 12, cx + 75, cy);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#123456');
+  });
+
+  test('指でスポイトを操作している途中に、Paint79 が無視するペンが触れても、2 本目の指でピンチにする', async ({
+    page,
+  }) => {
+    // palmRejection が false なので、ペンはタッチの操作を置き換えない
+    await setupEditor(page, {
+      width: 400,
+      height: 300,
+      background: '#336699',
+      color: '#123456',
+      tool: 'eyedropper',
+    });
+    const v0 = await view(page);
+    const cx = v0.areaW / 2;
+    const cy = v0.areaH / 2;
+    await point(page, 'pointerdown', 11, cx - 25, cy);
+    await point(page, 'pointerdown', 5, cx, cy - 40, 'pen');
+    await point(page, 'pointerdown', 12, cx + 25, cy);
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#123456');
+    await point(page, 'pointermove', 12, cx + 75, cy);
+    expect((await view(page)).scale).toBeCloseTo(2, 3);
+  });
+
+  test('ペンでスポイトを操作している途中は、ピンチを始めない', async ({ page }) => {
+    await setupEditor(page, {
+      width: 400,
+      height: 300,
+      background: '#336699',
+      color: '#123456',
+      tool: 'eyedropper',
+    });
+    const v0 = await view(page);
+    const cx = v0.areaW / 2;
+    const cy = v0.areaH / 2;
+    await point(page, 'pointerdown', 5, cx - 40, cy, 'pen');
+    await point(page, 'pointerdown', 11, cx - 25, cy + 30);
+    await point(page, 'pointerdown', 12, cx + 25, cy + 30);
+    await point(page, 'pointermove', 12, cx + 75, cy + 30);
+    expect(await view(page)).toEqual(v0);
+    await point(page, 'pointerup', 5, cx - 40, cy, 'pen');
+    expect(await page.evaluate(() => window.paint79.getColor())).toBe('#336699');
   });
 
   test('ペンで描いている途中は、ピンチを始めない', async ({ page }) => {

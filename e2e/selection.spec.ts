@@ -47,6 +47,13 @@ test.describe('ペンによるシステムのジェスチャーの抑止', () =>
     expect(await touchDefaultPrevented(canvas(page), 'touchstart', 'stylus')).toBe(true);
   });
 
+  test('読み取り専用モードでも、ツールがスポイトの間は抑止する', async ({ page }) => {
+    await setup(page, { width: 200, height: 100, readOnly: true, tool: 'eyedropper' });
+    expect(await touchDefaultPrevented(canvas(page), 'touchstart', 'stylus')).toBe(true);
+    await page.evaluate(() => window.paint79.setTool('pen'));
+    expect(await touchDefaultPrevented(canvas(page), 'touchstart', 'stylus')).toBe(false);
+  });
+
   test('pointerTypes に pen を含まない場合は抑止しない', async ({ page }) => {
     await setup(page, { width: 200, height: 100, pointerTypes: ['mouse', 'touch'] });
     expect(await touchDefaultPrevented(canvas(page), 'touchstart', 'stylus')).toBe(false);

@@ -44,12 +44,21 @@ test.describe('ショートカット', () => {
     expect(await layerCount(page)).toBe((await isMac(page)) ? 1 : 2);
   });
 
-  test('B でペン、E で消しゴム', async ({ page }) => {
+  test('B でペン、E で消しゴム、I でスポイト', async ({ page }) => {
     await focusArea(page);
     await page.keyboard.press('e');
     expect(await tool(page)).toBe('eraser');
+    await page.keyboard.press('i');
+    expect(await tool(page)).toBe('eyedropper');
     await page.keyboard.press('b');
     expect(await tool(page)).toBe('pen');
+  });
+
+  test('読み取り専用モードでも、I でスポイトに切り替えられる', async ({ page }) => {
+    await focusArea(page);
+    await page.evaluate(() => window.paint79.setReadOnly(true));
+    await page.keyboard.press('i');
+    expect(await tool(page)).toBe('eyedropper');
   });
 
   test('処理したキー入力は、既定の動作を抑止する', async ({ page }) => {

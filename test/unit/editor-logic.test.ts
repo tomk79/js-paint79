@@ -3,6 +3,8 @@ import {
   aspectSize,
   parseSizeInput,
   decideShortcut,
+  startsPick,
+  type PickStartInput,
   displayLineWidth,
   fitScale,
   hexColor,
@@ -253,9 +255,11 @@ describe('decideShortcut', () => {
     expect(decideShortcut(key('y', { metaKey: true }), true)).toBeNull();
   });
 
-  test('B / E でツールを切り替え、Esc で閉じる。大文字・小文字は区別しない', () => {
+  test('B / E / I でツールを切り替え、Esc で閉じる。大文字・小文字は区別しない', () => {
     expect(decideShortcut(key('b'), false)).toBe('pen');
     expect(decideShortcut(key('E'), true)).toBe('eraser');
+    expect(decideShortcut(key('i'), false)).toBe('eyedropper');
+    expect(decideShortcut(key('I'), true)).toBe('eyedropper');
     expect(decideShortcut(key('Escape'), false)).toBe('escape');
   });
 
@@ -478,5 +482,45 @@ describe('画像サイズのダイアログ(docs/specs/editor.md の「画像サ
   test('aspectSize: 1 未満にはしない', () => {
     expect(aspectSize('width', 1, { width: 1000, height: 10 })).toBe(1);
     expect(aspectSize('height', 1, { width: 10, height: 1000 })).toBe(1);
+  });
+});
+
+// docs/specs/editor.md の「スポイトの操作中」(開始の条件は docs/specs/api.md の「スポイト」)
+describe('startsPick', () => {
+  const base: PickStartInput = {
+    tool: 'eyedropper',
+    onCanvas: true,
+    pointerType: 'mouse',
+    button: 0,
+    pointerTypes: ['mouse', 'touch', 'pen'],
+    palmRejection: false,
+    penDetected: false,
+    activeType: null,
+  };
+
+  test('ツールがスポイトで、キャンバスを押した場合に操作が始まる', () => {
+    expect(startsPick(base)).toBe(true);
+    expect(startsPick({ ...base, tool: 'pen' })).toBe(false);
+    expect(startsPick({ ...base, onCanvas: false })).toBe(false);
+  });
+
+  test('マウスの主ボタン以外、pointerTypes に含まれないポインターでは始まらない', () => {
+    expect(startsPick({ ...base, button: 2 })).toBe(false);
+    expect(startsPick({ ...base, pointerType: 'pen', button: 2 })).toBe(true);
+    expect(startsPick({ ...base, pointerTypes: ['pen'] })).toBe(false);
+    expect(startsPick({ ...base, pointerType: '' })).toBe(false);
+  });
+
+  test('パームリジェクションで無視されるタッチでは始まらない', () => {
+    const touch = { ...base, pointerType: 'touch', palmRejection: true };
+    expect(startsPick(touch)).toBe(true);
+    expect(startsPick({ ...touch, penDetected: true })).toBe(false);
+  });
+
+  test('ほかの操作中は始まらない。パームリジェクションでペンがタッチを置き換える場合だけ始まる', () => {
+    expect(startsPick({ ...base, activeType: 'mouse' })).toBe(false);
+    const pen = { ...base, pointerType: 'pen', activeType: 'touch' };
+    expect(startsPick(pen)).toBe(false);
+    expect(startsPick({ ...pen, palmRejection: true, penDetected: true })).toBe(true);
   });
 });

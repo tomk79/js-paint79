@@ -88,6 +88,11 @@ describe('normalizeOptions', () => {
     });
   });
 
+  test('tool にはスポイト(eyedropper)も指定できる', () => {
+    expect(normalizeOptions({ tool: 'eyedropper' }, env).tool).toBe('eyedropper');
+    expect(validateTool('eyedropper')).toBe('eyedropper');
+  });
+
   test('pointerTypes は複製して保持する(呼び出し側の配列の変更に影響されない)', () => {
     const pointerTypes: ('mouse' | 'pen')[] = ['mouse'];
     const o = normalizeOptions({ pointerTypes }, env);

@@ -81,6 +81,7 @@
     <header>
       <button id="btn-pen">ペン</button>
       <button id="btn-eraser">消しゴム</button>
+      <button id="btn-eyedropper">スポイト</button>
       <label>色 <input id="color" type="color" value="#000000" /></label>
       <label>太さ <input id="width" type="range" min="1" max="50" value="4" /></label>
       <button id="btn-undo" disabled>元に戻す</button>
@@ -142,9 +143,12 @@
         paint79.on('layerchange', ({ layers, activeLayerId }) =>
           renderLayers(layers, activeLayerId),
         );
-        paint79.on('toolchange', ({ tool }) => {
+        paint79.on('toolchange', ({ tool, color }) => {
           $('btn-pen').style.fontWeight = tool === 'pen' ? 'bold' : '';
           $('btn-eraser').style.fontWeight = tool === 'eraser' ? 'bold' : '';
+          $('btn-eyedropper').style.fontWeight = tool === 'eyedropper' ? 'bold' : '';
+          // スポイトで拾った色を、色の入力欄に反映する
+          if (/^#[0-9a-f]{6}$/i.test(color)) $('color').value = color;
         });
         renderLayers(paint79.getLayers(), paint79.getActiveLayerId());
         // イベントは変化したときにしか発生しないので、現在の状態でボタンを初期化する
@@ -157,6 +161,7 @@
 
       $('btn-pen').onclick = () => paint79.setTool('pen');
       $('btn-eraser').onclick = () => paint79.setTool('eraser');
+      $('btn-eyedropper').onclick = () => paint79.setTool('eyedropper');
       $('color').oninput = (e) => paint79.setColor(e.target.value);
       $('width').oninput = (e) => paint79.setLineWidth(Number(e.target.value));
       $('btn-undo').onclick = () => paint79.undo();

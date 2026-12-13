@@ -20,6 +20,11 @@ export interface PointerDownContext {
     activeStrokePointerType: string | null;
     /** 描画中のストロークのポインター ID。描画中でなければ null */
     activeStrokePointerId: number | null;
+    /**
+     * スポイトの操作か。スポイトはドキュメントの内容を変更しないため、読み取り専用モードや、
+     * 描画できないアクティブレイヤーでも使える(docs/specs/api.md の「スポイト」)
+     */
+    eyedropper: boolean;
 }
 /**
  * pointerdown を受けたときの動作を決める。
@@ -78,10 +83,13 @@ export interface TouchDefaultContext {
     touchTypes: readonly (string | undefined)[];
     readOnly: boolean;
     pointerTypes: readonly string[];
+    /** ツールがスポイトか(スポイトは読み取り専用モードでも使える) */
+    eyedropper: boolean;
 }
 /**
  * canvas 上のタッチイベント(touchstart / touchmove)の既定の動作を抑止するか。
- * iPadOS のスクリブル(手書き入力)や拡大鏡がペンの入力を先に受け取らないよう、ペンで描画できる間の
+ * iPadOS のスクリブル(手書き入力)や拡大鏡がペンの入力を先に受け取らないよう、ペンで描画できる間
+ * (読み取り専用モードでも、スポイトを使える間を含む)の
  * ペンの接触でだけ抑止する。抑止すると click 等が発生しなくなるため、指の接触では抑止しない
  */
 export declare function shouldSuppressTouchDefault(c: TouchDefaultContext): boolean;

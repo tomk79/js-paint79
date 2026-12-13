@@ -26,6 +26,41 @@ test('ペン・消しゴムでツールを切り替え、選択中のツール�
   await expect(pen).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('スポイトでツールを切り替え、押された状態にする', async ({ page }) => {
+  const pen = page.getByRole('button', { name: 'ペン' });
+  const eyedropper = page.getByRole('button', { name: 'スポイト' });
+  await expect(eyedropper).toHaveAttribute('aria-pressed', 'false');
+  await eyedropper.click();
+  expect(await page.evaluate(() => window.paint79.getTool())).toBe('eyedropper');
+  await expect(eyedropper).toHaveAttribute('aria-pressed', 'true');
+  await expect(pen).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('スポイトでキャンバスを押すと、その位置の色が描画色の表示に反映され、ツールはスポイトのまま', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.paint79.setBackground('#336699'));
+  await page.getByRole('button', { name: 'スポイト' }).click();
+  await drawStroke(page, [[50, 50]]);
+  await expect(page.getByLabel('描画色')).toHaveValue('#336699');
+  await expect(page.getByRole('button', { name: 'スポイト' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('読み取り専用モードでも、スポイトを選んで色を拾える', async ({ page }) => {
+  await page.evaluate(() => {
+    window.paint79.setBackground('#336699');
+    window.paint79.setReadOnly(true);
+  });
+  const eyedropper = page.getByRole('button', { name: 'スポイト' });
+  await expect(eyedropper).toBeEnabled();
+  await eyedropper.click();
+  await drawStroke(page, [[50, 50]]);
+  await expect(page.getByLabel('描画色')).toHaveValue('#336699');
+});
+
 test('描画色を選ぶと #rrggbb で setColor() する', async ({ page }) => {
   const color = page.getByLabel('描画色');
   await expect(color).toHaveValue('#000000');

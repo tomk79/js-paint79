@@ -1,6 +1,6 @@
 import { type BlendMode } from '../format/paint79-chunk.js';
 import { type Locale } from './locale.js';
-export declare const TOOLS: readonly ["pen", "eraser"];
+export declare const TOOLS: readonly ["pen", "eraser", "eyedropper"];
 export type Tool = (typeof TOOLS)[number];
 export declare const POINTER_TYPES: readonly ["mouse", "touch", "pen"];
 export type PointerType = (typeof POINTER_TYPES)[number];

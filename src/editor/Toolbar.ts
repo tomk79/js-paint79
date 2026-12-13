@@ -63,6 +63,7 @@ export class Toolbar {
   readonly #menuImageSize: HTMLButtonElement;
   readonly #pen: HTMLButtonElement;
   readonly #eraser: HTMLButtonElement;
+  readonly #eyedropper: HTMLButtonElement;
   readonly #color: HTMLInputElement;
   readonly #widthButton: HTMLButtonElement;
   readonly #widthValue: HTMLSpanElement;
@@ -93,6 +94,7 @@ export class Toolbar {
 
     this.#pen = iconButton('pen', ICONS.pen);
     this.#eraser = iconButton('eraser', ICONS.eraser);
+    this.#eyedropper = iconButton('eyedropper', ICONS.eyedropper);
     this.#color = h('input', { type: 'color' });
     this.#widthValue = h('span', { class: 'width-value' });
     this.#widthButton = h(
@@ -183,6 +185,7 @@ export class Toolbar {
     this.el = h('div', { class: 'toolbar', role: 'toolbar' }, [
       this.#pen,
       this.#eraser,
+      this.#eyedropper,
       // 44 x 44 の範囲全体を押せるよう、ラベルで包む
       h('label', { class: 'color' }, [this.#color]),
       this.#widthButton,
@@ -214,6 +217,7 @@ export class Toolbar {
 
     on(this.#pen, 'click', () => p().setTool('pen'));
     on(this.#eraser, 'click', () => p().setTool('eraser'));
+    on(this.#eyedropper, 'click', () => p().setTool('eyedropper'));
     on(this.#color, 'input', () => p().setColor(this.#color.value));
     on(this.#widthButton, 'click', () =>
       ctx.popups.toggle(this.widthPopover, this.#widthButton, { focus: this.#widthSlider }),
@@ -268,6 +272,7 @@ export class Toolbar {
     };
     label(this.#pen, 'pen');
     label(this.#eraser, 'eraser');
+    label(this.#eyedropper, 'eyedropper');
     label(this.#color, 'color');
     label(this.#widthButton, 'lineWidth');
     label(this.#undo, 'undo');
@@ -299,6 +304,7 @@ export class Toolbar {
     const tool = p.getTool();
     this.#pen.setAttribute('aria-pressed', String(tool === 'pen'));
     this.#eraser.setAttribute('aria-pressed', String(tool === 'eraser'));
+    this.#eyedropper.setAttribute('aria-pressed', String(tool === 'eyedropper'));
     this.#color.value = this.#hex(p.getColor());
     const width = String(displayLineWidth(p.getLineWidth()));
     this.#widthValue.textContent = width;

@@ -8,6 +8,7 @@
 <div>
   <button id="btn-pen">ペン</button>
   <button id="btn-eraser">消しゴム</button>
+  <button id="btn-eyedropper">スポイト</button>
   <input id="color" type="color" value="#000000">
   <input id="width" type="range" min="1" max="50" value="4">
   <button id="btn-undo" disabled>元に戻す</button>
@@ -31,6 +32,11 @@
   // ツール
   document.getElementById('btn-pen').addEventListener('click', () => paint79.setTool('pen'));
   document.getElementById('btn-eraser').addEventListener('click', () => paint79.setTool('eraser'));
+  document.getElementById('btn-eyedropper').addEventListener('click', () => paint79.setTool('eyedropper'));
+  // スポイトで拾った色を、色の入力欄に反映する
+  paint79.on('toolchange', ({ color }) => {
+    if (/^#[0-9a-f]{6}$/i.test(color)) document.getElementById('color').value = color;
+  });
   document.getElementById('color').addEventListener('input', (e) => paint79.setColor(e.target.value));
   document.getElementById('width').addEventListener('input', (e) => paint79.setLineWidth(Number(e.target.value)));
 

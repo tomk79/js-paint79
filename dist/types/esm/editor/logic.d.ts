@@ -66,7 +66,7 @@ export interface KeyInput {
     /** フォーカスがテキストの入力欄にあるか */
     inTextField: boolean;
 }
-export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
+export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'eyedropper' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
 /** キー入力をショートカットの操作に対応付ける(docs/specs/editor.md の「ショートカット」) */
 export declare function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction | null;
 /** 押している間、ドラッグで表示位置を移動するキー(Space)か */
@@ -115,3 +115,22 @@ export declare function aspectSize(changed: 'width' | 'height', value: number, c
     width: number;
     height: number;
 }): number;
+export interface PickStartInput {
+    tool: string;
+    /** キャンバスを押したか(描画エリアの余白ではなく) */
+    onCanvas: boolean;
+    pointerType: string;
+    button: number;
+    pointerTypes: readonly string[];
+    palmRejection: boolean;
+    /** ペン入力を検出したことがあるか(今回の入力を含む) */
+    penDetected: boolean;
+    /** 記録中の操作(ストローク・スポイト)のポインターの種類。操作中でなければ null */
+    activeType: string | null;
+}
+/**
+ * pointerdown でスポイトの操作が始まるか。スポイトは strokestart を発生させないため、Paint79 と同じ
+ * 開始の条件(docs/specs/api.md の「スポイト」)を、エディタが知っているオプションと状態から判断する。
+ * 読み取り専用モードとアクティブレイヤーの状態は、スポイトの開始に影響しない
+ */
+export declare function startsPick(c: PickStartInput): boolean;

@@ -19,6 +19,7 @@ import {
   isPixelated,
   layoutMode,
   overflows,
+  startsPick,
   validateColorScheme,
   wheelPan,
   wheelZoomFactor,
@@ -91,6 +92,15 @@ export default class Paint79Editor {
   #destroyed = false;
   /** 内部の Paint79 の pixelRatio(既定のキャンバスサイズ、ドット表示の判定に使う) */
   #pixelRatio = 1;
+  /**
+   * スポイトの操作が始まるかを判断するための、Paint79 の入力の設定と状態(docs/specs/editor.md の
+   * 「スポイトの操作中」)。これらのオプションは、作成後に変更する API がない
+   */
+  #input = {
+    pointerTypes: ['mouse', 'touch', 'pen'] as readonly string[],
+    palmRejection: false,
+    penDetected: false,
+  };
   /** 描画エリアでのキャンバスの表示 */
   #view: View = { scale: 1, x: 0, y: 0 };
   /** 画面に合わせた表示か(docs/specs/editor.md の「画面に合わせる」) */
@@ -99,8 +109,8 @@ export default class Paint79Editor {
   #canvasSize: Size | null = null;
   #areaSize: Size = { width: 0, height: 0 };
   /**
-   * 描画中のストロークのポインター。描画中に表示を変えると描画位置がずれるため、
-   * ピンチ以外の表示の操作を行わない(docs/specs/editor.md の「ストロークの描画中」)
+   * 描画中のストローク、または操作中のスポイトのポインター。描画中に表示を変えると描画位置がずれるため、
+   * ピンチ以外の表示の操作を行わない(docs/specs/editor.md の「ストロークの描画中」「スポイトの操作中」)
    */
   #stroke: { id: number; type: string } | null = null;
   /** strokestart を受けた。そのストロークを始めた pointerdown を、描画エリアで受けたときに記録する */
@@ -206,6 +216,11 @@ export default class Paint79Editor {
       this.#host.remove();
       throw e;
     }
+    // Paint79 のコンストラクタで検証済み。呼び出し側の配列が後で変更されても影響されないよう、複製する
+    if (paintOptions.pointerTypes !== undefined) {
+      this.#input.pointerTypes = [...paintOptions.pointerTypes];
+    }
+    this.#input.palmRejection = paintOptions.palmRejection ?? false;
 
     this.#applyLocale();
     this.#bind();
@@ -322,8 +337,21 @@ export default class Paint79Editor {
     // 描画エリアを押したら、描画エリアにフォーカスを移す(Paint79 が既定の動作を抑止するため)
     listen(this.#area, 'pointerdown', (e) => {
       this.#area.focus({ preventScroll: true });
-      // strokestart は、ストロークを始めた pointerdown の処理の中で発生する
-      if (this.#strokeStarted) {
+      const onCanvas = e.composedPath()[0] === this.#paint79.getCanvas();
+      // Paint79 は、キャンバスで受けたペンの入力を記録する(パームリジェクションに使う)
+      if (onCanvas && e.pointerType === 'pen') this.#input.penDetected = true;
+      // strokestart は、ストロークを始めた pointerdown の処理の中で発生する。スポイトは strokestart を
+      // 発生させないため、Paint79 と同じ開始の条件で判断する(ペンでスポイトを操作している途中に
+      // 手のひらが触れても、ピンチが始まって操作が取り消されないようにするため)
+      const pickStarted = startsPick({
+        tool: this.#paint79.getTool(),
+        onCanvas,
+        pointerType: e.pointerType,
+        button: e.button,
+        ...this.#input,
+        activeType: this.#stroke?.type ?? null,
+      });
+      if (this.#strokeStarted || pickStarted) {
         this.#stroke = { id: e.pointerId, type: e.pointerType };
         // ピンチの途中にペン・マウスで描き始めたら、描画を優先してピンチを終える
         // (触れている指は、すべて離すまで使わない)
@@ -415,7 +443,8 @@ export default class Paint79Editor {
       const readOnly = p.isReadOnly();
       if (action === 'undo' && !readOnly) p.undo();
       else if (action === 'redo' && !readOnly) p.redo();
-      else if (action === 'pen' || action === 'eraser') p.setTool(action);
+      else if (action === 'pen' || action === 'eraser' || action === 'eyedropper')
+        p.setTool(action);
       else if (action !== 'undo' && action !== 'redo') this.#zoom(action);
       return;
     }

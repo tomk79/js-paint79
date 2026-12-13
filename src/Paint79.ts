@@ -15,6 +15,7 @@ import {
   type DecodedPsd,
 } from './format/psd/decode.js';
 import { assertPsdSize, encodePsd, type PsdLayer } from './format/psd/encode.js';
+import { pickedColor, pickedPixel } from './input/eyedropper.js';
 import {
   decidePointerDown,
   decidePointerMove,
@@ -111,6 +112,14 @@ interface Stroke {
   style: StrokeStyle;
   lineWidth: number;
   rect: ClientRectLike;
+}
+
+/** 操作中のスポイト(押してから離すまで) */
+interface PickOperation {
+  pointerId: number;
+  pointerType: PointerType;
+  /** 操作を始める前の描画色(取り消したときに戻す) */
+  colorBefore: string;
 }
 
 /** レイヤーの構成(並び順・アクティブレイヤー・属性)のスナップショット */
@@ -297,6 +306,7 @@ export default class Paint79 {
   #destroyed = false;
   #penDetected = false;
   #stroke: Stroke | null = null;
+  #pick: PickOperation | null = null;
   #historyState = { canUndo: false, canRedo: false };
 
   constructor(container: HTMLElement, options?: Paint79Options) {
@@ -646,7 +656,8 @@ export default class Paint79 {
    */
   cancelStroke(): boolean {
     this.#alive();
-    return this.#cancelStroke();
+    // スポイトの操作も、ピンチ等のジェスチャーで同じように取り消せるようにする(docs/specs/api.md の「スポイト」)
+    return this.#cancelStroke() || this.#cancelPick();
   }
 
   // ---- 保存・読み込み ----
@@ -842,6 +853,7 @@ export default class Paint79 {
   destroy(): void {
     this.#alive();
     this.#stroke = null;
+    this.#pick = null;
     this.#unbind.forEach((fn) => fn());
     this.#unbind.length = 0;
     this.#emitter.clear();
@@ -1104,6 +1116,7 @@ export default class Paint79 {
         touchTypes: Array.from(touches, (t) => (t as Touch & { touchType?: string }).touchType),
         readOnly: this.#opts.readOnly,
         pointerTypes: this.#opts.pointerTypes,
+        eyedropper: this.#opts.tool === 'eyedropper',
       });
       if (suppress) e.preventDefault();
     };
@@ -1118,6 +1131,9 @@ export default class Paint79 {
     // マウスは主ボタン(左ボタン)のみで描画する
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const layer = this.#layers.active;
+    const eyedropper = this.#opts.tool === 'eyedropper';
+    // 描画中のストロークと操作中のスポイトは、どちらも同時に 1 つだけ
+    const active = this.#stroke ?? this.#pick;
     const decision = decidePointerDown({
       pointerType: e.pointerType,
       readOnly: this.#opts.readOnly,
@@ -1126,19 +1142,63 @@ export default class Paint79 {
       penDetected: this.#penDetected,
       layerDrawable: layer.visible && !layer.locked,
       pointerId: e.pointerId,
-      activeStrokePointerType: this.#stroke?.pointerType ?? null,
-      activeStrokePointerId: this.#stroke?.pointerId ?? null,
+      activeStrokePointerType: active?.pointerType ?? null,
+      activeStrokePointerId: active?.pointerId ?? null,
+      eyedropper,
     });
     if (decision === 'ignore') return;
     if (decision === 'restart') {
-      // pointerup を取りこぼしていたので、描画中のストロークを確定してから判断し直す
-      this.#finishStroke(this.#stroke!, null);
+      // pointerup を取りこぼしていたので、描画中のストローク・操作中のスポイトを確定してから判断し直す
+      if (this.#stroke) this.#finishStroke(this.#stroke, null);
+      this.#pick = null;
       this.#onPointerDown(e);
       return;
     }
     e.preventDefault();
-    if (decision === 'replace') this.#cancelStroke();
-    this.#startStroke(e, layer);
+    if (decision === 'replace') {
+      if (!this.#cancelStroke()) this.#cancelPick();
+    }
+    if (eyedropper) this.#startPick(e);
+    else this.#startStroke(e, layer);
+  }
+
+  #capturePointer(pointerId: number): void {
+    try {
+      this.#canvas.setPointerCapture(pointerId);
+    } catch {
+      // 合成イベント等で、ポインターが存在しない場合は捕捉しない
+    }
+  }
+
+  #startPick(e: PointerEvent): void {
+    this.#capturePointer(e.pointerId);
+    this.#pick = {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType as PointerType,
+      colorBefore: this.#opts.color,
+    };
+    this.#pickAt(e);
+  }
+
+  /** ポインターの位置の色を、完成イメージ(表示用 canvas)から読み取って描画色にする */
+  #pickAt(e: PointerEvent): void {
+    // 操作の途中で表示倍率等が変わっても正しい位置を読むよう、矩形はイベントごとに取得する
+    const r = this.#canvas.getBoundingClientRect();
+    const point = toCanvasPoint(e.clientX, e.clientY, r, this.#opts.width, this.#opts.height);
+    const px = pickedPixel(point, this.#opts);
+    if (!px) return;
+    // スポイトの操作中はストロークを描画していないため、表示用 canvas は完成イメージと一致する
+    const color = pickedColor(context(this.#canvas).getImageData(px.x, px.y, 1, 1).data);
+    if (color !== null) this.#setToolOption('color', color);
+  }
+
+  /** 操作中のスポイトを取り消し、描画色を操作を始める前の色に戻す。取り消した場合 true */
+  #cancelPick(): boolean {
+    const pick = this.#pick;
+    if (!pick) return false;
+    this.#pick = null;
+    this.#setToolOption('color', pick.colorBefore);
+    return true;
   }
 
   #pointOf(e: PointerEvent, stroke: Pick<Stroke, 'rect' | 'lineWidth' | 'pointerType'>) {
@@ -1159,11 +1219,7 @@ export default class Paint79 {
   }
 
   #startStroke(e: PointerEvent, layer: Layer<Surface>): void {
-    try {
-      this.#canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // 合成イベント等で、ポインターが存在しない場合は捕捉しない
-    }
+    this.#capturePointer(e.pointerId);
     const r = this.#canvas.getBoundingClientRect();
     const stroke: Stroke = {
       pointerId: e.pointerId,
@@ -1201,6 +1257,18 @@ export default class Paint79 {
   }
 
   #onPointerMove(e: PointerEvent): void {
+    const pick = this.#pick;
+    if (pick && e.pointerId === pick.pointerId) {
+      const action = decidePointerMove({
+        isStrokePointer: true,
+        pointerType: e.pointerType,
+        buttons: e.buttons,
+      });
+      // ボタンを離した後のホバー位置の色は読み取らない
+      if (action === 'finish') this.#pick = null;
+      else this.#pickAt(e);
+      return;
+    }
     const stroke = this.#stroke;
     const decision = decidePointerMove({
       isStrokePointer: stroke !== null && e.pointerId === stroke.pointerId,
@@ -1218,11 +1286,13 @@ export default class Paint79 {
   }
 
   #onPointerUp(e: PointerEvent): void {
+    if (this.#pick?.pointerId === e.pointerId) this.#pick = null;
     const stroke = this.#stroke;
     if (stroke && e.pointerId === stroke.pointerId) this.#finishStroke(stroke, e);
   }
 
   #onLostPointerCapture(e: PointerEvent): void {
+    if (this.#pick?.pointerId === e.pointerId) this.#pick = null;
     const stroke = this.#stroke;
     if (stroke && e.pointerId === stroke.pointerId) this.#finishStroke(stroke, null);
   }
@@ -1276,6 +1346,7 @@ export default class Paint79 {
   }
 
   #onPointerCancel(e: PointerEvent): void {
+    if (this.#pick?.pointerId === e.pointerId) this.#cancelPick();
     if (this.#stroke && e.pointerId === this.#stroke.pointerId) this.#cancelStroke();
   }
 

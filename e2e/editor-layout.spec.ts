@@ -36,7 +36,15 @@ test.describe('レイアウトの切り替え', () => {
     await setupEditor(page, {}, COMPACT);
     await expect(page.getByRole('region', { name: 'レイヤー' })).toBeHidden();
     await expect(page.getByRole('dialog', { name: 'レイヤー' })).toBeHidden();
-    for (const name of ['ペン', '消しゴム', '線の太さ', '元に戻す', 'レイヤー', 'その他']) {
+    for (const name of [
+      'ペン',
+      '消しゴム',
+      'スポイト',
+      '線の太さ',
+      '元に戻す',
+      'レイヤー',
+      'その他',
+    ]) {
       await expect(toolbar(page).getByRole('button', { name, exact: true })).toBeVisible();
     }
     await expect(toolbar(page).getByLabel('描画色')).toBeVisible();

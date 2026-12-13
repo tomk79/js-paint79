@@ -3,7 +3,7 @@
 import { BLEND_MODES, type BlendMode } from '../format/paint79-chunk.js';
 import { validateLocale, type Locale } from './locale.js';
 
-export const TOOLS = ['pen', 'eraser'] as const;
+export const TOOLS = ['pen', 'eraser', 'eyedropper'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const POINTER_TYPES = ['mouse', 'touch', 'pen'] as const;

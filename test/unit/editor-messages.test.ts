@@ -7,6 +7,7 @@ const SPEC: Record<MessageKey, [string, string]> = {
   toolbar: ['ツールバー', 'Toolbar'],
   pen: ['ペン', 'Pen'],
   eraser: ['消しゴム', 'Eraser'],
+  eyedropper: ['スポイト', 'Eyedropper'],
   color: ['描画色', 'Color'],
   lineWidth: ['線の太さ', 'Line width'],
   undo: ['元に戻す', 'Undo'],

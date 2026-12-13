@@ -157,7 +157,16 @@ export interface KeyInput {
 }
 
 export type ShortcutAction =
-  'undo' | 'redo' | 'pen' | 'eraser' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
+  | 'undo'
+  | 'redo'
+  | 'pen'
+  | 'eraser'
+  | 'eyedropper'
+  | 'escape'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomFit'
+  | 'zoom100';
 
 /**
  * ショートカットとして扱う文字。ラテン文字の配列では key の文字を使い(AZERTY 等で位置が異なるため)、
@@ -217,6 +226,7 @@ export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction 
   if (input.shiftKey) return null;
   if (letter === 'b') return 'pen';
   if (letter === 'e') return 'eraser';
+  if (letter === 'i') return 'eyedropper';
   return null;
 }
 
@@ -341,4 +351,35 @@ export function aspectSize(
   // 比率を先に求めると、浮動小数点の誤差でちょうど .5 の値が切り捨てられることがあるため、
   // 整数どうしを掛けてから割る
   return Math.max(1, Math.round((value * other) / base));
+}
+
+export interface PickStartInput {
+  tool: string;
+  /** キャンバスを押したか(描画エリアの余白ではなく) */
+  onCanvas: boolean;
+  pointerType: string;
+  button: number;
+  pointerTypes: readonly string[];
+  palmRejection: boolean;
+  /** ペン入力を検出したことがあるか(今回の入力を含む) */
+  penDetected: boolean;
+  /** 記録中の操作(ストローク・スポイト)のポインターの種類。操作中でなければ null */
+  activeType: string | null;
+}
+
+/**
+ * pointerdown でスポイトの操作が始まるか。スポイトは strokestart を発生させないため、Paint79 と同じ
+ * 開始の条件(docs/specs/api.md の「スポイト」)を、エディタが知っているオプションと状態から判断する。
+ * 読み取り専用モードとアクティブレイヤーの状態は、スポイトの開始に影響しない
+ */
+export function startsPick(c: PickStartInput): boolean {
+  if (c.tool !== 'eyedropper' || !c.onCanvas) return false;
+  if (c.pointerType === 'mouse' && c.button !== 0) return false;
+  if (!c.pointerTypes.includes(c.pointerType)) return false;
+  if (c.palmRejection && c.pointerType === 'touch' && c.penDetected) return false;
+  if (c.activeType !== null) {
+    // 手のひら(タッチ)の操作中にペンが触れた場合は、パームリジェクションでペンの操作に置き換わる
+    return c.palmRejection && c.activeType === 'touch' && c.pointerType === 'pen';
+  }
+  return true;
 }

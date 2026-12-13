@@ -8,6 +8,7 @@ export declare function find<T extends Element>(root: ParentNode, selector: stri
 export declare const ICONS: {
     readonly pen: "M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3";
     readonly eraser: "M4 16l8-8 6 6-6 6H8l-4-4zM9 11l6 6M12 20h8";
+    readonly eyedropper: "M16 3l5 5-3 3-5-5zM14 7l-9 9v3h3l9-9";
     readonly undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12";
     readonly redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12";
     readonly layers: "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5";
