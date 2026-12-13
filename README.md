@@ -129,6 +129,9 @@ URL の `0.2.0` は、利用するバージョンに置き換えてください�
   // 保存・読み込みは、内部の Paint79 の API で行う
   const paint79 = editor.getPaint79();
   const blob = await paint79.exportPNG();
+
+  // 利用者が編集したパレットの一式を受け取り、保存する(次回は palettes オプションに渡す)
+  editor.on('palettechange', (event) => savePalettes(event.palettes));
 </script>
 ```
 
@@ -137,6 +140,9 @@ URL の `0.2.0` は、利用するバージョンに置き換えてください�
 - 表示を 10%〜1600% に拡大・縮小できます。タッチスクリーンではピンチ操作、PC では Photoshop と同じショートカット(`Ctrl`/`Cmd` + `+` / `-` / `0` / `1`、`Space` + ドラッグ等)で操作できます
 - キーボードだけで操作でき、ショートカット(`Ctrl`/`Cmd` + `Z` 等)に対応します
 - UI は Shadow DOM の中に構築され、ページの CSS の影響を受けません。見た目の調整には対応していません(書体だけは親要素から継承します)
+- 描画色は、パレット(色を並べた画像)の上を押して選びます。カラーコード(`#rrggbb`)も入力できます。OS 標準の色選択は使わないため、プラットフォームによらず同じ操作で選べます
+  - 標準パレットに加えて、アプリケーションが用意したパレットを `palettes` オプションで名前付きで渡せます。利用者は、パレットを編集・追加・削除・改名できます
+  - 利用者がパレットを変更すると、`palettechange` イベントでパレットの一式を 1 つの `Blob` として受け取れます。保存しておき、次回 `palettes` オプションにそのまま渡してください(データ形式は [palette-format.md](docs/specs/palette-format.md))
 - 保存・読み込みの UI は含みません。`getPaint79()` で得たインスタンスの `exportPNG()` / `open()` 等を呼び出してください
 
 詳細は [Paint79Editor 仕様](docs/specs/editor.md) を参照してください。
