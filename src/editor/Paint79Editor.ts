@@ -101,6 +101,11 @@ export default class Paint79Editor {
     palmRejection: false,
     penDetected: false,
   };
+  /**
+   * pointerdown を受けた時点のツール。Paint79 は pointerdown の処理の中で toolchange を発生させるため、
+   * そのリスナーでツールが切り替えられても、押した時点のツールで判断する
+   */
+  #toolAtDown = '';
   /** 描画エリアでのキャンバスの表示 */
   #view: View = { scale: 1, x: 0, y: 0 };
   /** 画面に合わせた表示か(docs/specs/editor.md の「画面に合わせる」) */
@@ -334,6 +339,8 @@ export default class Paint79Editor {
       },
       true,
     );
+    // Paint79 が pointerdown を処理する前に、押した時点のツールを記録する
+    listen(this.#area, 'pointerdown', () => (this.#toolAtDown = this.#paint79.getTool()), true);
     // 描画エリアを押したら、描画エリアにフォーカスを移す(Paint79 が既定の動作を抑止するため)
     listen(this.#area, 'pointerdown', (e) => {
       this.#area.focus({ preventScroll: true });
@@ -344,7 +351,7 @@ export default class Paint79Editor {
       // 発生させないため、Paint79 と同じ開始の条件で判断する(ペンでスポイトを操作している途中に
       // 手のひらが触れても、ピンチが始まって操作が取り消されないようにするため)
       const pickStarted = startsPick({
-        tool: this.#paint79.getTool(),
+        tool: this.#toolAtDown,
         onCanvas,
         pointerType: e.pointerType,
         button: e.button,

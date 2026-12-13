@@ -782,6 +782,22 @@ test.describe('スポイトの操作中', () => {
     expect((await view(page)).scale).toBeGreaterThan(1);
   });
 
+  test('色を拾ったときのリスナーでツールを切り替えても、離すまでは操作中として扱う', async ({
+    page,
+  }) => {
+    // 拾った直後にペンへ戻すアプリケーション。リスナーは pointerdown の処理の中で呼ばれる
+    await page.evaluate(() =>
+      window.paint79.on('toolchange', ({ tool }) => {
+        if (tool === 'eyedropper') window.paint79.setTool('pen');
+      }),
+    );
+    const v0 = await view(page);
+    await areaDown(page, v0.areaW / 2, v0.areaH / 2);
+    expect(await page.evaluate(() => window.paint79.getTool())).toBe('pen');
+    await wheel(page, v0.areaW / 2, v0.areaH / 2, { deltaY: -200, ctrlKey: true });
+    expect(await view(page)).toEqual(v0);
+  });
+
   test('キャンバスの外の余白を押した場合は、操作中として扱わない', async ({ page }) => {
     const v0 = await view(page);
     expect(v0.x).toBeGreaterThan(10);
