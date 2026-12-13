@@ -144,26 +144,38 @@ export function decodeDataUrl(
   const mime = params[0]!.trim().toLowerCase();
   const payload = m[2]!;
   try {
+    // ブラウザと同じく、本体のパーセントエンコードを先に解く(base64 の場合も、%3D 等を含みうる)
     if (base64) {
-      const binary = atob(payload.replace(/\s+/g, ''));
+      // base64 の本体は ASCII のため、%XX を文字のまま置き換える(大きな画像でも配列を作らない)
+      const text = payload.includes('%')
+        ? payload.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+            String.fromCharCode(parseInt(hex, 16)),
+          )
+        : payload;
+      const binary = atob(text.replace(/[\t\n\f\r ]+/g, ''));
       return { mime, bytes: Uint8Array.from(binary, (c) => c.charCodeAt(0)) };
     }
-    // decodeURIComponent は UTF-8 にならないバイト列(%FF 等)を解けないため、バイトごとに解く
-    const bytes: number[] = [];
-    const encoder = new TextEncoder();
-    for (let i = 0; i < payload.length; i++) {
-      const hex = payload.slice(i + 1, i + 3);
-      if (payload[i] === '%' && /^[0-9a-f]{2}$/i.test(hex)) {
-        bytes.push(parseInt(hex, 16));
-        i += 2;
-      } else {
-        const cp = payload.codePointAt(i)!;
-        if (cp > 0xffff) i++;
-        bytes.push(...encoder.encode(String.fromCodePoint(cp)));
-      }
-    }
-    return { mime, bytes: new Uint8Array(bytes) };
+    return { mime, bytes: new Uint8Array(percentDecode(payload)) };
   } catch {
     return null;
   }
+}
+
+/** data URL の本体のパーセントエンコードを解いたバイト列 */
+function percentDecode(payload: string): number[] {
+  // decodeURIComponent は UTF-8 にならないバイト列(%FF 等)を解けないため、バイトごとに解く
+  const bytes: number[] = [];
+  const encoder = new TextEncoder();
+  for (let i = 0; i < payload.length; i++) {
+    const hex = payload.slice(i + 1, i + 3);
+    if (payload[i] === '%' && /^[0-9a-f]{2}$/i.test(hex)) {
+      bytes.push(parseInt(hex, 16));
+      i += 2;
+    } else {
+      const cp = payload.codePointAt(i)!;
+      if (cp > 0xffff) i++;
+      bytes.push(...encoder.encode(String.fromCodePoint(cp)));
+    }
+  }
+  return bytes;
 }

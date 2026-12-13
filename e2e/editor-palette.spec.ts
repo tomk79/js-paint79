@@ -451,6 +451,27 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await expect(popover.getByRole('button', { name: '編集' })).toBeEnabled();
   });
 
+  test('UTF-8 として正しくないバイト列を含む一式は、読めない一式として扱う', async ({ page }) => {
+    const rejected = await page.evaluate(async () => {
+      const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#ff0000']]);
+      const text = await (
+        await window.__set([{ id: 'a', name: '@', image: await window.__dataUrl(image) }])
+      ).text();
+      const bytes = new TextEncoder().encode(text);
+      // 置き換える前の一式は読める
+      await window.editor.setPalettes(new Blob([bytes]));
+      // 名前の「@」を、UTF-8 にならないバイト 0xFF に置き換える
+      bytes[bytes.indexOf(0x40)] = 0xff;
+      return window.editor.setPalettes(new Blob([bytes])).then(
+        () => false,
+        () => true,
+      );
+    });
+    expect(rejected).toBe(true);
+    const popover = await openPalette(page);
+    await expect(popover.getByText('パレットを読み込めません')).toBeVisible();
+  });
+
   test('新しい形式バージョンの一式も、読めない一式として扱う', async ({ page }) => {
     const rejected = await page.evaluate(async () => {
       const set = await window.__set([{ id: 'standard', standard: true, image: null }], 2);

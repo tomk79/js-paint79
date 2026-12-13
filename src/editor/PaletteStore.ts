@@ -203,9 +203,18 @@ export class PaletteStore {
         if (input.blob.size > PALETTE_SET_MAX_BYTES) {
           throw unreadable(`一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えています`);
         }
+        // Blob.text() は、UTF-8 として正しくないバイト列を U+FFFD に置き換えて読んでしまう。
+        // 一式は UTF-8 の JSON のため、正しくない場合は読めない一式とする(fatal で例外にする)
+        const buffer = await input.blob.arrayBuffer();
+        let text: string;
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        } catch (e) {
+          throw unreadable('UTF-8 として解釈できません', e);
+        }
         let parsed: PaletteEntry[];
         try {
-          parsed = parsePaletteSet(await input.blob.text());
+          parsed = parsePaletteSet(text);
         } catch (e) {
           throw unreadable(e instanceof Error ? e.message : String(e), e);
         }

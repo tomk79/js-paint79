@@ -210,6 +210,17 @@ describe('data URL', () => {
     expect(decodeDataUrl(bytesToDataUrl(bytes, 'image/png'))?.bytes).toEqual(bytes);
   });
 
+  test('base64 の data URL も、パーセントエンコードを解いてからデコードする(ブラウザと同じ)', () => {
+    // "AQI=" は [1, 2]。パディングの = を %3D、+ を %2B と書いたもの
+    expect(decodeDataUrl('data:image/png;base64,AQI%3D')).toEqual({
+      mime: 'image/png',
+      bytes: new Uint8Array([1, 2]),
+    });
+    expect(decodeDataUrl('data:image/png;base64,%2B%2F8%3D')?.bytes).toEqual(
+      new Uint8Array([0xfb, 0xff]),
+    );
+  });
+
   test('base64 でない data URL は、パーセントエンコードを解く', () => {
     expect(decodeDataUrl('data:text/plain,a%20b')).toEqual({
       mime: 'text/plain',
