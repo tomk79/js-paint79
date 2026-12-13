@@ -1,0 +1,459 @@
+// Paint79Editor のパレットの編集画面(docs/specs/editor.md の「パレットの編集画面」以降)
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { COMPACT, resizeContainer, setupEditor, STANDARD } from './helpers/editor';
+import {
+  clickImage,
+  colorButton,
+  getColor,
+  installPaletteHelpers,
+  openPalette,
+  paletteEvents,
+  recordPaletteEvents,
+} from './helpers/palette';
+
+async function setup(page: Page, size = STANDARD) {
+  await setupEditor(page, {}, size);
+  await installPaletteHelpers(page);
+  await recordPaletteEvents(page);
+}
+
+/** 左半分が赤、右半分が青の 20 × 10 の画像を持つパレット「赤青」を渡す */
+async function setRedBlue(page: Page) {
+  await page.evaluate(async () => {
+    const image = await window.__palettePng(20, 10, [
+      [0, 0, 10, 10, '#ff0000'],
+      [10, 0, 10, 10, '#0000ff'],
+    ]);
+    await window.editor.setPalettes([{ name: '赤青', image }]);
+  });
+}
+
+function editDialog(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'パレットを編集' });
+}
+
+/** パレットを選んで「編集」(または「新しいパレット」)を押す */
+async function openEdit(page: Page, name: string, button = '編集'): Promise<Locator> {
+  const popover = await openPalette(page);
+  const select = popover.getByRole('combobox', { name: 'パレット' });
+  if (await select.count()) await select.selectOption({ label: name });
+  await popover.getByRole('button', { name: button, exact: true }).click();
+  const dialog = editDialog(page);
+  await expect(dialog).toBeVisible();
+  // 編集エリアに画像を読み込み終えるまで、保存は無効
+  await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+  return dialog;
+}
+
+/** 編集エリアのキャンバスの、横方向の中央の線を引く */
+async function drawAcross(page: Page, dialog: Locator) {
+  const canvas = dialog.getByRole('group', { name: '描画エリア' }).locator('canvas').first();
+  const box = (await canvas.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 1, y, { steps: 4 });
+  await page.mouse.up();
+}
+
+/** data URL の画像の (x, y) のピクセル値 */
+async function dataUrlPixel(page: Page, url: string, x: number, y: number) {
+  return page.evaluate(
+    async ({ url, x, y }) => {
+      const blob = await (await fetch(url)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const c = document.createElement('canvas');
+      c.width = bitmap.width;
+      c.height = bitmap.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      return [...ctx.getImageData(x, y, 1, 1).data];
+    },
+    { url, x, y },
+  );
+}
+
+test.describe('編集画面', () => {
+  test.beforeEach(async ({ page }) => {
+    await setup(page);
+    await setRedBlue(page);
+  });
+
+  test('「編集」で編集画面を開き、パレット名の欄にフォーカスを移す。閉じると描画色のボタンに戻す', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青');
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    const name = dialog.getByRole('textbox', { name: 'パレット名' });
+    await expect(name).toHaveValue('赤青');
+    await expect(name).toBeFocused();
+    await expect(dialog.getByRole('button', { name: '削除', exact: true })).toBeVisible();
+    // 編集エリアは、ツールバー等を備えたエディタ
+    await expect(dialog.getByRole('toolbar', { name: 'ツールバー' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(colorButton(page)).toBeFocused();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('標準パレットでは、名前を変更できず、削除を表示しない', async ({ page }) => {
+    const dialog = await openEdit(page, '標準');
+    await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toHaveValue('標準');
+    await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: '削除', exact: true })).toBeHidden();
+  });
+
+  test('描画色と線の太さを引き継ぐ。編集エリアで変えた描画色は、外側のエディタに反映しない', async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      window.paint79.setColor('#00ff00');
+      window.paint79.setLineWidth(7);
+    });
+    const dialog = await openEdit(page, '赤青');
+    await expect(dialog.getByRole('button', { name: '線の太さ' })).toContainText('7');
+    await dialog.getByRole('button', { name: '描画色' }).click();
+    const inner = dialog.getByRole('dialog', { name: 'パレット' });
+    const code = inner.getByRole('textbox', { name: 'カラーコード' });
+    await expect(code).toHaveValue('#00ff00');
+    // 編集エリアのポップオーバーには、編集・新しいパレットを表示しない
+    await expect(inner.getByRole('button', { name: '編集' })).toBeHidden();
+    await expect(inner.getByRole('button', { name: '新しいパレット' })).toBeHidden();
+    await code.fill('#123456');
+    await code.press('Enter');
+    expect(await getColor(page)).toBe('#00ff00');
+  });
+
+  test('保存すると palettechange が発生し、受け取った一式を新しいエディタに渡すと、同じパレットが復元される', async ({
+    page,
+  }) => {
+    await page.evaluate(() => window.paint79.setColor('#00ff00'));
+    const dialog = await openEdit(page, '赤青');
+    await drawAcross(page, dialog);
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const [set] = await paletteEvents(page);
+    expect(set!.palettes.map((p) => p.name ?? null)).toEqual([null, '赤青']);
+    const image = set!.palettes[1]!.image as string;
+    expect(image.startsWith('data:image/png;base64,')).toBe(true);
+    expect(await dataUrlPixel(page, image, 10, 5)).toEqual([0, 255, 0, 255]);
+    expect(await dataUrlPixel(page, image, 2, 0)).toEqual([255, 0, 0, 255]);
+    // 保存したパレットを選び、その画像から色を取れる
+    const popover = await openPalette(page);
+    await clickImage(page, popover.getByRole('img', { name: '赤青' }), 10, 5);
+    expect(await getColor(page)).toBe('#00ff00');
+    // 受け取った一式を、新しいエディタに渡す
+    await page.evaluate(async () => {
+      const blob = window.__paletteEvents[0]!.palettes;
+      window.editor.destroy();
+      window.editor = new window.Paint79Editor(document.getElementById('editor-area')!, {
+        pixelRatio: 1,
+        locale: 'ja',
+      });
+      window.paint79 = window.editor.getPaint79();
+      await window.editor.setPalettes(blob);
+    });
+    const restored = await openPalette(page);
+    await restored.getByRole('combobox', { name: 'パレット' }).selectOption({ label: '赤青' });
+    await clickImage(page, restored.getByRole('img', { name: '赤青' }), 10, 5);
+    expect(await getColor(page)).toBe('#00ff00');
+    await clickImage(page, (await openPalette(page)).getByRole('img', { name: '赤青' }), 2, 0);
+    expect(await getColor(page)).toBe('#ff0000');
+  });
+
+  test('変更がないまま保存した場合は、palettechange を発生させずに閉じる', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('名前を変えて保存する。画像は元のデータのまま。空の名前は元の名前にする', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('  原色  ');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const first = (await paletteEvents(page))[0]!.palettes[1]!;
+    expect(first.name).toBe('原色');
+    const popover = await openPalette(page);
+    await expect(
+      popover.getByRole('combobox', { name: 'パレット' }).getByRole('option'),
+    ).toHaveText(['標準', '原色']);
+    await page.keyboard.press('Escape');
+    const again = await openEdit(page, '原色');
+    await again.getByRole('textbox', { name: 'パレット名' }).fill('  ');
+    await again.getByRole('button', { name: '保存' }).click();
+    await expect(again).toBeHidden();
+    // 名前は変わらないため、一式も変わらない
+    expect(await paletteEvents(page)).toHaveLength(1);
+  });
+
+  test('「新しいパレット」は、表示中のパレットを複製し「{name} のコピー」として、保存すると末尾に追加して選ぶ', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青', '新しいパレット');
+    await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toHaveValue('赤青 のコピー');
+    await expect(dialog.getByRole('button', { name: '削除', exact: true })).toBeHidden();
+    // 変更していなくても追加する
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const [set] = await paletteEvents(page);
+    expect(set!.palettes.map((p) => p.name ?? null)).toEqual([null, '赤青', '赤青 のコピー']);
+    expect(set!.palettes[2]!.id).toMatch(/^[0-9a-f]{16}$/);
+    const popover = await openPalette(page);
+    const image = popover.getByRole('img', { name: '赤青 のコピー' });
+    await expect(image).toBeVisible();
+    await clickImage(page, image, 15, 5);
+    expect(await getColor(page)).toBe('#0000ff');
+  });
+
+  test('標準パレットの複製の名前は「標準 のコピー」。キャンセルした場合は何も追加しない', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '標準', '新しいパレット');
+    await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toHaveValue('標準 のコピー');
+    await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await paletteEvents(page)).toEqual([]);
+    const popover = await openPalette(page);
+    await expect(
+      popover.getByRole('combobox', { name: 'パレット' }).getByRole('option'),
+    ).toHaveCount(2);
+  });
+
+  test('「削除」は確認の後、パレットを取り除いて palettechange を発生させ、先頭を選ぶ', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('button', { name: '削除', exact: true }).click();
+    await expect(dialog.getByText('「赤青」を削除しますか？')).toBeVisible();
+    await dialog.getByRole('button', { name: 'キャンセル' }).first().click();
+    await expect(dialog.getByText('「赤青」を削除しますか？')).toBeHidden();
+    await dialog.getByRole('button', { name: '削除', exact: true }).click();
+    await dialog
+      .getByRole('alertdialog')
+      .getByRole('button', { name: '削除', exact: true })
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    expect((await paletteEvents(page))[0]!.palettes).toEqual([
+      { id: 'standard', standard: true, image: null },
+    ]);
+    const popover = await openPalette(page);
+    await expect(popover.getByRole('img', { name: '標準' })).toBeVisible();
+    await expect(popover.getByRole('combobox', { name: 'パレット' })).toHaveCount(0);
+  });
+
+  test('標準パレットを編集して保存すると画像を持ち、「標準に戻す」で保存すると未編集(image: null)に戻る', async ({
+    page,
+  }) => {
+    let dialog = await openEdit(page, '標準');
+    await drawAcross(page, dialog);
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    expect(typeof (await paletteEvents(page))[0]!.palettes[0]!.image).toBe('string');
+
+    dialog = await openEdit(page, '標準');
+    await dialog.getByRole('button', { name: '標準に戻す' }).click();
+    await expect(
+      dialog.getByText('標準パレットに戻しますか？ 元に戻す履歴も消えます。'),
+    ).toBeVisible();
+    await dialog.getByRole('alertdialog').getByRole('button', { name: '標準に戻す' }).click();
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(2);
+    expect((await paletteEvents(page))[1]!.palettes[0]).toEqual({
+      id: 'standard',
+      standard: true,
+      image: null,
+    });
+  });
+
+  test('「標準に戻す」の後に描いて保存すると、画像を持つ', async ({ page }) => {
+    const dialog = await openEdit(page, '標準');
+    await dialog.getByRole('button', { name: '標準に戻す' }).click();
+    await dialog.getByRole('alertdialog').getByRole('button', { name: '標準に戻す' }).click();
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+    await drawAcross(page, dialog);
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    expect(typeof (await paletteEvents(page))[0]!.palettes[0]!.image).toBe('string');
+  });
+
+  test('変更がある場合のキャンセルと Esc は、破棄の確認を表示する', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('変更');
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeVisible();
+    await dialog.getByRole('button', { name: '編集を続ける' }).click();
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeVisible();
+    // 確認の表示中の Esc は、確認を閉じる
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: '破棄' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('描いた後のキャンセルも、破棄の確認を表示する', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await drawAcross(page, dialog);
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeVisible();
+  });
+
+  test('変更がない場合の Esc は、そのまま閉じる。編集エリアのポップオーバーを開いている場合は、それだけを閉じる', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('button', { name: '線の太さ' }).click();
+    const width = dialog.getByRole('dialog', { name: '線の太さ' });
+    await expect(width).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(width).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('開いている間は、外側のエディタのショートカットを受け付けない', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('group', { name: '描画エリア' }).focus();
+    await page.keyboard.press('e');
+    expect(await page.evaluate(() => window.paint79.getTool())).toBe('pen');
+    // 編集エリアのショートカットは使える
+    await expect(dialog.getByRole('button', { name: '消しゴム' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  test('開いている間は、外側のエディタの UI を操作できない', async ({ page }) => {
+    await openEdit(page, '赤青');
+    const outerPen = page.getByRole('toolbar').first().getByRole('button', { name: '消しゴム' });
+    await outerPen.click({ force: true, timeout: 1000 }).catch(() => {});
+    expect(await page.evaluate(() => window.paint79.getTool())).toBe('pen');
+  });
+
+  test('読み取り専用モードでも、パレットを編集できる', async ({ page }) => {
+    await page.evaluate(() => {
+      window.paint79.setReadOnly(true);
+      window.paint79.setColor('#00ff00');
+    });
+    const dialog = await openEdit(page, '赤青');
+    await expect(dialog.getByRole('button', { name: '元に戻す' })).toBeDisabled();
+    await drawAcross(page, dialog);
+    await expect(dialog.getByRole('button', { name: '元に戻す' })).toBeEnabled();
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+  });
+
+  test('言語を変えると、編集画面と編集エリアの文言も切り替える', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await page.evaluate(() => window.editor.setLocale('en'));
+    const en = page.getByRole('dialog', { name: 'Edit palette' });
+    await expect(en.getByRole('button', { name: 'Save' })).toBeVisible();
+    await expect(en.getByRole('button', { name: 'Pen' })).toBeVisible();
+    await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe('一式の差し替えと編集画面', () => {
+  test.beforeEach(async ({ page }) => {
+    await setup(page);
+  });
+
+  test('編集中のパレットが残っていれば編集を続け、保存すると新しい一式のそのパレットを置き換える', async ({
+    page,
+  }) => {
+    const rects: [number, number, number, number, string][] = [[0, 0, 4, 4, '#ff0000']];
+    await page.evaluate(async (rects) => {
+      await window.editor.setPalettes(
+        await window.__set([{ id: 'a', name: 'A', image: { width: 4, height: 4, rects } }]),
+      );
+    }, rects);
+    const dialog = await openEdit(page, 'A');
+    await page.evaluate(async (rects) => {
+      await window.editor.setPalettes(
+        await window.__set([
+          { id: 'b', name: 'B', image: { width: 4, height: 4, rects } },
+          { id: 'a', name: 'A2', image: { width: 4, height: 4, rects } },
+        ]),
+      );
+    }, rects);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('A3');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const [set] = await paletteEvents(page);
+    expect(set!.palettes.map((p) => [p.id, p.name ?? null])).toEqual([
+      ['standard', null],
+      ['b', 'B'],
+      ['a', 'A3'],
+    ]);
+  });
+
+  test('編集中のパレットが新しい一式にない場合は、確認なしで閉じる', async ({ page }) => {
+    await setRedBlue(page);
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('変更');
+    await setRedBlue(page);
+    await expect(dialog).toBeHidden();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('読めない一式を渡された場合は、確認なしで閉じる', async ({ page }) => {
+    await setRedBlue(page);
+    const dialog = await openEdit(page, '赤青');
+    await page.evaluate(() => window.editor.setPalettes(new Blob(['{'])).catch(() => {}));
+    await expect(dialog).toBeHidden();
+  });
+
+  test('新しいパレットの編集中に差し替えられた場合は、編集を続け、保存すると新しい一式の末尾に追加する', async ({
+    page,
+  }) => {
+    await setRedBlue(page);
+    const dialog = await openEdit(page, '赤青', '新しいパレット');
+    await setRedBlue(page);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const [set] = await paletteEvents(page);
+    expect(set!.palettes.map((p) => p.name ?? null)).toEqual([null, '赤青', '赤青 のコピー']);
+  });
+});
+
+test.describe('レイアウト', () => {
+  test('コンパクトレイアウトでも編集でき、レイアウトが切り替わっても編集画面を閉じない', async ({
+    page,
+  }) => {
+    await setup(page, COMPACT);
+    await setRedBlue(page);
+    const dialog = await openEdit(page, '赤青');
+    const box = (await dialog.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(COMPACT.width);
+    await resizeContainer(page, STANDARD);
+    await page.waitForTimeout(100);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('コンパクト');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+  });
+});
+
+test('destroy() は、開いている編集画面ごと破棄する', async ({ page }) => {
+  await setup(page);
+  await openEdit(page, '標準');
+  await page.evaluate(() => window.editor.destroy());
+  expect(await page.locator('paint79-editor').count()).toBe(0);
+});

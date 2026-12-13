@@ -107,6 +107,11 @@ export class PopupController {
     }
   }
 
+  /** エディタの大きさ(ポップオーバーの中身を、エディタに収まる大きさにするため) */
+  bounds(): { width: number; height: number } {
+    return { width: this.root.clientWidth, height: this.root.clientHeight };
+  }
+
   /** 開いているものを、トリガーの位置に合わせて配置し直す(文字の方向や大きさが変わった場合) */
   reposition(): void {
     const c = this.#current;

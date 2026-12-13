@@ -1,8 +1,21 @@
 // Paint79Editor のツールバー(docs/specs/editor.md の「ツールバー」)
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { setupEditor } from './helpers/editor';
 import { BLACK, expectColor, pixel } from './helpers/paint';
+import { openPalette } from './helpers/palette';
 import { drawStroke } from './helpers/pointer';
+
+/**
+ * 描画色の表示(パレットのポップオーバーのカラーコードの欄)の値。OS 標準の色選択をやめたため、
+ * 表示はポップオーバーを開いて確かめる(docs/specs/editor.md の「ツールバー」の「描画色」)
+ */
+async function displayedColor(page: Page): Promise<string> {
+  const popover = await openPalette(page);
+  const value = await popover.getByRole('textbox', { name: 'カラーコード' }).inputValue();
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  return value;
+}
 
 test.beforeEach(async ({ page }) => {
   await setupEditor(page, { width: 200, height: 150 });
@@ -42,7 +55,7 @@ test('スポイトでキャンバスを押すと、その位置の色が描画�
   await page.evaluate(() => window.paint79.setBackground('#336699'));
   await page.getByRole('button', { name: 'スポイト' }).click();
   await drawStroke(page, [[50, 50]]);
-  await expect(page.getByLabel('描画色')).toHaveValue('#336699');
+  expect(await displayedColor(page)).toBe('#336699');
   await expect(page.getByRole('button', { name: 'スポイト' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -58,13 +71,15 @@ test('読み取り専用モードでも、スポイトを選んで色を拾え�
   await expect(eyedropper).toBeEnabled();
   await eyedropper.click();
   await drawStroke(page, [[50, 50]]);
-  await expect(page.getByLabel('描画色')).toHaveValue('#336699');
+  expect(await displayedColor(page)).toBe('#336699');
 });
 
 test('描画色を選ぶと #rrggbb で setColor() する', async ({ page }) => {
-  const color = page.getByLabel('描画色');
-  await expect(color).toHaveValue('#000000');
+  expect(await displayedColor(page)).toBe('#000000');
+  const popover = await openPalette(page);
+  const color = popover.getByRole('textbox', { name: 'カラーコード' });
   await color.fill('#00ff80');
+  await color.press('Enter');
   expect(await page.evaluate(() => window.paint79.getColor())).toBe('#00ff80');
 });
 
@@ -72,9 +87,9 @@ test('#rrggbb で表せない描画色は、透明度を除いた近似色を表
   page,
 }) => {
   await page.evaluate(() => window.paint79.setColor('rgba(255, 0, 0, 0.5)'));
-  await expect(page.getByLabel('描画色')).toHaveValue('#ff0000');
+  expect(await displayedColor(page)).toBe('#ff0000');
   await page.evaluate(() => window.paint79.setColor('blue'));
-  await expect(page.getByLabel('描画色')).toHaveValue('#0000ff');
+  expect(await displayedColor(page)).toBe('#0000ff');
   expect(await page.evaluate(() => window.paint79.getColor())).toBe('blue');
 });
 
@@ -89,7 +104,7 @@ test('広色域・他の色空間の描画色も、sRGB の近似色を表示す
   ];
   for (const [css, [r, g, b]] of cases) {
     await page.evaluate((c) => window.paint79.setColor(c), css);
-    const value = await page.getByLabel('描画色').inputValue();
+    const value = await displayedColor(page);
     const rgb = [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
     // 色空間の変換の誤差を許容する
     expect(Math.abs(rgb[0]! - r), `${css}: ${value}`).toBeLessThanOrEqual(8);

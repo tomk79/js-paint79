@@ -131,7 +131,9 @@ test.describe('言語', () => {
     const edges = () =>
       page.evaluate(() => {
         const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
-        const trigger = root.querySelector('[aria-haspopup="dialog"]')!.getBoundingClientRect();
+        const trigger = root
+          .querySelector('[aria-haspopup="dialog"][aria-expanded="true"]')!
+          .getBoundingClientRect();
         const popup = root.querySelector('.popup:not([hidden])')!.getBoundingClientRect();
         return { left: popup.left - trigger.left, right: popup.right - trigger.right };
       });
@@ -151,7 +153,9 @@ test.describe('言語', () => {
     const right = () =>
       page.evaluate(() => {
         const root = window.paint79.getCanvas().getRootNode() as ShadowRoot;
-        const trigger = root.querySelector('[aria-haspopup="dialog"]')!.getBoundingClientRect();
+        const trigger = root
+          .querySelector('[aria-haspopup="dialog"][aria-expanded="true"]')!
+          .getBoundingClientRect();
         const popup = root.querySelector('.popup:not([hidden])')!.getBoundingClientRect();
         return popup.right - trigger.right;
       });

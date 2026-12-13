@@ -1,0 +1,55 @@
+import { type PaletteInput } from './palette-logic.js';
+/** 一式に書き出すデータ。string は受け取った文字列(読み込めない場合も、そのまま書き出す) */
+type PaletteData = {
+    kind: 'string';
+    value: string;
+} | {
+    kind: 'blob';
+    blob: Blob;
+};
+/** 表示と色の取得に使う画像 */
+export type PaletteImage = ImageBitmap | HTMLCanvasElement;
+export interface PaletteItem {
+    readonly id: string;
+    readonly standard: boolean;
+    /** 標準パレットでは null(UI の言語で表示する) */
+    readonly name: string | null;
+    /** 書き出すデータ。null は未編集の標準パレット */
+    readonly data: PaletteData | null;
+    /** 画像。null は読み込めないパレット */
+    readonly image: PaletteImage | null;
+}
+/** 標準パレットの画像を描く(docs/specs/editor.md の「標準パレット」) */
+export declare function createStandardPaletteCanvas(): HTMLCanvasElement;
+export declare class PaletteStore {
+    #private;
+    constructor(onChange: (blob: Blob) => void);
+    get items(): readonly PaletteItem[];
+    /** 読めない一式を渡された状態か */
+    get unreadable(): boolean;
+    get loading(): boolean;
+    /** パレットの編集・追加・削除ができるか(読み込み中と、読めない一式を渡された状態ではできない) */
+    get editable(): boolean;
+    find(id: string | null): PaletteItem | undefined;
+    /** 一式・読み込み状態が変わったときに呼ぶ関数を登録する。戻り値で解除する */
+    subscribe(fn: () => void): () => void;
+    /** 標準パレットの画像の Blob(編集画面で開くため) */
+    standardBlob(): Promise<Blob>;
+    /** パレットの画像の Blob(編集画面で開くため)。読み込めないパレットでは null */
+    blobOf(item: PaletteItem): Promise<Blob | null>;
+    /**
+     * 一式を読み込んで差し替える(palettes オプション、setPalettes())。
+     * 読めない一式の場合は、標準パレットだけにして reject する
+     */
+    load(input: PaletteInput): Promise<void>;
+    /**
+     * 編集画面での保存。id が null の場合は末尾に追加する。blob が null の場合は、標準パレットを
+     * 未編集に戻す。undefined の場合は、画像を変えない(名前だけを変える)。
+     * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null
+     */
+    save(id: string | null, name: string | null, blob: Blob | null | undefined): Promise<string | null>;
+    /** パレットを削除する。標準パレットは削除できない */
+    remove(id: string): void;
+    destroy(): void;
+}
+export {};

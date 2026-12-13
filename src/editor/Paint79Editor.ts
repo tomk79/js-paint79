@@ -3,8 +3,10 @@
 // Paint79 は ../index.js から読み込む。ビルドの際に、ES Modules 版のエディタが dist/paint79.mjs を
 // そのまま共有できるようにするため(Paint79.js を直接読み込むと、本体が別のチャンクに分けられる)
 import Paint79 from '../index.js';
+import { Emitter } from '../events/Emitter.js';
 import { isRtlLocale, validateLocale, type Locale } from '../model/locale.js';
 import type { Paint79Options } from '../model/options.js';
+import { createHexConverter } from './color.js';
 import { h } from './dom.js';
 import { ImageSizeDialog } from './ImageSizeDialog.js';
 import { LayerPanel } from './LayerPanel.js';
@@ -30,15 +32,51 @@ import {
   type Size,
   type View,
 } from './logic.js';
+import { PaletteEditDialog } from './PaletteEditDialog.js';
+import { validatePaletteInput } from './palette-logic.js';
+import { PalettePopover } from './PalettePopover.js';
+import { PaletteStore, type PaletteItem } from './PaletteStore.js';
 import { PopupController } from './popup.js';
 import { createStyleSheet } from './styles.js';
 import { Toolbar, type ZoomAction } from './Toolbar.js';
 
 export type { ColorScheme } from './logic.js';
 
+/** アプリケーションが用意するパレット(docs/specs/editor.md の「パレットの一式」) */
+export interface PaletteInput {
+  /** パレット名 */
+  name: string;
+  /** パレット画像の Blob、または URL 文字列(data URL を含む) */
+  image: Blob | string;
+}
+
 export interface Paint79EditorOptions extends Paint79Options {
   colorScheme?: ColorScheme;
+  /** パレットの一式。palettechange で受け取った Blob、または PaletteInput の配列 */
+  palettes?: Blob | PaletteInput[];
 }
+
+/** palettechange イベントのイベントオブジェクト */
+export interface PaletteChangeEvent {
+  /** 変更後のパレットの一式(docs/specs/palette-format.md) */
+  palettes: Blob;
+}
+
+export interface Paint79EditorEventMap {
+  palettechange: PaletteChangeEvent;
+}
+
+/** エディタが発行するイベント(docs/specs/editor.md の「イベント」) */
+const EVENT_NAMES = ['palettechange'] as const;
+
+/**
+ * 編集画面の中のエディタ(docs/specs/editor.md の「パレットの編集画面」)を作るときの設定。
+ * 公開 API にしないため、オプションではなく、このモジュールの中だけで受け渡す
+ */
+interface NestedConfig {
+  store: PaletteStore;
+}
+let pendingNested: NestedConfig | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -83,6 +121,14 @@ export default class Paint79Editor {
   readonly #toolbar: Toolbar;
   readonly #panel: LayerPanel;
   readonly #imageSize: ImageSizeDialog;
+  readonly #emitter = new Emitter(EVENT_NAMES);
+  /** パレットの一式。編集画面の中のエディタは、外側のエディタのものを共有する */
+  readonly #store: PaletteStore;
+  readonly #ownsStore: boolean;
+  readonly #palette: PalettePopover;
+  /** パレットの編集画面。編集画面の中のエディタにはない */
+  readonly #paletteDialog: PaletteEditDialog | null;
+  readonly #editorEl: HTMLDivElement;
   /** 登録したイベントリスナー(内部の Paint79 と DOM)の解除 */
   readonly #unbind: (() => void)[] = [];
   /** UI の部品が登録したイベントリスナーを、destroy() でまとめて解除する */
@@ -145,14 +191,17 @@ export default class Paint79Editor {
   #gesture: { scale: number; base: number; ignored: boolean } | null = null;
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
+    const nested = pendingNested;
+    pendingNested = null;
     if (!(container instanceof HTMLElement)) {
       throw new TypeError('container には HTMLElement を指定してください');
     }
     if (options === undefined || options === null) options = {};
     if (!isRecord(options)) throw new TypeError('options にはオブジェクトを指定してください');
     // 各値の検証は、validateColorScheme / validateLocale と Paint79 のコンストラクタが行う
-    const { colorScheme, ...paintOptions } = options as Paint79EditorOptions;
+    const { colorScheme, palettes, ...paintOptions } = options as Paint79EditorOptions;
     this.#colorScheme = colorScheme === undefined ? 'auto' : validateColorScheme(colorScheme);
+    const paletteInput = palettes === undefined ? null : validatePaletteInput(palettes);
     this.#locale =
       paintOptions.locale === undefined ? browserLocale() : validateLocale(paintOptions.locale);
 
@@ -163,12 +212,19 @@ export default class Paint79Editor {
     this.#stage = stage;
     this.#area = h('div', { class: 'area', role: 'group', tabindex: 0 }, [stage]);
     const editor = h('div', { class: 'editor' }, [this.#area]);
+    this.#editorEl = editor;
     this.#root = h('div', { class: 'root' }, [editor]);
     shadow.appendChild(this.#root);
     this.#popups = new PopupController(this.#root, shadow);
     // UI の部品は、Paint79 を作る前に組み立てる(描画エリアの大きさを、配置した後の大きさにするため)。
     // 部品は、操作されたときと描画するときに、作成済みの Paint79 を参照する
     const paint79 = () => this.#paint79;
+    this.#ownsStore = !nested;
+    this.#store =
+      nested?.store ??
+      new PaletteStore((blob) => this.#emitter.emit('palettechange', { palettes: blob }));
+    // UI の部品で共有する。paint79 はゲッターのため、オブジェクトを複製(スプレッド構文等)すると、
+    // その時点の値(作成前の undefined)に固定される。部品ごとに必要な項目も、ここにまとめる
     const ctx = {
       get paint79() {
         return paint79();
@@ -178,18 +234,36 @@ export default class Paint79Editor {
       t: this.#t,
       zoom: (action: ZoomAction) => this.#zoom(action),
       openImageSize: (trigger: HTMLElement) => this.#openImageSize(trigger),
+      hex: createHexConverter(),
+      store: this.#store,
+      nested: !!nested,
+      edit: (item: PaletteItem, mode: 'edit' | 'new') => this.#paletteDialog?.open(item, mode),
+      locale: () => this.#locale,
+      colorScheme: () => this.#colorScheme,
+      pixelRatio: () => this.#pixelRatio,
+      createNested: (el: HTMLElement, size: { width: number; height: number }) =>
+        this.#createNested(el, size),
+      setInert: (inert: boolean) => this.#setInert(inert),
+      closed: (id: string | null) => {
+        if (id !== null) this.#palette.select(id);
+        this.#toolbar.colorButton.focus();
+      },
     };
     this.#toolbar = new Toolbar(ctx);
     this.#panel = new LayerPanel(ctx);
     this.#imageSize = new ImageSizeDialog(ctx);
+    this.#paletteDialog = nested ? null : new PaletteEditDialog(ctx);
+    this.#palette = new PalettePopover(ctx);
     editor.prepend(this.#toolbar.el);
     editor.append(this.#panel.el);
     this.#root.append(
       this.#toolbar.widthPopover,
       this.#toolbar.zoomPopover,
       this.#toolbar.moreMenu,
+      this.#palette.el,
       this.#imageSize.el,
     );
+    if (this.#paletteDialog) this.#root.append(this.#paletteDialog.el);
     this.#applyColorScheme();
     container.appendChild(this.#host);
 
@@ -221,6 +295,8 @@ export default class Paint79Editor {
       this.#host.remove();
       throw e;
     }
+    // 読めない一式も、オプションの場合は例外を投げない(docs/specs/editor.md の「読めない一式」)
+    if (paletteInput) this.#store.load(paletteInput).catch(() => {});
     // Paint79 のコンストラクタで検証済み。呼び出し側の配列が後で変更されても影響されないよう、複製する
     if (paintOptions.pointerTypes !== undefined) {
       this.#input.pointerTypes = [...paintOptions.pointerTypes];
@@ -270,12 +346,36 @@ export default class Paint79Editor {
     return this.#colorScheme;
   }
 
+  setPalettes(palettes: Blob | PaletteInput[]): Promise<void> {
+    this.#alive();
+    return this.#store.load(validatePaletteInput(palettes));
+  }
+
+  on<K extends keyof Paint79EditorEventMap>(
+    eventName: K,
+    listener: (event: Paint79EditorEventMap[K]) => void,
+  ): void {
+    this.#alive();
+    this.#emitter.on(eventName, listener);
+  }
+
+  off<K extends keyof Paint79EditorEventMap>(
+    eventName: K,
+    listener: (event: Paint79EditorEventMap[K]) => void,
+  ): void {
+    this.#alive();
+    this.#emitter.off(eventName, listener);
+  }
+
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
     this.#unbind.forEach((fn) => fn());
     this.#unbind.length = 0;
     this.#abort.abort();
+    this.#emitter.clear();
+    this.#paletteDialog?.destroy();
+    if (this.#ownsStore) this.#store.destroy();
     // 開いているものがあれば閉じ、エディタの外の押下の監視を解除する
     this.#popups.close({ restoreFocus: false });
     this.#resizeObserver.disconnect();
@@ -302,7 +402,10 @@ export default class Paint79Editor {
         }
       });
     };
-    on('toolchange', () => this.#toolbar.renderTool());
+    on('toolchange', () => {
+      this.#toolbar.renderTool();
+      this.#palette.renderColor();
+    });
     on('historychange', () => this.#renderHistory());
     on('layerchange', () => this.#panel.render());
     on('readonlychange', () => this.#renderAll());
@@ -421,6 +524,14 @@ export default class Paint79Editor {
       }),
     );
     listen(this.#panel.closeButton, 'click', () => this.#popups.close());
+    listen(this.#toolbar.colorButton, 'click', () =>
+      this.#palette.toggle(this.#toolbar.colorButton),
+    );
+    const unsubscribe = this.#store.subscribe(() => {
+      this.#palette.render();
+      this.#paletteDialog?.sync();
+    });
+    this.#unbind.push(unsubscribe);
   }
 
   #onKeyDown(e: KeyboardEvent): void {
@@ -435,6 +546,9 @@ export default class Paint79Editor {
       isComposing: e.isComposing,
       inTextField: isTextField(target),
     };
+    // パレットの編集画面を開いている間は、このエディタのショートカットを受け付けない
+    // (Esc は編集画面が扱う。docs/specs/editor.md の「パレットの編集画面」)
+    if (this.#paletteDialog?.isOpen) return;
     // 画像サイズのダイアログを開いている間は、Esc 以外のショートカットを受け付けない
     // (ダイアログの裏で、キャンバスやツールの状態を変えないため)。Tab はフォーカスの閉じ込めに使う
     const modal = this.#imageSize.isOpen;
@@ -865,11 +979,36 @@ export default class Paint79Editor {
     this.#renderZoom();
     this.#panel.applyLocale();
     this.#imageSize.applyLocale();
+    this.#palette.applyLocale();
+    this.#paletteDialog?.applyLocale();
     // 文字の方向と文言の長さが変わると、トリガーの位置が変わる
     this.#popups.reposition();
   }
 
   #applyColorScheme(): void {
     this.#root.dataset.scheme = this.#colorScheme;
+    this.#paletteDialog?.applyColorScheme();
+  }
+
+  /** 編集画面の中のエディタを作る。パレットの一式は、このエディタのものを共有する */
+  #createNested(container: HTMLElement, size: { width: number; height: number }): Paint79Editor {
+    pendingNested = { store: this.#store };
+    try {
+      return new Paint79Editor(container, {
+        width: size.width,
+        height: size.height,
+        pixelRatio: this.#pixelRatio,
+        locale: this.#locale,
+        colorScheme: this.#colorScheme,
+      });
+    } finally {
+      pendingNested = null;
+    }
+  }
+
+  /** 編集画面を開いている間、このエディタの UI を操作できなくする(フォーカスも移らない) */
+  #setInert(inert: boolean): void {
+    this.#popups.close({ restoreFocus: false });
+    this.#editorEl.inert = inert;
   }
 }

@@ -85,7 +85,9 @@ export function parseColorCode(text: string): string | null {
  * パレットの id を作る(docs/specs/palette-format.md の「識別子」)。fill は乱数でバイト列を埋める関数
  * (crypto.getRandomValues。テストで値を固定できるよう、引数で受け取る)
  */
-export function generatePaletteId(fill: (bytes: Uint8Array) => Uint8Array): string {
+export function generatePaletteId(
+  fill: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>,
+): string {
   return [...fill(new Uint8Array(8))].map(hex2).join('');
 }
 

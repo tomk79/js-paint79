@@ -98,7 +98,9 @@ export function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
 }
 
 /** data URL を MIME タイプとバイト列にする。解釈できない場合は null */
-export function decodeDataUrl(text: string): { mime: string; bytes: Uint8Array } | null {
+export function decodeDataUrl(
+  text: string,
+): { mime: string; bytes: Uint8Array<ArrayBuffer> } | null {
   const m = /^data:([^,]*?),(.*)$/s.exec(text);
   if (!m) return null;
   const params = m[1]!.split(';');

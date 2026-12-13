@@ -193,36 +193,10 @@ select {
   outline-offset: 1px;
 }
 
-.color {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-}
-
-.color input {
+.color .swatch {
   width: 30px;
   height: 30px;
-  padding: 0;
   border: 1px solid var(--border);
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-
-.color input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.color input::-webkit-color-swatch {
-  border: 0;
-  border-radius: 50%;
-}
-
-.color input::-moz-color-swatch {
-  border: 0;
   border-radius: 50%;
 }
 
@@ -627,6 +601,168 @@ select {
 
 .dialog-error {
   color: var(--danger);
+}
+
+/* ---- パレット ---- */
+
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.btn.danger {
+  color: var(--danger);
+}
+
+.palette {
+  display: grid;
+  gap: 8px;
+  max-width: calc(100% - 8px);
+}
+
+.palette-status,
+.palette-image-error {
+  margin: 0;
+  color: var(--muted);
+}
+
+.palette-frame {
+  display: flex;
+  justify-content: center;
+  /* 白や黒のチップも見分けられるよう、中間の色の背景に置く */
+  padding: 4px;
+  border-radius: 6px;
+  background: #808080;
+}
+
+.palette-image {
+  display: block;
+  /* 押したまま動かして色を取るため、スクロール・拡大のジェスチャーにしない */
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.palette-image-error {
+  padding: 16px 8px;
+  color: #ffffff;
+}
+
+.palette-code {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.palette-code .swatch {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex: none;
+}
+
+.palette-code .field {
+  flex: 1 1 auto;
+}
+
+.color-code,
+.palette-name input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.color-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.color-code[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.palette .dialog-error {
+  margin: 0;
+}
+
+.palette-actions,
+.palette-confirm-buttons,
+.palette-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.palette-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.palette-confirm p {
+  margin: 0;
+}
+
+.palette-dialog {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.palette-dialog > .palette-confirm {
+  margin: 8px;
+}
+
+.palette-dialog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 8px;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.palette-dialog h2 {
+  width: 100%;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.palette-name {
+  flex: 1 1 160px;
+}
+
+.palette-name input:disabled {
+  color: var(--muted);
+}
+
+.palette-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.focus-guard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 /* ---- コンパクトレイアウト ---- */

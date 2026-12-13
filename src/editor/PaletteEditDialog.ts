@@ -1,0 +1,421 @@
+// パレットの編集画面(DOM 依存)。仕様: docs/specs/editor.md の「パレットの編集画面」
+import type Paint79 from '../index.js';
+import type { Locale } from '../model/locale.js';
+import { h, listen } from './dom.js';
+import type { ColorScheme } from './logic.js';
+import type { MessageKey } from './messages.js';
+import type { PaletteItem, PaletteStore } from './PaletteStore.js';
+
+/** 編集エリアのエディタ(Paint79Editor の公開 API のうち、ここで使うもの) */
+export interface NestedEditor {
+  getPaint79(): Paint79;
+  setLocale(locale: string): void;
+  setColorScheme(scheme: ColorScheme): void;
+  destroy(): void;
+}
+
+export interface PaletteEditDialogContext {
+  /** 外側のエディタの Paint79(描画色・線の太さを引き継ぐ) */
+  paint79: Paint79;
+  /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
+  signal: AbortSignal;
+  t: (key: MessageKey, params?: Record<string, string>) => string;
+  store: PaletteStore;
+  locale: () => Locale;
+  colorScheme: () => ColorScheme;
+  pixelRatio: () => number;
+  /** 編集エリアのエディタを作る */
+  createNested: (container: HTMLElement, size: { width: number; height: number }) => NestedEditor;
+  /** 開いている間、外側のエディタの操作を受け付けなくする */
+  setInert: (inert: boolean) => void;
+  /** 閉じたとき。id は選ぶパレット(null の場合は選択を変えない) */
+  closed: (id: string | null) => void;
+}
+
+interface Target {
+  /** 編集中のパレットの id。新しいパレットでは null */
+  id: string | null;
+  standard: boolean;
+  /** 開いたときの名前(空の名前で保存した場合に使う) */
+  name: string;
+}
+
+export class PaletteEditDialog {
+  readonly el: HTMLDivElement;
+  readonly #heading: HTMLHeadingElement;
+  readonly #name: HTMLInputElement;
+  readonly #nameLabel: HTMLSpanElement;
+  readonly #reset: HTMLButtonElement;
+  readonly #delete: HTMLButtonElement;
+  readonly #cancel: HTMLButtonElement;
+  readonly #save: HTMLButtonElement;
+  readonly #confirm: HTMLDivElement;
+  readonly #confirmText: HTMLParagraphElement;
+  readonly #confirmOk: HTMLButtonElement;
+  readonly #confirmCancel: HTMLButtonElement;
+  readonly #stage: HTMLDivElement;
+  #target: Target | null = null;
+  #nested: NestedEditor | null = null;
+  /** 画像を変更した(編集エリアの change)。標準に戻した場合も含む */
+  #imageChanged = false;
+  /** 標準に戻した後、画像を変更していない */
+  #pristineStandard = false;
+  /** open() で読み込んでいる間は、change を変更として扱わない */
+  #loadingImage = false;
+  /** 保存・標準に戻す等の処理中 */
+  #busy = false;
+  /** 開くたびに増やす(閉じた後に終わった非同期の処理を無視するため) */
+  #session = 0;
+  #unlistenNested: (() => void) | null = null;
+
+  constructor(private readonly ctx: PaletteEditDialogContext) {
+    const on = <K extends keyof HTMLElementEventMap>(
+      el: HTMLElement,
+      type: K,
+      fn: (e: HTMLElementEventMap[K]) => void,
+    ) => listen(ctx.signal, el, type, fn);
+    const button = (cls: string) => h('button', { type: 'button', class: `btn ${cls}` });
+    this.#heading = h('h2', { id: 'palette-dialog-heading' });
+    this.#nameLabel = h('span', { class: 'field-label' });
+    this.#name = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' });
+    this.#reset = button('');
+    this.#delete = button('danger');
+    this.#cancel = button('');
+    this.#save = button('primary');
+    this.#confirmText = h('p');
+    this.#confirmOk = button('primary');
+    this.#confirmCancel = button('');
+    this.#confirm = h('div', { class: 'palette-confirm', role: 'alertdialog', hidden: true }, [
+      this.#confirmText,
+      h('div', { class: 'palette-confirm-buttons' }, [this.#confirmCancel, this.#confirmOk]),
+    ]);
+    this.#stage = h('div', { class: 'palette-stage' });
+    // フォーカスを編集画面の中で循環させるための番兵。編集エリアのエディタは別の Shadow DOM のため、
+    // 中の要素を数えずに、ブラウザの Tab の順序に任せ、端に来たら反対の端へ移す
+    const guard = (toStart: boolean) => {
+      const el = h('span', { class: 'focus-guard', tabindex: 0 });
+      on(el, 'focus', () => (toStart ? this.#first() : this.#last())?.focus());
+      return el;
+    };
+    this.el = h(
+      'div',
+      {
+        class: 'palette-dialog',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'palette-dialog-heading',
+        hidden: true,
+      },
+      [
+        guard(false),
+        h('div', { class: 'palette-dialog-header' }, [
+          this.#heading,
+          h('label', { class: 'field palette-name' }, [this.#nameLabel, this.#name]),
+          h('div', { class: 'palette-dialog-buttons' }, [
+            this.#reset,
+            this.#delete,
+            this.#cancel,
+            this.#save,
+          ]),
+        ]),
+        this.#confirm,
+        this.#stage,
+        guard(true),
+      ],
+    );
+    on(this.#save, 'click', () => void this.#onSave());
+    on(this.#cancel, 'click', () => this.cancel());
+    on(this.#reset, 'click', () =>
+      this.#ask(this.ctx.t('confirmResetPalette'), 'resetPalette', () => void this.#onReset()),
+    );
+    on(this.#delete, 'click', () =>
+      this.#ask(
+        this.ctx.t('confirmDeletePalette', { name: this.#target?.name ?? '' }),
+        'delete',
+        () => this.#onDelete(),
+      ),
+    );
+    on(this.#confirmCancel, 'click', () => this.#hideConfirm());
+    // Esc キーはキャンセルにする。編集エリアのエディタが処理した Esc(ポップオーバー等を閉じた)は
+    // 除く。パレット名の欄の Esc も扱う(エディタのショートカットの処理は、入力欄の Esc を扱わない)
+    on(this.el, 'keydown', (e) => {
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      e.preventDefault();
+      this.cancel();
+    });
+  }
+
+  get isOpen(): boolean {
+    return this.#target !== null;
+  }
+
+  /** item を編集する。mode が new の場合は、item を複製した新しいパレットを編集する */
+  open(item: PaletteItem, mode: 'edit' | 'new'): void {
+    if (this.isOpen) return;
+    const { t, store } = this.ctx;
+    const session = ++this.#session;
+    const displayName = item.standard ? t('standardPalette') : (item.name ?? '');
+    const isNew = mode === 'new';
+    this.#target = {
+      id: isNew ? null : item.id,
+      standard: !isNew && item.standard,
+      name: isNew ? t('paletteCopyName', { name: displayName }) : displayName,
+    };
+    this.#imageChanged = false;
+    this.#pristineStandard = false;
+    this.#busy = false;
+    this.#name.value = this.#target.name;
+    this.#name.disabled = this.#target.standard;
+    this.#delete.hidden = isNew || this.#target.standard;
+    this.#hideConfirm();
+    this.el.hidden = false;
+    this.ctx.setInert(true);
+    this.#render();
+    const size = item.image
+      ? { width: item.image.width, height: item.image.height }
+      : { width: 1, height: 1 };
+    const nested = this.ctx.createNested(this.#stage, size);
+    this.#nested = nested;
+    const p = nested.getPaint79();
+    const outer = this.ctx.paint79;
+    p.setColor(outer.getColor());
+    p.setLineWidth(outer.getLineWidth());
+    p.setTool('pen');
+    const onChange = () => {
+      if (this.#loadingImage) return;
+      this.#imageChanged = true;
+      this.#pristineStandard = false;
+    };
+    p.on('change', onChange);
+    this.#unlistenNested = () => {
+      try {
+        p.off('change', onChange);
+      } catch {
+        // 編集エリアのエディタが破棄済みの場合は、解除するものがない
+      }
+    };
+    // 標準パレットでは名前を変えられないため、キャンセルのボタンにフォーカスを移す
+    // (保存のボタンは、画像を読み込む間は無効になる)
+    (this.#target.standard ? this.#cancel : this.#name).focus();
+    void this.#loadImage(session, store.blobOf(item));
+  }
+
+  /** キャンセル(キャンセルのボタン、Esc キー)。変更がある場合は確認する */
+  cancel(): void {
+    if (!this.isOpen) return;
+    if (!this.#confirm.hidden) {
+      this.#hideConfirm();
+      return;
+    }
+    if (this.#dirty()) {
+      this.#ask(this.ctx.t('confirmDiscard'), 'discard', () => this.#close(null), 'keepEditing');
+    } else {
+      this.#close(null);
+    }
+  }
+
+  /** 一式・読み込み状態の変化に合わせる(docs/specs/editor.md の「一式の差し替え」) */
+  sync(): void {
+    const target = this.#target;
+    if (!target) return;
+    const { store } = this.ctx;
+    // 読めない一式を渡された場合と、編集中のパレットが一式からなくなった場合は、破棄して閉じる
+    if (store.unreadable || (target.id !== null && !store.find(target.id))) {
+      this.#close(null);
+      return;
+    }
+    this.#render();
+  }
+
+  applyLocale(): void {
+    const t = this.ctx.t;
+    this.#heading.textContent = t('editPaletteHeading');
+    this.#nameLabel.textContent = t('paletteName');
+    this.#reset.textContent = t('resetPalette');
+    this.#delete.textContent = t('delete');
+    this.#cancel.textContent = t('cancel');
+    this.#save.textContent = t('save');
+    if (this.#target?.standard) this.#name.value = t('standardPalette');
+    this.#nested?.setLocale(this.ctx.locale());
+  }
+
+  applyColorScheme(): void {
+    this.#nested?.setColorScheme(this.ctx.colorScheme());
+  }
+
+  destroy(): void {
+    this.#session++;
+    this.#destroyNested();
+    this.#target = null;
+  }
+
+  /** 開いている間に Tab で移る、最初と最後の項目 */
+  #first(): HTMLElement | null {
+    return this.#focusables()[0] ?? null;
+  }
+
+  #last(): HTMLElement | null {
+    const items = this.#focusables();
+    return items[items.length - 1] ?? null;
+  }
+
+  #focusables(): HTMLElement[] {
+    const candidates: HTMLElement[] = this.#confirm.hidden
+      ? [this.#name, this.#reset, this.#delete, this.#cancel, this.#save]
+      : [this.#confirmCancel, this.#confirmOk];
+    const items = candidates.filter(
+      (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
+    );
+    // 編集エリアのエディタは、最後の項目として扱う(中の移動はブラウザに任せる)
+    const host = this.#stage.firstElementChild;
+    if (this.#confirm.hidden && host instanceof HTMLElement) items.push(host);
+    return items;
+  }
+
+  async #loadImage(session: number, blob: Promise<Blob | null>): Promise<void> {
+    const nested = this.#nested;
+    if (!nested) return;
+    this.#busy = true;
+    this.#render();
+    try {
+      const source = await blob;
+      if (session !== this.#session || !source) return;
+      this.#loadingImage = true;
+      try {
+        await nested.getPaint79().open(source);
+      } finally {
+        this.#loadingImage = false;
+      }
+    } catch {
+      // 読み込めた画像だけを編集画面で開くため、ここで失敗することは通常ない
+    } finally {
+      if (session === this.#session) {
+        this.#busy = false;
+        this.#render();
+      }
+    }
+  }
+
+  #dirty(): boolean {
+    return this.#imageChanged || this.#nameValue() !== this.#target?.name;
+  }
+
+  /** 保存する名前。前後の空白を除き、空の場合は開いたときの名前 */
+  #nameValue(): string {
+    const name = this.#name.value.trim();
+    return name === '' ? (this.#target?.name ?? '') : name;
+  }
+
+  async #onSave(): Promise<void> {
+    const target = this.#target;
+    const nested = this.#nested;
+    if (!target || !nested || this.#busy || !this.ctx.store.editable) return;
+    const session = this.#session;
+    const name = target.standard ? null : this.#nameValue();
+    if (target.id !== null && !this.#dirty()) {
+      this.#close(target.id);
+      return;
+    }
+    this.#busy = true;
+    this.#render();
+    try {
+      // 画像を変えていない場合は、元のデータを保つ(undefined)。標準に戻しただけの標準パレットは
+      // 未編集(null)に戻す
+      const blob =
+        target.id !== null && !this.#imageChanged
+          ? undefined
+          : target.standard && this.#pristineStandard
+            ? null
+            : await nested.getPaint79().exportPNG();
+      if (session !== this.#session) return;
+      const id = await this.ctx.store.save(target.id, name, blob);
+      if (session !== this.#session) return;
+      this.#close(id);
+    } finally {
+      if (session === this.#session) {
+        this.#busy = false;
+        this.#render();
+      }
+    }
+  }
+
+  async #onReset(): Promise<void> {
+    const nested = this.#nested;
+    if (!nested || this.#busy) return;
+    const session = this.#session;
+    this.#busy = true;
+    this.#render();
+    try {
+      const blob = await this.ctx.store.standardBlob();
+      if (session !== this.#session) return;
+      this.#loadingImage = true;
+      try {
+        await nested.getPaint79().open(blob);
+      } finally {
+        this.#loadingImage = false;
+      }
+      if (session !== this.#session) return;
+      this.#imageChanged = true;
+      this.#pristineStandard = true;
+    } finally {
+      if (session === this.#session) {
+        this.#busy = false;
+        this.#render();
+        this.#reset.focus();
+      }
+    }
+  }
+
+  #onDelete(): void {
+    const target = this.#target;
+    if (!target?.id || target.standard || !this.ctx.store.editable) return;
+    this.ctx.store.remove(target.id);
+    // 選択は先頭(標準パレット)に移す
+    this.#close(this.ctx.store.items[0]?.id ?? null);
+  }
+
+  /** 確認を表示する。ok は確定のボタンの文言、cancel は取り消しのボタンの文言 */
+  #ask(text: string, ok: MessageKey, action: () => void, cancel: MessageKey = 'cancel'): void {
+    this.#confirmText.textContent = text;
+    this.#confirmOk.textContent = this.ctx.t(ok);
+    this.#confirmCancel.textContent = this.ctx.t(cancel);
+    this.#confirm.hidden = false;
+    this.#confirmOk.onclick = () => {
+      this.#hideConfirm();
+      action();
+    };
+    this.#confirmCancel.focus();
+  }
+
+  #hideConfirm(): void {
+    const wasOpen = !this.#confirm.hidden;
+    this.#confirm.hidden = true;
+    this.#confirmOk.onclick = null;
+    if (wasOpen && this.isOpen) this.#cancel.focus();
+  }
+
+  #render(): void {
+    const editable = this.ctx.store.editable && !this.#busy;
+    this.#save.disabled = !editable;
+    this.#delete.disabled = !editable;
+    this.#reset.disabled = this.#busy;
+  }
+
+  #destroyNested(): void {
+    this.#unlistenNested?.();
+    this.#unlistenNested = null;
+    this.#nested?.destroy();
+    this.#nested = null;
+  }
+
+  #close(id: string | null): void {
+    if (!this.#target) return;
+    this.#session++;
+    this.#target = null;
+    this.#hideConfirm();
+    this.#destroyNested();
+    this.el.hidden = true;
+    this.ctx.setInert(false);
+    this.ctx.closed(id);
+  }
+}

@@ -89,7 +89,7 @@ describe('parseColorCode()', () => {
 
 describe('generatePaletteId()', () => {
   test('8 バイトの乱数を 16 進数 16 桁(小文字)にする', () => {
-    const fill = (bytes: Uint8Array) => {
+    const fill = (bytes: Uint8Array<ArrayBuffer>) => {
       bytes.set([0x01, 0xab, 0x00, 0xff, 0x10, 0x9c, 0x7e, 0x02]);
       return bytes;
     };

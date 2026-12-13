@@ -25,5 +25,5 @@ export declare function bytesToDataUrl(bytes: Uint8Array, mime: string): string;
 /** data URL を MIME タイプとバイト列にする。解釈できない場合は null */
 export declare function decodeDataUrl(text: string): {
     mime: string;
-    bytes: Uint8Array;
+    bytes: Uint8Array<ArrayBuffer>;
 } | null;
