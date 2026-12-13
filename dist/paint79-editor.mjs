@@ -2748,7 +2748,7 @@ var Ge = class {
 			id: o ? null : e.id,
 			standard: !o && e.standard,
 			name: o ? n("paletteCopyName", { name: a }) : a
-		}, this.#m = !1, this.#h = !1, this.#_ = !1, this.#v = !1, this.#C = null, this.#w = !1, this.#L(), this.#t.value = this.#f.name, this.#t.disabled = this.#f.standard, this.#i.hidden = o || this.#f.standard, this.#F(), this.el.hidden = !1, this.ctx.setInert(!0), this.#I();
+		}, this.#m = !1, this.#h = !1, this.#_ = !1, this.#v = !1, this.#g = !1, this.#C = null, this.#w = !1, this.#L(), this.#t.value = this.#f.name, this.#t.disabled = this.#f.standard, this.#i.hidden = o || this.#f.standard, this.#F(), this.el.hidden = !1, this.ctx.setInert(!0), this.#I();
 		let s = e.image ? {
 			width: e.image.width,
 			height: e.image.height
@@ -2815,7 +2815,7 @@ var Ge = class {
 				try {
 					await n.getPaint79().open(r);
 				} finally {
-					this.#g = !1;
+					e === this.#y && (this.#g = !1);
 				}
 			} catch {
 				e === this.#y && (this.#w = !0, this.#L());
@@ -2870,7 +2870,7 @@ var Ge = class {
 				let t = e.getPaint79();
 				t.setBackground(null), await t.open(n);
 			} finally {
-				this.#g = !1;
+				t === this.#y && (this.#g = !1);
 			}
 			if (t !== this.#y) return;
 			this.#m = !0, this.#h = !0, this.#w = !1, this.#L();
@@ -2892,7 +2892,7 @@ var Ge = class {
 		this.#s.hidden = !0, this.#l.onclick = null, e && this.isOpen && this.#a.focus();
 	}
 	#I() {
-		this.#t.disabled = !!this.#f?.standard || this.#v, this.#d.inert = this.#v;
+		this.#t.disabled = !!this.#f?.standard || this.#v, this.#d.inert = this.#_;
 		let e = this.ctx.store.editable && !this.#_;
 		this.#o.disabled = !e || this.#w, this.#i.disabled = !e, this.#r.disabled = this.#_;
 	}

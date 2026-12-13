@@ -200,6 +200,7 @@ export class PaletteEditDialog {
     this.#pristineStandard = false;
     this.#busy = false;
     this.#saving = false;
+    this.#loadingImage = false;
     this.#limitError = null;
     this.#imageError = false;
     this.#renderError();
@@ -329,7 +330,8 @@ export class PaletteEditDialog {
       try {
         await nested.getPaint79().open(source);
       } finally {
-        this.#loadingImage = false;
+        // 閉じて開き直した場合は、新しい編集画面の読み込み中の印を消さない
+        if (session === this.#session) this.#loadingImage = false;
       }
     } catch {
       // 完成イメージは表示できても、レイヤーのピクセル数の合計が上限を超える Paint79 PNG 等は
@@ -425,7 +427,7 @@ export class PaletteEditDialog {
         p.setBackground(null);
         await p.open(blob);
       } finally {
-        this.#loadingImage = false;
+        if (session === this.#session) this.#loadingImage = false;
       }
       if (session !== this.#session) return;
       this.#imageChanged = true;
@@ -471,7 +473,9 @@ export class PaletteEditDialog {
 
   #render(): void {
     this.#name.disabled = !!this.#target?.standard || this.#saving;
-    this.#stage.inert = this.#saving;
+    // 画像の読み込み中(開いたとき、標準に戻すとき)と保存の処理中は、編集エリアを操作できなくする。
+    // 読み込み中に描いた内容は読み込みで上書きされ、保存中の変更は保存されないため
+    this.#stage.inert = this.#busy;
     const editable = this.ctx.store.editable && !this.#busy;
     this.#save.disabled = !editable || this.#imageError;
     this.#delete.disabled = !editable;

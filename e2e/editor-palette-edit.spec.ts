@@ -16,6 +16,8 @@ declare global {
   interface Window {
     /** 例外を投げる palettechange のリスナー */
     __throwing: () => void;
+    /** 止めている画像のデコード。呼ぶと、そのデコードを進める */
+    __heldDecodes: (() => void)[];
   }
 }
 
@@ -595,6 +597,64 @@ test.describe('編集エリアに読み込めない画像', () => {
     const url = (await paletteEvents(page))[0]!.palettes[1]!.image as string;
     // 標準パレットの画像(288 × 144)に置き換わる
     expect(await dataUrlSize(page, url)).toEqual([288, 144]);
+  });
+});
+
+test.describe('編集エリアへの画像の読み込み中', () => {
+  test.beforeEach(async ({ page }) => {
+    await setup(page);
+    await setRedBlue(page);
+    // 画像のデコード(createImageBitmap)を、テストが進めるまで止める
+    await page.evaluate(() => {
+      const original = window.createImageBitmap.bind(window) as (
+        ...args: unknown[]
+      ) => Promise<ImageBitmap>;
+      window.__heldDecodes = [];
+      window.createImageBitmap = ((...args: unknown[]) =>
+        new Promise<ImageBitmap>((resolve, reject) => {
+          window.__heldDecodes.push(() => original(...args).then(resolve, reject));
+        })) as typeof window.createImageBitmap;
+    });
+  });
+
+  /** 止めているデコードを、古い順に 1 つ進める */
+  async function releaseDecode(page: Page) {
+    await expect.poll(() => page.evaluate(() => window.__heldDecodes.length)).toBeGreaterThan(0);
+    await page.evaluate(() => window.__heldDecodes.shift()!());
+  }
+
+  async function startEdit(page: Page): Promise<Locator> {
+    const popover = await openPalette(page);
+    await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: '赤青' });
+    await popover.getByRole('button', { name: '編集', exact: true }).click();
+    const dialog = editDialog(page);
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  test('読み込みの間は、編集エリアを操作できない', async ({ page }) => {
+    const dialog = await startEdit(page);
+    const pen = dialog.getByRole('button', { name: 'ペン' });
+    await expect(pen.click({ trial: true, timeout: 500 })).rejects.toThrow();
+    await releaseDecode(page);
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+    await pen.click({ trial: true });
+  });
+
+  test('読み込み中に閉じて開き直しても、変更がないパレットは変更があるものとしない', async ({
+    page,
+  }) => {
+    let dialog = await startEdit(page);
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog).toBeHidden();
+    dialog = await startEdit(page);
+    // 1 回目の読み込みを終わらせてから、2 回目の読み込みを終わらせる
+    await releaseDecode(page);
+    await releaseDecode(page);
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    // 変更がないため、破棄の確認を表示せずに閉じる
+    await expect(dialog).toBeHidden();
   });
 });
 
