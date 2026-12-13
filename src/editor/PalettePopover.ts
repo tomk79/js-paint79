@@ -292,6 +292,10 @@ export class PalettePopover {
       return;
     }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // カラーコードの欄の入力は、色を取る前に確定する(フォーカスを外す)。preventDefault() で
+    // フォーカスが欄に残ると、閉じたときの change で、取った色を入力した値で上書きしてしまう
+    const root = this.el.getRootNode() as Document | ShadowRoot;
+    if (root.activeElement === this.#input) this.#input.blur();
     e.preventDefault();
     try {
       this.#canvas.setPointerCapture(e.pointerId);

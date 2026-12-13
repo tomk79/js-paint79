@@ -85,6 +85,8 @@ export class PaletteEditDialog {
   /** 開くたびに増やす(閉じた後に終わった非同期の処理を無視するため) */
   #session = 0;
   #unlistenNested: (() => void) | null = null;
+  /** 処理中の保存を、閉じたときに中断する(読み込みの終わりを待っている保存を、閉じた後に反映しない) */
+  #saveAbort: AbortController | null = null;
   readonly #error: HTMLParagraphElement;
   /** 保存すると超える上限(保存できなかった理由)。次に保存を押すまで表示する */
   #limitError: PaletteLimitError['kind'] | null = null;
@@ -271,6 +273,7 @@ export class PaletteEditDialog {
 
   destroy(): void {
     this.#session++;
+    this.#abortSave();
     this.#destroyNested();
     this.#target = null;
   }
@@ -363,7 +366,8 @@ export class PaletteEditDialog {
       if (session !== this.#session) return;
       let id: string | null;
       try {
-        id = await this.ctx.store.save(target.id, name, blob);
+        this.#saveAbort = new AbortController();
+        id = await this.ctx.store.save(target.id, name, blob, this.#saveAbort.signal);
       } catch (e) {
         // 上限を超える場合は保存せず、編集を続けられるよう、閉じずに理由を表示する
         if (!(e instanceof PaletteLimitError)) throw e;
@@ -462,6 +466,11 @@ export class PaletteEditDialog {
             : '';
   }
 
+  #abortSave(): void {
+    this.#saveAbort?.abort();
+    this.#saveAbort = null;
+  }
+
   #destroyNested(): void {
     this.#unlistenNested?.();
     this.#unlistenNested = null;
@@ -472,6 +481,7 @@ export class PaletteEditDialog {
   #close(id: string | null): void {
     if (!this.#target) return;
     this.#session++;
+    this.#abortSave();
     this.#target = null;
     this.#hideConfirm();
     this.#destroyNested();

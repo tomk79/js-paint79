@@ -269,12 +269,14 @@ export class PaletteStore {
    * 編集画面での保存。id が null の場合は末尾に追加する。blob が null の場合は、標準パレットを
    * 未編集に戻す。undefined の場合は、画像を変えない(名前だけを変える)。
    * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null。
-   * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる
+   * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる。
+   * signal が中断された場合(編集画面を閉じた場合)は、保存せずに null を返す
    */
   async save(
     id: string | null,
     name: string | null,
     blob: Blob | null | undefined,
+    signal?: AbortSignal,
   ): Promise<string | null> {
     // 画像を変える場合の、新しい画像とデータ
     const replacement =
@@ -297,8 +299,8 @@ export class PaletteStore {
         await new Promise<void>((resolve) => this.#loadWaiters.push(resolve));
         continue;
       }
-      // 破棄した場合と、読み込んだ一式が読めない一式だった場合は、保存しない
-      if (this.#destroyed || this.#unreadable) {
+      // 破棄した場合、中断された場合と、読み込んだ一式が読めない一式だった場合は、保存しない
+      if (this.#destroyed || signal?.aborted || this.#unreadable) {
         discard();
         return null;
       }
@@ -336,7 +338,7 @@ export class PaletteStore {
       }
       const text = await this.#serialize(next);
       if (this.#items !== base || this.#loading) continue;
-      if (this.#destroyed) {
+      if (this.#destroyed || signal?.aborted) {
         discard();
         return null;
       }

@@ -598,6 +598,39 @@ test.describe('一式の差し替えと編集画面', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('保存が読み込みの終わりを待っている間にキャンセルした場合は、保存しない', async ({
+    page,
+  }) => {
+    let release: () => void = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    await page.route('**/slow.png', async (route) => {
+      await released;
+      const body = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      await route.fulfill({ status: 200, contentType: 'image/png', body });
+    });
+    await setRedBlue(page);
+    const dialog = await openEdit(page, '赤青', '新しいパレット');
+    await page.evaluate(() => {
+      const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+      outer.querySelector<HTMLButtonElement>('.palette-dialog-buttons .primary')!.click();
+      window.__pending = window.editor.setPalettes([{ name: '遅い', image: '/slow.png' }]);
+    });
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog).toBeHidden();
+    release();
+    await page.evaluate(() => window.__pending);
+    // 保存の処理が続いていれば、読み込みの後に palettechange が発生する
+    await page.waitForTimeout(500);
+    expect(await paletteEvents(page)).toEqual([]);
+    const popover = await openPalette(page);
+    await expect(
+      popover.getByRole('combobox', { name: 'パレット' }).getByRole('option'),
+    ).toHaveText(['標準', '遅い']);
+  });
+
   test('新しいパレットの編集中に差し替えられた場合は、編集を続け、保存すると新しい一式の末尾に追加する', async ({
     page,
   }) => {

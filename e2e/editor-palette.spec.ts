@@ -180,6 +180,17 @@ test.describe('カラーコード', () => {
     expect(await getColor(page)).toBe('#00ff80');
   });
 
+  test('確定していない入力のままパレットの色を取った場合は、取った色を描画色にする', async ({
+    page,
+  }) => {
+    const popover = await openPalette(page);
+    const input = popover.getByRole('textbox', { name: 'カラーコード' });
+    await input.fill('#00ff80');
+    await clickImage(page, popover.getByRole('img', { name: '標準' }), ...chip(0, 2));
+    await expect(popover).toBeHidden();
+    expect(await getColor(page)).toBe('#ff0000');
+  });
+
   test('正しくない値は反映せず、エラーを表示し、Enter でも閉じない。入力を変えるとエラーを消す', async ({
     page,
   }) => {

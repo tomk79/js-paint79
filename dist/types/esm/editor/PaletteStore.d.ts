@@ -54,9 +54,10 @@ export declare class PaletteStore {
      * 編集画面での保存。id が null の場合は末尾に追加する。blob が null の場合は、標準パレットを
      * 未編集に戻す。undefined の場合は、画像を変えない(名前だけを変える)。
      * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null。
-     * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる
+     * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる。
+     * signal が中断された場合(編集画面を閉じた場合)は、保存せずに null を返す
      */
-    save(id: string | null, name: string | null, blob: Blob | null | undefined): Promise<string | null>;
+    save(id: string | null, name: string | null, blob: Blob | null | undefined, signal?: AbortSignal): Promise<string | null>;
     /** パレットを削除する。標準パレットは削除できない */
     remove(id: string): void;
     destroy(): void;
