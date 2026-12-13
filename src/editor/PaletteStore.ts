@@ -240,9 +240,11 @@ export class PaletteStore {
             data: data[i]!,
           })),
         ];
-        if (!(await this.#withinSizeLimit(entries))) {
-          throw unreadable(`書き出すと、一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`);
-        }
+      }
+      // 読み込んだ一式を書き出したときの大きさで判定する。Blob の場合も、標準パレットを補うと
+      // 元の Blob より大きくなることがある。上限以下の一式は、パレットを削除しても上限を超えない
+      if (!(await this.#withinSizeLimit(entries))) {
+        throw unreadable(`書き出すと、一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`);
       }
       const items = await Promise.all(entries.map((e) => this.#decode(e)));
       if (!current()) {

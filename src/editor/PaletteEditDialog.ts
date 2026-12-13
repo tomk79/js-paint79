@@ -394,7 +394,11 @@ export class PaletteEditDialog {
       if (session !== this.#session) return;
       this.#loadingImage = true;
       try {
-        await nested.getPaint79().open(blob);
+        // 背景色が残っていると(Paint79 PNG のパレットで背景色を復元した場合等)、標準パレットの
+        // チップの間が透明にならない。open() は普通の PNG では背景色を変えないため、先に透明にする
+        const p = nested.getPaint79();
+        p.setBackground(null);
+        await p.open(blob);
       } finally {
         this.#loadingImage = false;
       }

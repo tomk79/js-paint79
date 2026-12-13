@@ -162,6 +162,33 @@ test.describe('一式の上限', () => {
     await expect(popover.getByRole('button', { name: '編集', exact: true })).toBeDisabled();
   });
 
+  test('Blob が 16 MiB 以下でも、読み込んだ一式(標準パレットを補ったもの)を書き出すと超える場合は、読めない一式として扱う', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async (max) => {
+      // 標準パレットを含まない、ちょうど 16 MiB の一式。読み込むと先頭に標準パレットを補うため、
+      // そのまま小さなパレットを削除すると、16 MiB を超える一式を書き出すことになる
+      const make = (fill: number) =>
+        JSON.stringify({
+          format: 'paint79-palettes',
+          version: 1,
+          palettes: [
+            { id: 'big', name: 'big', image: 'x'.repeat(fill) },
+            { id: 's', name: 's', image: 'y' },
+          ],
+        });
+      const blob = new Blob([make(max - make(0).length)], { type: 'application/json' });
+      const loaded = await window.editor.setPalettes(blob).then(
+        () => 'resolved',
+        () => 'rejected',
+      );
+      return { size: blob.size, loaded };
+    }, MAX_BYTES);
+    expect(result).toEqual({ size: MAX_BYTES, loaded: 'rejected' });
+    const popover = await openPalette(page);
+    await expect(popover.getByText('パレットを読み込めません')).toBeVisible();
+  });
+
   test('配列で渡したパレットを書き出すと 16 MiB を超える場合は、読めない一式として扱う', async ({
     page,
   }) => {

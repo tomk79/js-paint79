@@ -999,6 +999,8 @@ export default class Paint79Editor {
       return new Paint79Editor(container, {
         width: size.width,
         height: size.height,
+        // 既定の白で開くと、保存したときにパレット画像の透明な部分(チップの間等)が白くなる
+        background: null,
         pixelRatio: this.#pixelRatio,
         locale: this.#locale,
         colorScheme: this.#colorScheme,

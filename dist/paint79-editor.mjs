@@ -2451,25 +2451,26 @@ var He = class {
 					}
 				}));
 			} else {
-				let n = /* @__PURE__ */ new Set([j]), i = e.items.map(() => {
+				let n = /* @__PURE__ */ new Set([j]), r = e.items.map(() => {
 					let e = Y(n);
 					return n.add(e), e;
-				}), a = await Promise.all(e.items.map((e) => e.image instanceof Blob ? Promise.resolve({
+				}), i = await Promise.all(e.items.map((e) => e.image instanceof Blob ? Promise.resolve({
 					kind: "blob",
 					blob: e.image
 				}) : this.#p(e.image)));
-				if (t = [{
+				t = [{
 					id: j,
 					standard: !0,
 					name: null,
 					data: null
 				}, ...e.items.map((e, t) => ({
-					id: i[t],
+					id: r[t],
 					standard: !1,
 					name: e.name,
-					data: a[t]
-				}))], !await this.#y(t)) throw r(`書き出すと、一式の大きさが ${M} バイトを超えます`);
+					data: i[t]
+				}))];
 			}
+			if (!await this.#y(t)) throw r(`書き出すと、一式の大きさが ${M} バイトを超えます`);
 			let i = await Promise.all(t.map((e) => this.#m(e)));
 			if (!n()) {
 				for (let e of i) e.image !== this.#l && J(e.image);
@@ -2836,7 +2837,8 @@ var We = class {
 			if (t !== this.#v) return;
 			this.#g = !0;
 			try {
-				await e.getPaint79().open(n);
+				let t = e.getPaint79();
+				t.setBackground(null), await t.open(n);
 			} finally {
 				this.#g = !1;
 			}
@@ -3880,6 +3882,7 @@ var rt = class n {
 			return new n(e, {
 				width: t.width,
 				height: t.height,
+				background: null,
 				pixelRatio: this.#S,
 				locale: this.#y,
 				colorScheme: this.#b

@@ -306,6 +306,40 @@ test.describe('編集画面', () => {
     expect(await getColor(page)).toBe('#0000ff');
   });
 
+  test('編集エリアは背景色を透明で開き、保存してもパレット画像の透明な部分を保つ', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '標準', '新しいパレット');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const url = (await paletteEvents(page))[0]!.palettes[2]!.image as string;
+    // (0, 0) はチップの外(透明)、(12, 12) は先頭のチップの内部
+    expect((await dataUrlPixel(page, url, 0, 0))[3]).toBe(0);
+    expect((await dataUrlPixel(page, url, 12, 12))[3]).toBe(255);
+  });
+
+  test('「標準に戻す」は、背景色も透明にする', async ({ page }) => {
+    // 背景色が白の Paint79 PNG のパレット
+    await page.evaluate(async () => {
+      const div = document.createElement('div');
+      document.body.append(div);
+      const p = new window.Paint79(div, { width: 20, height: 10 });
+      const image = await p.exportPNG();
+      p.destroy();
+      div.remove();
+      await window.editor.setPalettes([{ name: '白', image }]);
+    });
+    const dialog = await openEdit(page, '白');
+    await dialog.getByRole('button', { name: '標準に戻す' }).click();
+    await dialog.getByRole('alertdialog').getByRole('button', { name: '標準に戻す' }).click();
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const url = (await paletteEvents(page))[0]!.palettes[1]!.image as string;
+    expect((await dataUrlPixel(page, url, 0, 0))[3]).toBe(0);
+    expect((await dataUrlPixel(page, url, 12, 12))[3]).toBe(255);
+  });
+
   test('標準パレットの複製の名前は「標準 のコピー」。キャンセルした場合は何も追加しない', async ({
     page,
   }) => {
