@@ -1,6 +1,7 @@
 // Paint79Editor のパレットの編集画面(docs/specs/editor.md の「パレットの編集画面」以降)
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { COMPACT, resizeContainer, setupEditor, STANDARD } from './helpers/editor';
+import type * as Paint79Chunk from '../src/format/paint79-chunk';
 import {
   clickImage,
   colorButton,
@@ -62,6 +63,14 @@ async function drawAcross(page: Page, dialog: Locator) {
   await page.mouse.move(box.x + box.width / 2, y, { steps: 4 });
   await page.mouse.move(box.x + box.width - 1, y, { steps: 4 });
   await page.mouse.up();
+}
+
+/** data URL の画像の大きさ */
+async function dataUrlSize(page: Page, url: string) {
+  return page.evaluate(async (url) => {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    return [bitmap.width, bitmap.height];
+  }, url);
 }
 
 /** data URL の画像の (x, y) のピクセル値 */
@@ -514,6 +523,81 @@ test.describe('編集画面', () => {
   });
 });
 
+test.describe('編集エリアに読み込めない画像', () => {
+  test.beforeEach(async ({ page }) => {
+    await setup(page);
+    // 完成イメージは 2048 × 2048 で表示できるが、レイヤーが 65 枚あり、編集エリアの open() が
+    // ピクセル数の合計の上限(16384 × 16384)を超えて失敗する Paint79 PNG のパレット
+    await page.evaluate(async () => {
+      const chunk: typeof Paint79Chunk = await import('/src/format/paint79-chunk.ts' as string);
+      const c = document.createElement('canvas');
+      c.width = 2048;
+      c.height = 2048;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 20, 20);
+      const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+      const png = new Uint8Array(await blob.arrayBuffer());
+      const layers = Array.from({ length: 65 }, (_, i) => ({
+        id: `l${i}`,
+        name: `L${i}`,
+        visible: true,
+        opacity: 1,
+        locked: false,
+        blendMode: 'normal' as const,
+        image: png,
+      }));
+      const bytes = chunk.embedPaint79Data(png, {
+        width: 2048,
+        height: 2048,
+        pixelRatio: 1,
+        background: null,
+        activeLayerId: 'l0',
+        layers,
+      });
+      await window.editor.setPalettes([
+        { name: '多層', image: new Blob([bytes], { type: 'image/png' }) },
+      ]);
+    });
+  });
+
+  /** 編集画面を開き、画像の読み込みが終わるまで待つ */
+  async function openFailing(page: Page, button: string): Promise<Locator> {
+    const popover = await openPalette(page);
+    await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: '多層' });
+    await popover.getByRole('button', { name: button, exact: true }).click();
+    const dialog = editDialog(page);
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  test('「このパレットの画像を編集できません」と表示し、保存を無効にする', async ({ page }) => {
+    const dialog = await openFailing(page, '編集');
+    await expect(dialog.getByText('このパレットの画像を編集できません')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog).toBeHidden();
+    // 複製しても同じ
+    const copy = await openFailing(page, '新しいパレット');
+    await expect(copy.getByText('このパレットの画像を編集できません')).toBeVisible();
+    await expect(copy.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('「標準に戻す」の後は、表示を消して保存できる', async ({ page }) => {
+    const dialog = await openFailing(page, '編集');
+    await expect(dialog.getByText('このパレットの画像を編集できません')).toBeVisible();
+    await dialog.getByRole('button', { name: '標準に戻す' }).click();
+    await dialog.getByRole('alertdialog').getByRole('button', { name: '標準に戻す' }).click();
+    await expect(dialog.getByText('このパレットの画像を編集できません')).toBeHidden();
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const url = (await paletteEvents(page))[0]!.palettes[1]!.image as string;
+    // 標準パレットの画像(288 × 144)に置き換わる
+    expect(await dataUrlSize(page, url)).toEqual([288, 144]);
+  });
+});
+
 test.describe('一式の差し替えと編集画面', () => {
   test.beforeEach(async ({ page }) => {
     await setup(page);
@@ -554,6 +638,29 @@ test.describe('一式の差し替えと編集画面', () => {
     const dialog = await openEdit(page, '赤青');
     await dialog.getByRole('textbox', { name: 'パレット名' }).fill('変更');
     await setRedBlue(page);
+    await expect(dialog).toBeHidden();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('id が同じでも、標準パレットかどうかが変わった場合は、確認なしで閉じる', async ({
+    page,
+  }) => {
+    const rects: [number, number, number, number, string][] = [[0, 0, 4, 4, '#ff0000']];
+    await page.evaluate(async () => {
+      await window.editor.setPalettes(
+        await window.__set([{ id: 's', standard: true, image: null }]),
+      );
+    });
+    const dialog = await openEdit(page, '標準');
+    await drawAcross(page, dialog);
+    await page.evaluate(async (rects) => {
+      await window.editor.setPalettes(
+        await window.__set([
+          { id: 'x', standard: true, image: null },
+          { id: 's', name: 'S', image: { width: 4, height: 4, rects } },
+        ]),
+      );
+    }, rects);
     await expect(dialog).toBeHidden();
     expect(await paletteEvents(page)).toEqual([]);
   });

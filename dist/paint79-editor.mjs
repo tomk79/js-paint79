@@ -1057,7 +1057,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "標準パレットに戻しますか？ 元に戻す履歴も消えます。",
 		paletteLimit: "パレットは {max} 個までです",
 		paletteSetTooLarge: "パレットが大きすぎるため保存できません",
-		paletteImageTooLarge: "パレットの画像は幅・高さとも {max} ピクセルまでです"
+		paletteImageTooLarge: "パレットの画像は幅・高さとも {max} ピクセルまでです",
+		paletteImageNotEditable: "このパレットの画像を編集できません"
 	},
 	en: {
 		toolbar: "Toolbar",
@@ -1143,7 +1144,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Reset to the standard palette? The undo history will also be cleared.",
 		paletteLimit: "You can have up to {max} palettes",
 		paletteSetTooLarge: "The palettes are too large to save",
-		paletteImageTooLarge: "Palette images can be up to {max} pixels wide and high"
+		paletteImageTooLarge: "Palette images can be up to {max} pixels wide and high",
+		paletteImageNotEditable: "This palette image cannot be edited"
 	},
 	"zh-CN": {
 		toolbar: "工具栏",
@@ -1229,7 +1231,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "要恢复为标准调色板吗？撤销记录也将被清除。",
 		paletteLimit: "最多可以有 {max} 个调色板",
 		paletteSetTooLarge: "调色板过大，无法保存",
-		paletteImageTooLarge: "调色板图像的宽度和高度最多为 {max} 像素"
+		paletteImageTooLarge: "调色板图像的宽度和高度最多为 {max} 像素",
+		paletteImageNotEditable: "无法编辑此调色板的图像"
 	},
 	"zh-TW": {
 		toolbar: "工具列",
@@ -1315,7 +1318,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "要還原為標準調色盤嗎？復原記錄也會被清除。",
 		paletteLimit: "最多可以有 {max} 個調色盤",
 		paletteSetTooLarge: "調色盤過大，無法儲存",
-		paletteImageTooLarge: "調色盤圖片的寬度和高度最多為 {max} 像素"
+		paletteImageTooLarge: "調色盤圖片的寬度和高度最多為 {max} 像素",
+		paletteImageNotEditable: "無法編輯此調色盤的圖片"
 	},
 	ar: {
 		toolbar: "شريط الأدوات",
@@ -1401,7 +1405,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "هل تريد الإعادة إلى لوحة الألوان القياسية؟ سيتم أيضًا مسح سجل التراجع.",
 		paletteLimit: "يمكنك الاحتفاظ بما يصل إلى {max} من لوحات الألوان",
 		paletteSetTooLarge: "لوحات الألوان كبيرة جدًا بحيث يتعذّر حفظها",
-		paletteImageTooLarge: "يمكن أن يصل عرض صور لوحات الألوان وارتفاعها إلى {max} بكسل كحد أقصى"
+		paletteImageTooLarge: "يمكن أن يصل عرض صور لوحات الألوان وارتفاعها إلى {max} بكسل كحد أقصى",
+		paletteImageNotEditable: "لا يمكن تعديل صورة لوحة الألوان هذه"
 	},
 	hi: {
 		toolbar: "टूलबार",
@@ -1487,7 +1492,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "मानक पैलेट पर रीसेट करें? पूर्ववत करने का इतिहास भी साफ़ हो जाएगा।",
 		paletteLimit: "आप अधिकतम {max} पैलेट रख सकते हैं",
 		paletteSetTooLarge: "पैलेट बहुत बड़े हैं, इसलिए सहेजे नहीं जा सकते",
-		paletteImageTooLarge: "पैलेट की छवियों की चौड़ाई और ऊँचाई अधिकतम {max} पिक्सेल हो सकती है"
+		paletteImageTooLarge: "पैलेट की छवियों की चौड़ाई और ऊँचाई अधिकतम {max} पिक्सेल हो सकती है",
+		paletteImageNotEditable: "इस पैलेट की छवि संपादित नहीं की जा सकती"
 	},
 	es: {
 		toolbar: "Barra de herramientas",
@@ -1573,7 +1579,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "¿Restablecer a la paleta estándar? También se borrará el historial de deshacer.",
 		paletteLimit: "Puedes tener hasta {max} paletas",
 		paletteSetTooLarge: "Las paletas son demasiado grandes para guardarlas",
-		paletteImageTooLarge: "Las imágenes de las paletas pueden tener hasta {max} píxeles de ancho y de alto"
+		paletteImageTooLarge: "Las imágenes de las paletas pueden tener hasta {max} píxeles de ancho y de alto",
+		paletteImageNotEditable: "No se puede editar la imagen de esta paleta"
 	},
 	fr: {
 		toolbar: "Barre d'outils",
@@ -1659,7 +1666,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Rétablir la palette standard ? L'historique d'annulation sera également effacé.",
 		paletteLimit: "Vous pouvez avoir jusqu'à {max} palettes",
 		paletteSetTooLarge: "Les palettes sont trop volumineuses pour être enregistrées",
-		paletteImageTooLarge: "Les images des palettes peuvent mesurer jusqu'à {max} pixels de large et de haut"
+		paletteImageTooLarge: "Les images des palettes peuvent mesurer jusqu'à {max} pixels de large et de haut",
+		paletteImageNotEditable: "Impossible de modifier l'image de cette palette"
 	},
 	bn: {
 		toolbar: "টুলবার",
@@ -1745,7 +1753,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "স্ট্যান্ডার্ড প্যালেটে ফিরিয়ে আনবেন? পূর্বাবস্থায় ফেরানোর ইতিহাসও মুছে যাবে।",
 		paletteLimit: "আপনি সর্বোচ্চ {max}টি প্যালেট রাখতে পারেন",
 		paletteSetTooLarge: "প্যালেটগুলি খুব বড় হওয়ায় সংরক্ষণ করা যাচ্ছে না",
-		paletteImageTooLarge: "প্যালেটের ছবির প্রস্থ ও উচ্চতা সর্বোচ্চ {max} পিক্সেল হতে পারে"
+		paletteImageTooLarge: "প্যালেটের ছবির প্রস্থ ও উচ্চতা সর্বোচ্চ {max} পিক্সেল হতে পারে",
+		paletteImageNotEditable: "এই প্যালেটের ছবি সম্পাদনা করা যাচ্ছে না"
 	},
 	ru: {
 		toolbar: "Панель инструментов",
@@ -1831,7 +1840,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Сбросить до стандартной палитры? История отмены также будет очищена.",
 		paletteLimit: "Можно создать не более {max} палитр",
 		paletteSetTooLarge: "Палитры слишком большие, их нельзя сохранить",
-		paletteImageTooLarge: "Ширина и высота изображения палитры — не более {max} пикселей"
+		paletteImageTooLarge: "Ширина и высота изображения палитры — не более {max} пикселей",
+		paletteImageNotEditable: "Изображение этой палитры нельзя изменить"
 	},
 	pt: {
 		toolbar: "Barra de ferramentas",
@@ -1917,7 +1927,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Restaurar a paleta padrão? O histórico de desfazer também será apagado.",
 		paletteLimit: "Você pode ter até {max} paletas",
 		paletteSetTooLarge: "As paletas são grandes demais para serem salvas",
-		paletteImageTooLarge: "As imagens das paletas podem ter até {max} pixels de largura e de altura"
+		paletteImageTooLarge: "As imagens das paletas podem ter até {max} pixels de largura e de altura",
+		paletteImageNotEditable: "Não é possível editar a imagem desta paleta"
 	},
 	ur: {
 		toolbar: "ٹول بار",
@@ -2003,7 +2014,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "معیاری پیلیٹ پر بحال کریں؟ کالعدم کرنے کی تاریخ بھی صاف ہو جائے گی۔",
 		paletteLimit: "آپ زیادہ سے زیادہ {max} پیلیٹس رکھ سکتے ہیں",
 		paletteSetTooLarge: "پیلیٹس بہت بڑے ہیں، اس لیے محفوظ نہیں کیے جا سکتے",
-		paletteImageTooLarge: "پیلیٹ کی تصاویر کی چوڑائی اور اونچائی زیادہ سے زیادہ {max} پکسل ہو سکتی ہے"
+		paletteImageTooLarge: "پیلیٹ کی تصاویر کی چوڑائی اور اونچائی زیادہ سے زیادہ {max} پکسل ہو سکتی ہے",
+		paletteImageNotEditable: "اس پیلیٹ کی تصویر میں ترمیم نہیں کی جا سکتی"
 	},
 	id: {
 		toolbar: "Bilah alat",
@@ -2089,7 +2101,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Kembalikan ke palet standar? Riwayat urungkan juga akan dihapus.",
 		paletteLimit: "Anda dapat memiliki hingga {max} palet",
 		paletteSetTooLarge: "Palet terlalu besar untuk disimpan",
-		paletteImageTooLarge: "Lebar dan tinggi gambar palet maksimal {max} piksel"
+		paletteImageTooLarge: "Lebar dan tinggi gambar palet maksimal {max} piksel",
+		paletteImageNotEditable: "Gambar palet ini tidak dapat diedit"
 	},
 	de: {
 		toolbar: "Werkzeugleiste",
@@ -2175,7 +2188,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Auf die Standardpalette zurücksetzen? Der Rückgängig-Verlauf wird ebenfalls gelöscht.",
 		paletteLimit: "Sie können bis zu {max} Paletten haben",
 		paletteSetTooLarge: "Die Paletten sind zu groß zum Speichern",
-		paletteImageTooLarge: "Palettenbilder dürfen höchstens {max} Pixel breit und hoch sein"
+		paletteImageTooLarge: "Palettenbilder dürfen höchstens {max} Pixel breit und hoch sein",
+		paletteImageNotEditable: "Das Bild dieser Palette kann nicht bearbeitet werden"
 	},
 	ko: {
 		toolbar: "도구 모음",
@@ -2261,7 +2275,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "표준 팔레트로 되돌리시겠습니까? 실행 취소 기록도 지워집니다.",
 		paletteLimit: "팔레트는 최대 {max}개까지 만들 수 있습니다",
 		paletteSetTooLarge: "팔레트가 너무 커서 저장할 수 없습니다",
-		paletteImageTooLarge: "팔레트 이미지의 너비와 높이는 최대 {max}픽셀입니다"
+		paletteImageTooLarge: "팔레트 이미지의 너비와 높이는 최대 {max}픽셀입니다",
+		paletteImageNotEditable: "이 팔레트의 이미지는 편집할 수 없습니다"
 	},
 	vi: {
 		toolbar: "Thanh công cụ",
@@ -2347,7 +2362,8 @@ var U = ["scale", "canvas"], ze = class {
 		confirmResetPalette: "Đặt lại về bảng màu tiêu chuẩn? Lịch sử hoàn tác cũng sẽ bị xóa.",
 		paletteLimit: "Bạn có thể có tối đa {max} bảng màu",
 		paletteSetTooLarge: "Các bảng màu quá lớn để lưu",
-		paletteImageTooLarge: "Hình ảnh bảng màu có chiều rộng và chiều cao tối đa {max} pixel"
+		paletteImageTooLarge: "Hình ảnh bảng màu có chiều rộng và chiều cao tối đa {max} pixel",
+		paletteImageNotEditable: "Không thể chỉnh sửa hình ảnh của bảng màu này"
 	}
 };
 function G(e, t, n = {}) {
@@ -2668,6 +2684,7 @@ var Ge = class {
 	#b = null;
 	#x;
 	#S = null;
+	#C = !1;
 	constructor(e) {
 		this.ctx = e;
 		let t = (t, n, r) => O(e.signal, t, n, r), n = (e) => C("button", {
@@ -2692,7 +2709,7 @@ var Ge = class {
 				class: "focus-guard",
 				tabindex: 0
 			});
-			return t(n, "focus", () => (e ? this.#C() : this.#w())?.focus()), n;
+			return t(n, "focus", () => (e ? this.#w() : this.#T())?.focus()), n;
 		};
 		this.el = C("div", {
 			class: "palette-dialog",
@@ -2716,7 +2733,7 @@ var Ge = class {
 			this.#s,
 			this.#d,
 			r(!0)
-		]), t(this.#o, "click", () => void this.#k()), t(this.#a, "click", () => this.cancel()), t(this.#r, "click", () => this.#M(this.ctx.t("confirmResetPalette"), "resetPalette", () => void this.#A())), t(this.#i, "click", () => this.#M(this.ctx.t("confirmDeletePalette", { name: this.#f?.name ?? "" }), "delete", () => this.#j())), t(this.#u, "click", () => this.#N()), t(this.el, "keydown", (e) => {
+		]), t(this.#o, "click", () => void this.#A()), t(this.#a, "click", () => this.cancel()), t(this.#r, "click", () => this.#N(this.ctx.t("confirmResetPalette"), "resetPalette", () => void this.#j())), t(this.#i, "click", () => this.#N(this.ctx.t("confirmDeletePalette", { name: this.#f?.name ?? "" }), "delete", () => this.#M())), t(this.#u, "click", () => this.#P()), t(this.el, "keydown", (e) => {
 			e.key !== "Escape" || e.isComposing || e.defaultPrevented || (e.preventDefault(), this.cancel());
 		});
 	}
@@ -2730,7 +2747,7 @@ var Ge = class {
 			id: o ? null : e.id,
 			standard: !o && e.standard,
 			name: o ? n("paletteCopyName", { name: a }) : a
-		}, this.#m = !1, this.#h = !1, this.#_ = !1, this.#S = null, this.#F(), this.#t.value = this.#f.name, this.#t.disabled = this.#f.standard, this.#i.hidden = o || this.#f.standard, this.#N(), this.el.hidden = !1, this.ctx.setInert(!0), this.#P();
+		}, this.#m = !1, this.#h = !1, this.#_ = !1, this.#S = null, this.#C = !1, this.#I(), this.#t.value = this.#f.name, this.#t.disabled = this.#f.standard, this.#i.hidden = o || this.#f.standard, this.#P(), this.el.hidden = !1, this.ctx.setInert(!0), this.#F();
 		let s = e.image ? {
 			width: e.image.width,
 			height: e.image.height
@@ -2748,35 +2765,35 @@ var Ge = class {
 			try {
 				l.off("change", d);
 			} catch {}
-		}, (this.#f.standard ? this.#a : this.#t).focus(), this.#E(i, r.blobOf(e));
+		}, (this.#f.standard ? this.#a : this.#t).focus(), this.#D(i, r.blobOf(e));
 	}
 	cancel() {
-		this.isOpen && (this.#s.hidden ? this.#D() ? this.#M(this.ctx.t("confirmDiscard"), "discard", () => this.#R(null), "keepEditing") : this.#R(null) : this.#N());
+		this.isOpen && (this.#s.hidden ? this.#O() ? this.#N(this.ctx.t("confirmDiscard"), "discard", () => this.#z(null), "keepEditing") : this.#z(null) : this.#P());
 	}
 	sync() {
 		let e = this.#f;
 		if (!e) return;
-		let { store: t } = this.ctx;
-		t.unreadable || e.id !== null && !t.find(e.id) ? this.#R(null) : this.#P();
+		let { store: t } = this.ctx, n = e.id === null ? null : t.find(e.id);
+		t.unreadable || e.id !== null && n?.standard !== e.standard ? this.#z(null) : this.#F();
 	}
 	applyLocale() {
 		let e = this.ctx.t;
-		this.#e.textContent = e("editPaletteHeading"), this.#n.textContent = e("paletteName"), this.#r.textContent = e("resetPalette"), this.#i.textContent = e("delete"), this.#a.textContent = e("cancel"), this.#o.textContent = e("save"), this.#f?.standard && (this.#t.value = e("standardPalette")), this.#F(), this.#p?.setLocale(this.ctx.locale());
+		this.#e.textContent = e("editPaletteHeading"), this.#n.textContent = e("paletteName"), this.#r.textContent = e("resetPalette"), this.#i.textContent = e("delete"), this.#a.textContent = e("cancel"), this.#o.textContent = e("save"), this.#f?.standard && (this.#t.value = e("standardPalette")), this.#I(), this.#p?.setLocale(this.ctx.locale());
 	}
 	applyColorScheme() {
 		this.#p?.setColorScheme(this.ctx.colorScheme());
 	}
 	destroy() {
-		this.#v++, this.#I(), this.#L(), this.#f = null;
-	}
-	#C() {
-		return this.#T()[0] ?? null;
+		this.#v++, this.#L(), this.#R(), this.#f = null;
 	}
 	#w() {
-		let e = this.#T();
-		return e[e.length - 1] ?? null;
+		return this.#E()[0] ?? null;
 	}
 	#T() {
+		let e = this.#E();
+		return e[e.length - 1] ?? null;
+	}
+	#E() {
 		let e = (this.#s.hidden ? [
 			this.#t,
 			this.#r,
@@ -2786,10 +2803,10 @@ var Ge = class {
 		] : [this.#u, this.#l]).filter((e) => !e.disabled && e.getClientRects().length > 0), t = this.#d.firstElementChild, n = t?.shadowRoot ? We(t.shadowRoot) : null;
 		return this.#s.hidden && n && e.push(n), e;
 	}
-	async #E(e, t) {
+	async #D(e, t) {
 		let n = this.#p;
 		if (n) {
-			this.#_ = !0, this.#P();
+			this.#_ = !0, this.#F();
 			try {
 				let r = await t;
 				if (e !== this.#v || !r) return;
@@ -2799,26 +2816,28 @@ var Ge = class {
 				} finally {
 					this.#g = !1;
 				}
-			} catch {} finally {
-				e === this.#v && (this.#_ = !1, this.#P());
+			} catch {
+				e === this.#v && (this.#C = !0, this.#I());
+			} finally {
+				e === this.#v && (this.#_ = !1, this.#F());
 			}
 		}
 	}
-	#D() {
-		let e = this.#f;
-		return e ? this.#m || !e.standard && this.#O() !== e.name : !1;
-	}
 	#O() {
+		let e = this.#f;
+		return e ? this.#m || !e.standard && this.#k() !== e.name : !1;
+	}
+	#k() {
 		let e = this.#t.value.trim();
 		return e === "" ? this.#f?.name ?? "" : e;
 	}
-	async #k() {
+	async #A() {
 		let e = this.#f, t = this.#p;
-		if (!e || !t || this.#_ || !this.ctx.store.editable) return;
-		let n = this.#v, r = e.standard ? null : this.#O();
-		if (this.#S = null, this.#F(), e.id !== null && !this.#D()) this.#R(e.id);
+		if (!e || !t || this.#_ || this.#C || !this.ctx.store.editable) return;
+		let n = this.#v, r = e.standard ? null : this.#k();
+		if (this.#S = null, this.#I(), e.id !== null && !this.#O()) this.#z(e.id);
 		else {
-			this.#_ = !0, this.#P();
+			this.#_ = !0, this.#F();
 			try {
 				let i = e.id !== null && !this.#m ? void 0 : e.standard && this.#h ? null : await t.getPaint79().exportPNG();
 				if (n !== this.#v) return;
@@ -2827,21 +2846,21 @@ var Ge = class {
 					this.#b = new AbortController(), a = await this.ctx.store.save(e.id, r, i, this.#b.signal);
 				} catch (e) {
 					if (!(e instanceof K)) throw e;
-					n === this.#v && (this.#S = e.kind, this.#F());
+					n === this.#v && (this.#S = e.kind, this.#I());
 					return;
 				}
 				if (n !== this.#v) return;
-				this.#R(a);
+				this.#z(a);
 			} finally {
-				n === this.#v && (this.#_ = !1, this.#P());
+				n === this.#v && (this.#_ = !1, this.#F());
 			}
 		}
 	}
-	async #A() {
+	async #j() {
 		let e = this.#p;
 		if (!e || this.#_) return;
 		let t = this.#v;
-		this.#_ = !0, this.#P();
+		this.#_ = !0, this.#F();
 		try {
 			let n = await this.ctx.store.standardBlob();
 			if (t !== this.#v) return;
@@ -2853,40 +2872,40 @@ var Ge = class {
 				this.#g = !1;
 			}
 			if (t !== this.#v) return;
-			this.#m = !0, this.#h = !0;
+			this.#m = !0, this.#h = !0, this.#C = !1, this.#I();
 		} finally {
-			t === this.#v && (this.#_ = !1, this.#P(), this.#r.focus());
+			t === this.#v && (this.#_ = !1, this.#F(), this.#r.focus());
 		}
 	}
-	#j() {
+	#M() {
 		let e = this.#f;
-		e?.id && !e.standard && this.ctx.store.editable && (this.ctx.store.remove(e.id), this.#R(this.ctx.store.items[0]?.id ?? null));
+		e?.id && !e.standard && this.ctx.store.editable && (this.ctx.store.remove(e.id), this.#z(this.ctx.store.items[0]?.id ?? null));
 	}
-	#M(e, t, n, r = "cancel") {
+	#N(e, t, n, r = "cancel") {
 		this.#c.textContent = e, this.#l.textContent = this.ctx.t(t), this.#u.textContent = this.ctx.t(r), this.#s.hidden = !1, this.#l.onclick = () => {
-			this.#N(), n();
+			this.#P(), n();
 		}, this.#u.focus();
 	}
-	#N() {
+	#P() {
 		let e = !this.#s.hidden;
 		this.#s.hidden = !0, this.#l.onclick = null, e && this.isOpen && this.#a.focus();
 	}
-	#P() {
-		let e = this.ctx.store.editable && !this.#_;
-		this.#o.disabled = !e, this.#i.disabled = !e, this.#r.disabled = this.#_;
-	}
 	#F() {
-		let e = this.#S;
-		this.#x.hidden = e === null, this.#x.textContent = e === "count" ? this.ctx.t("paletteLimit", { max: "32" }) : e === "size" ? this.ctx.t("paletteSetTooLarge") : e === "image" ? this.ctx.t("paletteImageTooLarge", { max: String(R) }) : "";
+		let e = this.ctx.store.editable && !this.#_;
+		this.#o.disabled = !e || this.#C, this.#i.disabled = !e, this.#r.disabled = this.#_;
 	}
 	#I() {
-		this.#b?.abort(), this.#b = null;
+		let e = this.#S;
+		this.#x.hidden = e === null && !this.#C, this.#x.textContent = e === null && this.#C ? this.ctx.t("paletteImageNotEditable") : e === "count" ? this.ctx.t("paletteLimit", { max: "32" }) : e === "size" ? this.ctx.t("paletteSetTooLarge") : e === "image" ? this.ctx.t("paletteImageTooLarge", { max: String(R) }) : "";
 	}
 	#L() {
+		this.#b?.abort(), this.#b = null;
+	}
+	#R() {
 		this.#y?.(), this.#y = null, this.#p?.destroy(), this.#p = null;
 	}
-	#R(e) {
-		this.#f && (this.#v++, this.#I(), this.#f = null, this.#N(), this.#L(), this.el.hidden = !0, this.ctx.setInert(!1), this.ctx.closed(e));
+	#z(e) {
+		this.#f && (this.#v++, this.#L(), this.#f = null, this.#P(), this.#R(), this.el.hidden = !0, this.ctx.setInert(!1), this.ctx.closed(e));
 	}
 }, X = (e) => Math.round(e).toString(16).padStart(2, "0");
 function Ke(e) {

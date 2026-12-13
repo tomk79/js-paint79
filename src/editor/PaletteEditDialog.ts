@@ -90,6 +90,11 @@ export class PaletteEditDialog {
   readonly #error: HTMLParagraphElement;
   /** 保存すると超える上限(保存できなかった理由)。次に保存を押すまで表示する */
   #limitError: PaletteLimitError['kind'] | null = null;
+  /**
+   * パレットの画像を編集エリアに読み込めなかった(open() が失敗した)。空の編集エリアの画像で
+   * 元の画像を置き換えないよう、「標準に戻す」で読み込み直すまで保存できなくする
+   */
+  #imageError = false;
 
   constructor(private readonly ctx: PaletteEditDialogContext) {
     const on = <K extends keyof HTMLElementEventMap>(
@@ -190,6 +195,7 @@ export class PaletteEditDialog {
     this.#pristineStandard = false;
     this.#busy = false;
     this.#limitError = null;
+    this.#imageError = false;
     this.#renderError();
     this.#name.value = this.#target.name;
     this.#name.disabled = this.#target.standard;
@@ -246,8 +252,10 @@ export class PaletteEditDialog {
     const target = this.#target;
     if (!target) return;
     const { store } = this.ctx;
-    // 読めない一式を渡された場合と、編集中のパレットが一式からなくなった場合は、破棄して閉じる
-    if (store.unreadable || (target.id !== null && !store.find(target.id))) {
+    // 読めない一式を渡された場合と、編集中のパレットが一式からなくなった場合は、破棄して閉じる。
+    // id が同じでも、標準パレットかどうかが変わった場合は、なくなったものとする(名前の扱いが異なる)
+    const item = target.id === null ? null : store.find(target.id);
+    if (store.unreadable || (target.id !== null && item?.standard !== target.standard)) {
       this.#close(null);
       return;
     }
@@ -318,7 +326,12 @@ export class PaletteEditDialog {
         this.#loadingImage = false;
       }
     } catch {
-      // 読み込めた画像だけを編集画面で開くため、ここで失敗することは通常ない
+      // 完成イメージは表示できても、レイヤーのピクセル数の合計が上限を超える Paint79 PNG 等は
+      // 開けない。保存を無効にして、その旨を表示する
+      if (session === this.#session) {
+        this.#imageError = true;
+        this.#renderError();
+      }
     } finally {
       if (session === this.#session) {
         this.#busy = false;
@@ -343,7 +356,7 @@ export class PaletteEditDialog {
   async #onSave(): Promise<void> {
     const target = this.#target;
     const nested = this.#nested;
-    if (!target || !nested || this.#busy || !this.ctx.store.editable) return;
+    if (!target || !nested || this.#busy || this.#imageError || !this.ctx.store.editable) return;
     const session = this.#session;
     const name = target.standard ? null : this.#nameValue();
     this.#limitError = null;
@@ -409,6 +422,8 @@ export class PaletteEditDialog {
       if (session !== this.#session) return;
       this.#imageChanged = true;
       this.#pristineStandard = true;
+      this.#imageError = false;
+      this.#renderError();
     } finally {
       if (session === this.#session) {
         this.#busy = false;
@@ -448,22 +463,24 @@ export class PaletteEditDialog {
 
   #render(): void {
     const editable = this.ctx.store.editable && !this.#busy;
-    this.#save.disabled = !editable;
+    this.#save.disabled = !editable || this.#imageError;
     this.#delete.disabled = !editable;
     this.#reset.disabled = this.#busy;
   }
 
   #renderError(): void {
     const kind = this.#limitError;
-    this.#error.hidden = kind === null;
+    this.#error.hidden = kind === null && !this.#imageError;
     this.#error.textContent =
-      kind === 'count'
-        ? this.ctx.t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
-        : kind === 'size'
-          ? this.ctx.t('paletteSetTooLarge')
-          : kind === 'image'
-            ? this.ctx.t('paletteImageTooLarge', { max: String(PALETTE_IMAGE_MAX) })
-            : '';
+      kind === null && this.#imageError
+        ? this.ctx.t('paletteImageNotEditable')
+        : kind === 'count'
+          ? this.ctx.t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
+          : kind === 'size'
+            ? this.ctx.t('paletteSetTooLarge')
+            : kind === 'image'
+              ? this.ctx.t('paletteImageTooLarge', { max: String(PALETTE_IMAGE_MAX) })
+              : '';
   }
 
   #abortSave(): void {

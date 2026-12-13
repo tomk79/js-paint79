@@ -93,6 +93,10 @@ const SPEC: Record<MessageKey, [string, string]> = {
     'パレットが大きすぎるため保存できません',
     'The palettes are too large to save',
   ],
+  paletteImageNotEditable: [
+    'このパレットの画像を編集できません',
+    'This palette image cannot be edited',
+  ],
   paletteImageTooLarge: [
     'パレットの画像は幅・高さとも {max} ピクセルまでです',
     'Palette images can be up to {max} pixels wide and high',

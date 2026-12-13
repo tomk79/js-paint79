@@ -87,6 +87,7 @@ export const MESSAGE_KEYS = [
   'paletteLimit',
   'paletteSetTooLarge',
   'paletteImageTooLarge',
+  'paletteImageNotEditable',
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
@@ -178,6 +179,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'パレットは {max} 個までです',
     paletteSetTooLarge: 'パレットが大きすぎるため保存できません',
     paletteImageTooLarge: 'パレットの画像は幅・高さとも {max} ピクセルまでです',
+    paletteImageNotEditable: 'このパレットの画像を編集できません',
   },
   en: {
     toolbar: 'Toolbar',
@@ -264,6 +266,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'You can have up to {max} palettes',
     paletteSetTooLarge: 'The palettes are too large to save',
     paletteImageTooLarge: 'Palette images can be up to {max} pixels wide and high',
+    paletteImageNotEditable: 'This palette image cannot be edited',
   },
   'zh-CN': {
     toolbar: '工具栏',
@@ -350,6 +353,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: '最多可以有 {max} 个调色板',
     paletteSetTooLarge: '调色板过大，无法保存',
     paletteImageTooLarge: '调色板图像的宽度和高度最多为 {max} 像素',
+    paletteImageNotEditable: '无法编辑此调色板的图像',
   },
   'zh-TW': {
     toolbar: '工具列',
@@ -436,6 +440,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: '最多可以有 {max} 個調色盤',
     paletteSetTooLarge: '調色盤過大，無法儲存',
     paletteImageTooLarge: '調色盤圖片的寬度和高度最多為 {max} 像素',
+    paletteImageNotEditable: '無法編輯此調色盤的圖片',
   },
   ar: {
     toolbar: 'شريط الأدوات',
@@ -522,6 +527,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'يمكنك الاحتفاظ بما يصل إلى {max} من لوحات الألوان',
     paletteSetTooLarge: 'لوحات الألوان كبيرة جدًا بحيث يتعذّر حفظها',
     paletteImageTooLarge: 'يمكن أن يصل عرض صور لوحات الألوان وارتفاعها إلى {max} بكسل كحد أقصى',
+    paletteImageNotEditable: 'لا يمكن تعديل صورة لوحة الألوان هذه',
   },
   hi: {
     toolbar: 'टूलबार',
@@ -608,6 +614,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'आप अधिकतम {max} पैलेट रख सकते हैं',
     paletteSetTooLarge: 'पैलेट बहुत बड़े हैं, इसलिए सहेजे नहीं जा सकते',
     paletteImageTooLarge: 'पैलेट की छवियों की चौड़ाई और ऊँचाई अधिकतम {max} पिक्सेल हो सकती है',
+    paletteImageNotEditable: 'इस पैलेट की छवि संपादित नहीं की जा सकती',
   },
   es: {
     toolbar: 'Barra de herramientas',
@@ -696,6 +703,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteSetTooLarge: 'Las paletas son demasiado grandes para guardarlas',
     paletteImageTooLarge:
       'Las imágenes de las paletas pueden tener hasta {max} píxeles de ancho y de alto',
+    paletteImageNotEditable: 'No se puede editar la imagen de esta paleta',
   },
   fr: {
     toolbar: "Barre d'outils",
@@ -784,6 +792,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteSetTooLarge: 'Les palettes sont trop volumineuses pour être enregistrées',
     paletteImageTooLarge:
       "Les images des palettes peuvent mesurer jusqu'à {max} pixels de large et de haut",
+    paletteImageNotEditable: "Impossible de modifier l'image de cette palette",
   },
   bn: {
     toolbar: 'টুলবার',
@@ -870,6 +879,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'আপনি সর্বোচ্চ {max}টি প্যালেট রাখতে পারেন',
     paletteSetTooLarge: 'প্যালেটগুলি খুব বড় হওয়ায় সংরক্ষণ করা যাচ্ছে না',
     paletteImageTooLarge: 'প্যালেটের ছবির প্রস্থ ও উচ্চতা সর্বোচ্চ {max} পিক্সেল হতে পারে',
+    paletteImageNotEditable: 'এই প্যালেটের ছবি সম্পাদনা করা যাচ্ছে না',
   },
   ru: {
     toolbar: 'Панель инструментов',
@@ -956,6 +966,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'Можно создать не более {max} палитр',
     paletteSetTooLarge: 'Палитры слишком большие, их нельзя сохранить',
     paletteImageTooLarge: 'Ширина и высота изображения палитры — не более {max} пикселей',
+    paletteImageNotEditable: 'Изображение этой палитры нельзя изменить',
   },
   pt: {
     toolbar: 'Barra de ferramentas',
@@ -1043,6 +1054,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteSetTooLarge: 'As paletas são grandes demais para serem salvas',
     paletteImageTooLarge:
       'As imagens das paletas podem ter até {max} pixels de largura e de altura',
+    paletteImageNotEditable: 'Não é possível editar a imagem desta paleta',
   },
   ur: {
     toolbar: 'ٹول بار',
@@ -1130,6 +1142,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteSetTooLarge: 'پیلیٹس بہت بڑے ہیں، اس لیے محفوظ نہیں کیے جا سکتے',
     paletteImageTooLarge:
       'پیلیٹ کی تصاویر کی چوڑائی اور اونچائی زیادہ سے زیادہ {max} پکسل ہو سکتی ہے',
+    paletteImageNotEditable: 'اس پیلیٹ کی تصویر میں ترمیم نہیں کی جا سکتی',
   },
   id: {
     toolbar: 'Bilah alat',
@@ -1216,6 +1229,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'Anda dapat memiliki hingga {max} palet',
     paletteSetTooLarge: 'Palet terlalu besar untuk disimpan',
     paletteImageTooLarge: 'Lebar dan tinggi gambar palet maksimal {max} piksel',
+    paletteImageNotEditable: 'Gambar palet ini tidak dapat diedit',
   },
   de: {
     toolbar: 'Werkzeugleiste',
@@ -1303,6 +1317,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'Sie können bis zu {max} Paletten haben',
     paletteSetTooLarge: 'Die Paletten sind zu groß zum Speichern',
     paletteImageTooLarge: 'Palettenbilder dürfen höchstens {max} Pixel breit und hoch sein',
+    paletteImageNotEditable: 'Das Bild dieser Palette kann nicht bearbeitet werden',
   },
   ko: {
     toolbar: '도구 모음',
@@ -1389,6 +1404,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: '팔레트는 최대 {max}개까지 만들 수 있습니다',
     paletteSetTooLarge: '팔레트가 너무 커서 저장할 수 없습니다',
     paletteImageTooLarge: '팔레트 이미지의 너비와 높이는 최대 {max}픽셀입니다',
+    paletteImageNotEditable: '이 팔레트의 이미지는 편집할 수 없습니다',
   },
   vi: {
     toolbar: 'Thanh công cụ',
@@ -1475,6 +1491,7 @@ const MESSAGES: Record<Locale, Messages> = {
     paletteLimit: 'Bạn có thể có tối đa {max} bảng màu',
     paletteSetTooLarge: 'Các bảng màu quá lớn để lưu',
     paletteImageTooLarge: 'Hình ảnh bảng màu có chiều rộng và chiều cao tối đa {max} pixel',
+    paletteImageNotEditable: 'Không thể chỉnh sửa hình ảnh của bảng màu này',
   },
 };
 
