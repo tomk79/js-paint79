@@ -107,7 +107,8 @@ export function validatePaletteInput(value: unknown, name = 'palettes'): Palette
   if (!Array.isArray(value)) {
     throw new TypeError(`${name} には Blob または配列を指定してください`);
   }
-  const items = value.map((item: unknown, i) => {
+  // map() は配列の穴を飛ばすため、Array.from() ですべての添字を調べる(穴は undefined として検証する)
+  const items = Array.from(value as unknown[], (item: unknown, i) => {
     const at = `${name}[${i}]`;
     if (!isRecord(item)) throw new TypeError(`${at} にはオブジェクトを指定してください`);
     if (typeof item.name !== 'string') {

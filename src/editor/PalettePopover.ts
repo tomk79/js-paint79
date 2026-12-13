@@ -48,6 +48,8 @@ export class PalettePopover {
   readonly #confirmCancel: HTMLButtonElement;
   /** 表示中のパレット */
   #selected: string | null = null;
+  /** 削除の確認を表示しているパレット(言語を変えたときに、確認の文言を訳し直すため) */
+  #confirming: string | null = null;
   /** 描いている画像(同じ画像を描き直さないため) */
   #drawn: PaletteItem['image'] = null;
   /** 色を取る操作中のポインターと、押す前の描画色 */
@@ -193,6 +195,7 @@ export class PalettePopover {
     this.#delete.textContent = t('delete');
     this.#confirmCancel.textContent = t('cancel');
     this.#confirmOk.textContent = t('delete');
+    this.#renderConfirm();
     this.render();
   }
 
@@ -363,7 +366,8 @@ export class PalettePopover {
   #confirmDelete(): void {
     const item = this.ctx.store.find(this.#selected);
     if (!item || item.standard) return;
-    this.#confirmText.textContent = this.ctx.t('confirmDeletePalette', { name: this.name(item) });
+    this.#confirming = item.id;
+    this.#renderConfirm();
     this.#confirm.hidden = false;
     this.#confirmOk.onclick = () => {
       this.#hideConfirm();
@@ -379,5 +383,12 @@ export class PalettePopover {
   #hideConfirm(): void {
     this.#confirm.hidden = true;
     this.#confirmOk.onclick = null;
+    this.#confirming = null;
+  }
+
+  #renderConfirm(): void {
+    const item = this.ctx.store.find(this.#confirming);
+    if (!item) return;
+    this.#confirmText.textContent = this.ctx.t('confirmDeletePalette', { name: this.name(item) });
   }
 }

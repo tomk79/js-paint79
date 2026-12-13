@@ -433,10 +433,14 @@ export class PaletteStore {
     this.#notify();
     // 変わった時点の一式を書き出す(書き出しの途中に変わっても、その変化は次の通知に含める)
     const snapshot = this.#items;
+    // 通知するまでの間に読み込み(setPalettes())が始まった場合は、通知しない。読み込み前の一式で
+    // palettechange を発生させると、アプリケーションが渡した新しい一式を、古い一式で上書きさせるため
+    const generation = this.#generation;
     this.#emitting = this.#emitting
       .then(async () => {
+        if (generation !== this.#generation) return;
         const out = text ?? (await this.#serialize(snapshot));
-        if (this.#destroyed) return;
+        if (this.#destroyed || generation !== this.#generation) return;
         this.#onChange(new Blob([out], { type: 'application/json' }));
       })
       // リスナーの例外等で reject したままにすると、後の通知がすべて行われなくなる。

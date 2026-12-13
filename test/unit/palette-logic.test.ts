@@ -131,6 +131,12 @@ describe('validatePaletteInput()', () => {
     ['null', null],
     ['オブジェクト', {}],
     ['配列の要素が null', [null]],
+    // map() 等は穴を飛ばすが、undefined の要素と同じく検証する
+    ['配列に穴がある', new Array(1)],
+    [
+      '配列の途中に穴がある',
+      Object.assign([{ name: 'A', image: '/a.png' }], { 2: { name: 'B', image: '/b.png' } }),
+    ],
     ['name が文字列でない', [{ name: 1, image: '/a.png' }]],
     ['image がない', [{ name: 'A' }]],
     ['image が数値', [{ name: 'A', image: 1 }]],

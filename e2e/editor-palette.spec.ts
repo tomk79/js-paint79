@@ -527,6 +527,22 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await expect(popover.getByRole('button', { name: '削除' })).toBeHidden();
   });
 
+  test('削除の確認を表示している間に言語を変えると、確認の文言も切り替える', async ({ page }) => {
+    await page.evaluate(async () => {
+      const set = await window.__set([
+        { id: 'broken', name: '壊れた', image: 'data:image/png;base64,AAAA' },
+      ]);
+      await window.editor.setPalettes(set);
+    });
+    const popover = await openPalette(page);
+    await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: '壊れた' });
+    await popover.getByRole('button', { name: '削除' }).click();
+    await expect(popover.getByText('「壊れた」を削除しますか？')).toBeVisible();
+    await page.evaluate(() => window.editor.setLocale('en'));
+    const en = page.getByRole('dialog', { name: 'Palette' });
+    await expect(en.getByText('Delete "壊れた"?')).toBeVisible();
+  });
+
   test('読み込めないパレットを削除すると palettechange が発生し、ほかのパレットは元のデータのまま書き出す', async ({
     page,
   }) => {

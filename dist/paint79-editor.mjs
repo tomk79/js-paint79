@@ -566,7 +566,7 @@ function V(e, t = "palettes") {
 		blob: e
 	};
 	if (!Array.isArray(e)) throw TypeError(`${t} には Blob または配列を指定してください`);
-	let n = e.map((e, n) => {
+	let n = Array.from(e, (e, n) => {
 		let r = `${t}[${n}]`;
 		if (!Ie(e)) throw TypeError(`${r} にはオブジェクトを指定してください`);
 		if (typeof e.name != "string") throw TypeError(`${r}.name には文字列を指定してください`);
@@ -2623,10 +2623,11 @@ var Ue = class {
 	}
 	#_(e) {
 		this.#g();
-		let t = this.#e;
+		let t = this.#e, n = this.#n;
 		this.#c = this.#c.then(async () => {
-			let n = e ?? await this.#v(t);
-			this.#a || this.#s(new Blob([n], { type: "application/json" }));
+			if (n !== this.#n) return;
+			let r = e ?? await this.#v(t);
+			this.#a || n !== this.#n || this.#s(new Blob([r], { type: "application/json" }));
 		}).catch((e) => reportError(e));
 	}
 	async #v(e) {
@@ -2686,6 +2687,7 @@ var Ge = class {
 	#S;
 	#C = null;
 	#w = !1;
+	#T = null;
 	constructor(e) {
 		this.ctx = e;
 		let t = (t, n, r) => O(e.signal, t, n, r), n = (e) => C("button", {
@@ -2710,7 +2712,7 @@ var Ge = class {
 				class: "focus-guard",
 				tabindex: 0
 			});
-			return t(n, "focus", () => (e ? this.#T() : this.#E())?.focus()), n;
+			return t(n, "focus", () => (e ? this.#E() : this.#D())?.focus()), n;
 		};
 		this.el = C("div", {
 			class: "palette-dialog",
@@ -2734,7 +2736,10 @@ var Ge = class {
 			this.#s,
 			this.#d,
 			r(!0)
-		]), t(this.#o, "click", () => void this.#j()), t(this.#a, "click", () => this.cancel()), t(this.#r, "click", () => this.#P(this.ctx.t("confirmResetPalette"), "resetPalette", () => void this.#M())), t(this.#i, "click", () => this.#P(this.ctx.t("confirmDeletePalette", { name: this.#f?.name ?? "" }), "delete", () => this.#N())), t(this.#u, "click", () => this.#F()), t(this.el, "keydown", (e) => {
+		]), t(this.#o, "click", () => void this.#M()), t(this.#a, "click", () => this.cancel()), t(this.#r, "click", () => this.#F({ key: "confirmResetPalette" }, "resetPalette", () => void this.#N())), t(this.#i, "click", () => this.#F({
+			key: "confirmDeletePalette",
+			params: { name: this.#f?.name ?? "" }
+		}, "delete", () => this.#P())), t(this.#u, "click", () => this.#L()), t(this.el, "keydown", (e) => {
 			e.key !== "Escape" || e.isComposing || e.defaultPrevented || (e.preventDefault(), this.cancel());
 		});
 	}
@@ -2748,7 +2753,7 @@ var Ge = class {
 			id: o ? null : e.id,
 			standard: !o && e.standard,
 			name: o ? n("paletteCopyName", { name: a }) : a
-		}, this.#m = !1, this.#h = !1, this.#_ = !1, this.#v = !1, this.#g = !1, this.#C = null, this.#w = !1, this.#L(), this.#t.value = this.#f.name, this.#t.disabled = this.#f.standard, this.#i.hidden = o || this.#f.standard, this.#F(), this.el.hidden = !1, this.ctx.setInert(!0), this.#I();
+		}, this.#m = !1, this.#h = !1, this.#_ = !1, this.#v = !1, this.#g = !1, this.#C = null, this.#w = !1, this.#z(), this.#t.value = this.#f.name, this.#t.disabled = this.#f.standard, this.#i.hidden = o || this.#f.standard, this.#L(), this.el.hidden = !1, this.ctx.setInert(!0), this.#R();
 		let s = e.image ? {
 			width: e.image.width,
 			height: e.image.height
@@ -2766,35 +2771,35 @@ var Ge = class {
 			try {
 				l.off("change", d);
 			} catch {}
-		}, (this.#f.standard ? this.#a : this.#t).focus(), this.#O(i, r.blobOf(e));
+		}, (this.#f.standard ? this.#a : this.#t).focus(), this.#k(i, r.blobOf(e));
 	}
 	cancel() {
-		this.isOpen && (this.#s.hidden ? this.#k() ? this.#P(this.ctx.t("confirmDiscard"), "discard", () => this.#B(null), "keepEditing") : this.#B(null) : this.#F());
+		this.isOpen && (this.#s.hidden ? this.#A() ? this.#F({ key: "confirmDiscard" }, "discard", () => this.#H(null), "keepEditing") : this.#H(null) : this.#L());
 	}
 	sync() {
 		let e = this.#f;
 		if (!e) return;
 		let { store: t } = this.ctx, n = e.id === null ? null : t.find(e.id);
-		t.unreadable || e.id !== null && n?.standard !== e.standard ? this.#B(null) : this.#I();
+		t.unreadable || e.id !== null && n?.standard !== e.standard ? this.#H(null) : this.#R();
 	}
 	applyLocale() {
 		let e = this.ctx.t;
-		this.#e.textContent = e("editPaletteHeading"), this.#n.textContent = e("paletteName"), this.#r.textContent = e("resetPalette"), this.#i.textContent = e("delete"), this.#a.textContent = e("cancel"), this.#o.textContent = e("save"), this.#f?.standard && (this.#t.value = e("standardPalette")), this.#L(), this.#p?.setLocale(this.ctx.locale());
+		this.#e.textContent = e("editPaletteHeading"), this.#n.textContent = e("paletteName"), this.#r.textContent = e("resetPalette"), this.#i.textContent = e("delete"), this.#a.textContent = e("cancel"), this.#o.textContent = e("save"), this.#f?.standard && (this.#t.value = e("standardPalette")), this.#z(), this.#I(), this.#p?.setLocale(this.ctx.locale());
 	}
 	applyColorScheme() {
 		this.#p?.setColorScheme(this.ctx.colorScheme());
 	}
 	destroy() {
-		this.#y++, this.#R(), this.#z(), this.#f = null;
-	}
-	#T() {
-		return this.#D()[0] ?? null;
+		this.#y++, this.#B(), this.#V(), this.#f = null;
 	}
 	#E() {
-		let e = this.#D();
-		return e[e.length - 1] ?? null;
+		return this.#O()[0] ?? null;
 	}
 	#D() {
+		let e = this.#O();
+		return e[e.length - 1] ?? null;
+	}
+	#O() {
 		let e = (this.#s.hidden ? [
 			this.#t,
 			this.#r,
@@ -2804,10 +2809,10 @@ var Ge = class {
 		] : [this.#u, this.#l]).filter((e) => !e.disabled && e.getClientRects().length > 0), t = this.#d.firstElementChild, n = t?.shadowRoot ? We(t.shadowRoot) : null;
 		return this.#s.hidden && n && e.push(n), e;
 	}
-	async #O(e, t) {
+	async #k(e, t) {
 		let n = this.#p;
 		if (n) {
-			this.#_ = !0, this.#I();
+			this.#_ = !0, this.#R();
 			try {
 				let r = await t;
 				if (e !== this.#y || !r) return;
@@ -2818,27 +2823,27 @@ var Ge = class {
 					e === this.#y && (this.#g = !1);
 				}
 			} catch {
-				e === this.#y && (this.#w = !0, this.#L());
+				e === this.#y && (this.#w = !0, this.#z());
 			} finally {
-				e === this.#y && (this.#_ = !1, this.#I());
+				e === this.#y && (this.#_ = !1, this.#R());
 			}
 		}
 	}
-	#k() {
-		let e = this.#f;
-		return e ? this.#m || !e.standard && this.#A() !== e.name : !1;
-	}
 	#A() {
+		let e = this.#f;
+		return e ? this.#m || !e.standard && this.#j() !== e.name : !1;
+	}
+	#j() {
 		let e = this.#t.value.trim();
 		return e === "" ? this.#f?.name ?? "" : e;
 	}
-	async #j() {
+	async #M() {
 		let e = this.#f, t = this.#p;
 		if (!e || !t || this.#_ || this.#w || !this.ctx.store.editable) return;
-		let n = this.#y, r = e.standard ? null : this.#A();
-		if (this.#C = null, this.#L(), e.id !== null && !this.#k()) this.#B(e.id);
+		let n = this.#y, r = e.standard ? null : this.#j();
+		if (this.#C = null, this.#z(), e.id !== null && !this.#A()) this.#H(e.id);
 		else {
-			this.#_ = !0, this.#v = !0, this.#I();
+			this.#_ = !0, this.#v = !0, this.#R();
 			try {
 				let i = e.id !== null && !this.#m ? void 0 : e.standard && this.#h ? null : await t.getPaint79().exportPNG();
 				if (n !== this.#y) return;
@@ -2847,21 +2852,21 @@ var Ge = class {
 					this.#x = new AbortController(), a = await this.ctx.store.save(e.id, r, i, this.#x.signal);
 				} catch (e) {
 					if (!(e instanceof K)) throw e;
-					n === this.#y && (this.#C = e.kind, this.#L());
+					n === this.#y && (this.#C = e.kind, this.#z());
 					return;
 				}
 				if (n !== this.#y) return;
-				this.#B(a);
+				this.#H(a);
 			} finally {
-				n === this.#y && (this.#_ = !1, this.#v = !1, this.#I());
+				n === this.#y && (this.#_ = !1, this.#v = !1, this.#R());
 			}
 		}
 	}
-	async #M() {
+	async #N() {
 		let e = this.#p;
 		if (!e || this.#_) return;
 		let t = this.#y;
-		this.#_ = !0, this.#I();
+		this.#_ = !0, this.#R();
 		try {
 			let n = await this.ctx.store.standardBlob();
 			if (t !== this.#y) return;
@@ -2873,41 +2878,51 @@ var Ge = class {
 				t === this.#y && (this.#g = !1);
 			}
 			if (t !== this.#y) return;
-			this.#m = !0, this.#h = !0, this.#w = !1, this.#L();
+			this.#m = !0, this.#h = !0, this.#w = !1, this.#z();
 		} finally {
-			t === this.#y && (this.#_ = !1, this.#I(), this.#r.focus());
+			t === this.#y && (this.#_ = !1, this.#R(), this.#r.focus());
 		}
 	}
-	#N() {
+	#P() {
 		let e = this.#f;
-		e?.id && !e.standard && this.ctx.store.editable && (this.ctx.store.remove(e.id), this.#B(this.ctx.store.items[0]?.id ?? null));
+		e?.id && !e.standard && this.ctx.store.editable && (this.ctx.store.remove(e.id), this.#H(this.ctx.store.items[0]?.id ?? null));
 	}
-	#P(e, t, n, r = "cancel") {
-		this.#c.textContent = e, this.#l.textContent = this.ctx.t(t), this.#u.textContent = this.ctx.t(r), this.#s.hidden = !1, this.#l.onclick = () => {
-			this.#F(), n();
+	#F(e, t, n, r = "cancel") {
+		this.#T = {
+			text: e,
+			ok: t,
+			cancel: r
+		}, this.#I(), this.#s.hidden = !1, this.#l.onclick = () => {
+			this.#L(), n();
 		}, this.#u.focus();
 	}
-	#F() {
-		let e = !this.#s.hidden;
-		this.#s.hidden = !0, this.#l.onclick = null, e && this.isOpen && this.#a.focus();
-	}
 	#I() {
+		let e = this.#T;
+		if (!e) return;
+		let t = this.ctx.t;
+		this.#c.textContent = t(e.text.key, e.text.params), this.#l.textContent = t(e.ok), this.#u.textContent = t(e.cancel);
+	}
+	#L() {
+		let e = !this.#s.hidden;
+		this.#s.hidden = !0, this.#T = null, this.#l.onclick = null, e && this.isOpen && this.#a.focus();
+	}
+	#R() {
 		this.#t.disabled = !!this.#f?.standard || this.#v, this.#d.inert = this.#_;
 		let e = this.ctx.store.editable && !this.#_;
 		this.#o.disabled = !e || this.#w, this.#i.disabled = !e, this.#r.disabled = this.#_;
 	}
-	#L() {
+	#z() {
 		let e = this.#C;
 		this.#S.hidden = e === null && !this.#w, this.#S.textContent = e === null && this.#w ? this.ctx.t("paletteImageNotEditable") : e === "count" ? this.ctx.t("paletteLimit", { max: "32" }) : e === "size" ? this.ctx.t("paletteSetTooLarge") : e === "image" ? this.ctx.t("paletteImageTooLarge", { max: String(R) }) : "";
 	}
-	#R() {
+	#B() {
 		this.#x?.abort(), this.#x = null;
 	}
-	#z() {
+	#V() {
 		this.#b?.(), this.#b = null, this.#p?.destroy(), this.#p = null;
 	}
-	#B(e) {
-		this.#f && (this.#y++, this.#R(), this.#f = null, this.#F(), this.#z(), this.el.hidden = !0, this.ctx.setInert(!1), this.ctx.closed(e));
+	#H(e) {
+		this.#f && (this.#y++, this.#B(), this.#f = null, this.#L(), this.#V(), this.el.hidden = !0, this.ctx.setInert(!1), this.ctx.closed(e));
 	}
 }, X = (e) => Math.round(e).toString(16).padStart(2, "0");
 function Ke(e) {
@@ -2939,6 +2954,7 @@ var qe = 320, Je = 240, Ye = class {
 	#_ = null;
 	#v = null;
 	#y = null;
+	#b = null;
 	constructor(e) {
 		this.ctx = e;
 		let t = (t, n, r) => O(e.signal, t, n, r);
@@ -2991,12 +3007,12 @@ var qe = 320, Je = 240, Ye = class {
 			this.#p
 		]), e.nested && (this.#l.hidden = !0), t(this.#e, "change", () => {
 			this.#_ = this.#e.value, this.render();
-		}), t(this.#r, "pointerdown", (e) => this.#S(e)), t(this.#r, "pointermove", (e) => this.#C(e)), t(this.#r, "pointerup", (e) => this.#w(e)), t(this.#r, "lostpointercapture", (e) => this.#w(e)), t(this.#r, "pointercancel", (e) => this.#T(e)), t(this.#s, "keydown", (t) => {
-			t.key !== "Enter" || t.isComposing || (t.preventDefault(), this.#D() && e.popups.close());
-		}), t(this.#s, "change", () => this.#D()), t(this.#s, "input", () => this.#O(!1)), t(this.#s, "blur", () => {
+		}), t(this.#r, "pointerdown", (e) => this.#C(e)), t(this.#r, "pointermove", (e) => this.#w(e)), t(this.#r, "pointerup", (e) => this.#T(e)), t(this.#r, "lostpointercapture", (e) => this.#T(e)), t(this.#r, "pointercancel", (e) => this.#E(e)), t(this.#s, "keydown", (t) => {
+			t.key !== "Enter" || t.isComposing || (t.preventDefault(), this.#O() && e.popups.close());
+		}), t(this.#s, "change", () => this.#O()), t(this.#s, "input", () => this.#k(!1)), t(this.#s, "blur", () => {
 			this.#c.hidden && this.renderColor();
-		}), t(this.#u, "click", () => this.#k("edit")), t(this.#d, "click", () => this.#k("new")), t(this.#f, "click", () => this.#A()), t(this.#g, "click", () => this.#j()), t(this.el, "keydown", (t) => {
-			t.key !== "Escape" || t.isComposing || (t.preventDefault(), t.stopPropagation(), this.#p.hidden ? e.popups.close() : (this.#j(), this.#f.focus()));
+		}), t(this.#u, "click", () => this.#A("edit")), t(this.#d, "click", () => this.#A("new")), t(this.#f, "click", () => this.#j()), t(this.#g, "click", () => this.#M()), t(this.el, "keydown", (t) => {
+			t.key !== "Escape" || t.isComposing || (t.preventDefault(), t.stopPropagation(), this.#p.hidden ? e.popups.close() : (this.#M(), this.#f.focus()));
 		});
 	}
 	get selected() {
@@ -3012,13 +3028,13 @@ var qe = 320, Je = 240, Ye = class {
 		this.ctx.popups.toggle(this.el, e, {
 			focus: this.#s,
 			onClose: () => {
-				this.#y = null, this.#j(), this.#O(!1);
+				this.#b = null, this.#M(), this.#k(!1);
 			}
 		}), this.isOpen() && (this.renderColor(!0), this.render(), this.ctx.popups.reposition());
 	}
 	applyLocale() {
 		let e = this.ctx.t;
-		this.el.setAttribute("aria-label", e("palette")), this.#t.querySelector(".field-label").textContent = e("palette"), this.el.querySelector(".code-label").textContent = e("colorCode"), this.#o.setAttribute("aria-label", e("currentColor")), this.#c.textContent = e("invalidColorCode"), this.#u.textContent = e("editPalette"), this.#d.textContent = e("newPalette"), this.#f.textContent = e("delete"), this.#g.textContent = e("cancel"), this.#h.textContent = e("delete"), this.render();
+		this.el.setAttribute("aria-label", e("palette")), this.#t.querySelector(".field-label").textContent = e("palette"), this.el.querySelector(".code-label").textContent = e("colorCode"), this.#o.setAttribute("aria-label", e("currentColor")), this.#c.textContent = e("invalidColorCode"), this.#u.textContent = e("editPalette"), this.#d.textContent = e("newPalette"), this.#f.textContent = e("delete"), this.#g.textContent = e("cancel"), this.#h.textContent = e("delete"), this.#N(), this.render();
 	}
 	name(e) {
 		return e.standard ? this.ctx.t("standardPalette") : e.name ?? "";
@@ -3029,23 +3045,23 @@ var qe = 320, Je = 240, Ye = class {
 		let i = e.find(this.#_);
 		this.#e.replaceChildren(...r.map((e) => C("option", { value: e.id }, [this.name(e)]))), this.#e.value = i.id, this.#t.hidden = r.length < 2;
 		let a = r.length >= 32, o = e.unreadable ? t("paletteSetError") : e.loading ? t("loading") : a && !n ? t("paletteLimit", { max: "32" }) : "";
-		this.#n.textContent = o, this.#n.hidden = o === "", this.#r.setAttribute("aria-label", this.name(i)), this.#r.hidden = !i.image, this.#a.hidden = !!i.image, this.#a.textContent = i.image ? "" : t("paletteImageError"), i.image && this.#b(i.image);
+		this.#n.textContent = o, this.#n.hidden = o === "", this.#r.setAttribute("aria-label", this.name(i)), this.#r.hidden = !i.image, this.#a.hidden = !!i.image, this.#a.textContent = i.image ? "" : t("paletteImageError"), i.image && this.#x(i.image);
 		let s = !n && e.editable;
-		this.#u.disabled = !s || !i.image, this.#d.disabled = !s || !i.image || a, this.#f.hidden = n || !!i.image || i.standard, this.#f.disabled = !s, !this.#f.hidden && this.#f.disabled && this.#j();
+		this.#u.disabled = !s || !i.image, this.#d.disabled = !s || !i.image || a, this.#f.hidden = n || !!i.image || i.standard, this.#f.disabled = !s, !this.#f.hidden && this.#f.disabled && this.#M();
 	}
 	renderColor(e = !1) {
 		let t = this.ctx.hex(this.ctx.paint79.getColor());
 		this.#o.style.background = t;
 		let n = this.el.getRootNode();
-		(e || n.activeElement !== this.#s) && (this.#s.value = t, this.#O(!1));
+		(e || n.activeElement !== this.#s) && (this.#s.value = t, this.#k(!1));
 	}
-	#b(e) {
+	#x(e) {
 		let t = this.#r;
-		this.#v !== e && (this.#v = e, t.width = e.width, t.height = e.height, this.#i?.clearRect(0, 0, t.width, t.height), this.#i?.drawImage(e, 0, 0));
+		this.#y !== e && (this.#y = e, t.width = e.width, t.height = e.height, this.#i?.clearRect(0, 0, t.width, t.height), this.#i?.drawImage(e, 0, 0));
 		let n = this.ctx.popups.bounds(), r = Math.max(1, Math.min(qe, n.width - 40)), i = Math.max(1, Math.min(Je, n.height * .45)), a = Math.min(r / e.width, i / e.height);
 		t.style.width = `${e.width * a}px`, t.style.height = `${e.height * a}px`, t.style.imageRendering = a > 1 ? "pixelated" : "";
 	}
-	#x(e) {
+	#S(e) {
 		let t = this.#r, n = t.getBoundingClientRect(), r = Ne({
 			x: e.clientX,
 			y: e.clientY
@@ -3062,51 +3078,55 @@ var qe = 320, Je = 240, Ye = class {
 		let i = Ke(this.#i.getImageData(r.x, r.y, 1, 1).data);
 		i && this.ctx.paint79.setColor(i);
 	}
-	#S(e) {
-		if (this.#y) this.#y.id === e.pointerId && this.#E();
+	#C(e) {
+		if (this.#b) this.#b.id === e.pointerId && this.#D();
 		else if (e.pointerType !== "mouse" || e.button === 0) {
 			this.el.getRootNode().activeElement === this.#s && this.#s.blur(), e.preventDefault();
 			try {
 				this.#r.setPointerCapture(e.pointerId);
 			} catch {}
-			this.#y = {
+			this.#b = {
 				id: e.pointerId,
 				prev: this.ctx.paint79.getColor()
-			}, this.#x(e);
+			}, this.#S(e);
 		}
 	}
-	#C(e) {
-		this.#y?.id === e.pointerId && (e.pointerType === "mouse" && e.buttons === 0 ? this.#E() : this.#x(e));
-	}
 	#w(e) {
-		this.#y?.id === e.pointerId && this.#E();
+		this.#b?.id === e.pointerId && (e.pointerType === "mouse" && e.buttons === 0 ? this.#D() : this.#S(e));
 	}
 	#T(e) {
-		let t = this.#y;
-		t?.id === e.pointerId && (this.#y = null, this.ctx.paint79.setColor(t.prev));
+		this.#b?.id === e.pointerId && this.#D();
 	}
-	#E() {
-		this.#y = null, this.ctx.popups.close();
+	#E(e) {
+		let t = this.#b;
+		t?.id === e.pointerId && (this.#b = null, this.ctx.paint79.setColor(t.prev));
 	}
 	#D() {
-		let e = Pe(this.#s.value);
-		return e ? (this.ctx.paint79.setColor(e), this.#s.value = e, this.#O(!1), !0) : (this.#O(!0), !1);
+		this.#b = null, this.ctx.popups.close();
 	}
-	#O(e) {
-		this.#c.hidden = !e, e ? this.#s.setAttribute("aria-invalid", "true") : this.#s.removeAttribute("aria-invalid");
+	#O() {
+		let e = Pe(this.#s.value);
+		return e ? (this.ctx.paint79.setColor(e), this.#s.value = e, this.#k(!1), !0) : (this.#k(!0), !1);
 	}
 	#k(e) {
+		this.#c.hidden = !e, e ? this.#s.setAttribute("aria-invalid", "true") : this.#s.removeAttribute("aria-invalid");
+	}
+	#A(e) {
 		let t = this.ctx.store.find(this.#_);
 		t?.image && this.ctx.store.editable && (this.ctx.popups.close({ restoreFocus: !1 }), this.ctx.edit(t, e));
 	}
-	#A() {
+	#j() {
 		let e = this.ctx.store.find(this.#_);
-		e && !e.standard && (this.#m.textContent = this.ctx.t("confirmDeletePalette", { name: this.name(e) }), this.#p.hidden = !1, this.#h.onclick = () => {
-			this.#j(), this.ctx.store.editable && (this.ctx.store.remove(e.id), this.#f.focus(), this.render(), this.#f.hidden && this.#s.focus());
+		e && !e.standard && (this.#v = e.id, this.#N(), this.#p.hidden = !1, this.#h.onclick = () => {
+			this.#M(), this.ctx.store.editable && (this.ctx.store.remove(e.id), this.#f.focus(), this.render(), this.#f.hidden && this.#s.focus());
 		}, this.#g.focus());
 	}
-	#j() {
-		this.#p.hidden = !0, this.#h.onclick = null;
+	#M() {
+		this.#p.hidden = !0, this.#h.onclick = null, this.#v = null;
+	}
+	#N() {
+		let e = this.ctx.store.find(this.#v);
+		e && (this.#m.textContent = this.ctx.t("confirmDeletePalette", { name: this.name(e) }));
 	}
 }, Xe = class {
 	root;

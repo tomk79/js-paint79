@@ -515,6 +515,28 @@ test.describe('編集画面', () => {
     expect(await paletteEvents(page)).toEqual([]);
   });
 
+  test('確認を表示している間に言語を変えると、確認の文言も切り替える', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('変更');
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeVisible();
+    await page.evaluate(() => window.editor.setLocale('en'));
+    const en = page.getByRole('dialog', { name: 'Edit palette' });
+    const confirm = en.getByRole('alertdialog');
+    await expect(confirm.getByText('Discard your changes?')).toBeVisible();
+    await expect(confirm.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await expect(confirm.getByRole('button', { name: 'Keep editing' })).toBeVisible();
+    // 名前を含む確認(削除)も切り替える
+    await confirm.getByRole('button', { name: 'Keep editing' }).click();
+    await page.evaluate(() => window.editor.setLocale('ja'));
+    await dialog.getByRole('button', { name: '削除', exact: true }).click();
+    await expect(dialog.getByText('「赤青」を削除しますか？')).toBeVisible();
+    await page.evaluate(() => window.editor.setLocale('en'));
+    await expect(confirm.getByText('Delete "赤青"?')).toBeVisible();
+    await expect(confirm.getByRole('button', { name: 'Delete' })).toBeVisible();
+    await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  });
+
   test('言語を変えると、編集画面と編集エリアの文言も切り替える', async ({ page }) => {
     const dialog = await openEdit(page, '赤青');
     await page.evaluate(() => window.editor.setLocale('en'));
@@ -763,6 +785,23 @@ test.describe('一式の差し替えと編集画面', () => {
     expect(set!.palettes.map((p) => p.name ?? null)).toEqual([null, '遅い']);
     expect(set!.palettes[0]!.image).not.toBeNull();
     await expect(dialog).toBeHidden();
+  });
+
+  test('削除の直後に setPalettes() が始まった場合は、削除前の操作による palettechange を発生させない', async ({
+    page,
+  }) => {
+    await setRedBlue(page);
+    await openEdit(page, '赤青');
+    // 削除を確定し、palettechange を発生させる前に、一式の読み込みを始める
+    await page.evaluate(async () => {
+      const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#00ff00']]);
+      const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+      outer.querySelector<HTMLButtonElement>('.palette-dialog-buttons .danger')!.click();
+      outer.querySelector<HTMLButtonElement>('.palette-confirm .primary')!.click();
+      await window.editor.setPalettes([{ name: '新しい', image }]);
+    });
+    await page.waitForTimeout(300);
+    expect(await paletteEvents(page)).toEqual([]);
   });
 
   test('保存の処理中は、名前の欄と編集エリアを操作できない', async ({ page }) => {

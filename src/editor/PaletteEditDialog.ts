@@ -100,6 +100,12 @@ export class PaletteEditDialog {
    * 元の画像を置き換えないよう、「標準に戻す」で読み込み直すまで保存できなくする
    */
   #imageError = false;
+  /** 表示中の確認の文言のキー */
+  #confirmMessages: {
+    text: { key: MessageKey; params?: Record<string, string> };
+    ok: MessageKey;
+    cancel: MessageKey;
+  } | null = null;
 
   constructor(private readonly ctx: PaletteEditDialogContext) {
     const on = <K extends keyof HTMLElementEventMap>(
@@ -161,11 +167,11 @@ export class PaletteEditDialog {
     on(this.#save, 'click', () => void this.#onSave());
     on(this.#cancel, 'click', () => this.cancel());
     on(this.#reset, 'click', () =>
-      this.#ask(this.ctx.t('confirmResetPalette'), 'resetPalette', () => void this.#onReset()),
+      this.#ask({ key: 'confirmResetPalette' }, 'resetPalette', () => void this.#onReset()),
     );
     on(this.#delete, 'click', () =>
       this.#ask(
-        this.ctx.t('confirmDeletePalette', { name: this.#target?.name ?? '' }),
+        { key: 'confirmDeletePalette', params: { name: this.#target?.name ?? '' } },
         'delete',
         () => this.#onDelete(),
       ),
@@ -248,7 +254,7 @@ export class PaletteEditDialog {
       return;
     }
     if (this.#dirty()) {
-      this.#ask(this.ctx.t('confirmDiscard'), 'discard', () => this.#close(null), 'keepEditing');
+      this.#ask({ key: 'confirmDiscard' }, 'discard', () => this.#close(null), 'keepEditing');
     } else {
       this.#close(null);
     }
@@ -279,6 +285,7 @@ export class PaletteEditDialog {
     this.#save.textContent = t('save');
     if (this.#target?.standard) this.#name.value = t('standardPalette');
     this.#renderError();
+    this.#renderConfirm();
     this.#nested?.setLocale(this.ctx.locale());
   }
 
@@ -452,10 +459,14 @@ export class PaletteEditDialog {
   }
 
   /** 確認を表示する。ok は確定のボタンの文言、cancel は取り消しのボタンの文言 */
-  #ask(text: string, ok: MessageKey, action: () => void, cancel: MessageKey = 'cancel'): void {
-    this.#confirmText.textContent = text;
-    this.#confirmOk.textContent = this.ctx.t(ok);
-    this.#confirmCancel.textContent = this.ctx.t(cancel);
+  #ask(
+    text: { key: MessageKey; params?: Record<string, string> },
+    ok: MessageKey,
+    action: () => void,
+    cancel: MessageKey = 'cancel',
+  ): void {
+    this.#confirmMessages = { text, ok, cancel };
+    this.#renderConfirm();
     this.#confirm.hidden = false;
     this.#confirmOk.onclick = () => {
       this.#hideConfirm();
@@ -464,9 +475,20 @@ export class PaletteEditDialog {
     this.#confirmCancel.focus();
   }
 
+  /** 表示中の確認の文言(言語を変えたときに訳し直すため、キーで持つ) */
+  #renderConfirm(): void {
+    const m = this.#confirmMessages;
+    if (!m) return;
+    const t = this.ctx.t;
+    this.#confirmText.textContent = t(m.text.key, m.text.params);
+    this.#confirmOk.textContent = t(m.ok);
+    this.#confirmCancel.textContent = t(m.cancel);
+  }
+
   #hideConfirm(): void {
     const wasOpen = !this.#confirm.hidden;
     this.#confirm.hidden = true;
+    this.#confirmMessages = null;
     this.#confirmOk.onclick = null;
     if (wasOpen && this.isOpen) this.#cancel.focus();
   }
