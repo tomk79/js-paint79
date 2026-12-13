@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { extractPaint79Data, hasPaint79Data } from '../../src/format/paint79-chunk';
+import { decodeDataUrl, parsePaletteSet, serializePaletteSet } from '../../src/format/palette-set';
 import { hasUnsafeToCopyPrivateChunk, readChunks, readImageSize } from '../../src/format/png';
 
 describe('形式バージョン 1(test/fixtures/paint79-v1.png)', () => {
@@ -55,5 +56,37 @@ describe('形式バージョン 1、pixelRatio 2 で書き出したもの(test/f
   test('Paint79 のデータを含み、「変更してはいけない PNG」と判定される', () => {
     expect(hasPaint79Data(bytes)).toBe(true);
     expect(hasUnsafeToCopyPrivateChunk(bytes)).toBe(true);
+  });
+});
+
+// パレットの一式(docs/specs/palette-format.md)の形式バージョン 1。
+// scripts/generate-fixture-palettes-v1.mjs で、実際のエディタが palettechange で渡したものを保存した
+describe('パレットの一式の形式バージョン 1(test/fixtures/palettes-v1.json)', () => {
+  const text = readFileSync(join(__dirname, '../fixtures/palettes-v1.json'), 'utf8');
+
+  test('標準パレット、配列で渡したパレット、利用者が作ったパレットを読み込める', () => {
+    const entries = parsePaletteSet(text);
+    expect(entries.map((e) => [e.id, e.standard, e.name])).toEqual([
+      ['standard', true, null],
+      [expect.stringMatching(/^[0-9a-f]{16}$/), false, '三原色'],
+      [expect.stringMatching(/^[0-9a-f]{16}$/), false, '三原色(線入り)'],
+    ]);
+    // 未編集の標準パレット
+    expect(entries[0]!.image).toBeNull();
+    // 配列で渡した画像は、受け取ったバイト列のまま(60 × 20 の PNG)
+    const given = decodeDataUrl(entries[1]!.image!)!;
+    expect(given.mime).toBe('image/png');
+    expect(hasPaint79Data(given.bytes)).toBe(false);
+    expect(readImageSize(given.bytes)).toEqual({ width: 60, height: 20 });
+    // 編集画面で保存した画像は、Paint79 PNG
+    const saved = decodeDataUrl(entries[2]!.image!)!;
+    expect(saved.mime).toBe('image/png');
+    const result = extractPaint79Data(saved.bytes);
+    expect(result.status).toBe('restored');
+    expect(readImageSize(saved.bytes)).toEqual({ width: 60, height: 20 });
+  });
+
+  test('読み込んで書き出すと、同じ内容になる', () => {
+    expect(JSON.parse(serializePaletteSet(parsePaletteSet(text)))).toEqual(JSON.parse(text));
   });
 });
