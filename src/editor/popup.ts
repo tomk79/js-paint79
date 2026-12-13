@@ -123,7 +123,10 @@ export class PopupController {
     const root = this.root.getBoundingClientRect();
     const t = trigger.getBoundingClientRect();
     const rtl = getComputedStyle(this.root).direction === 'rtl';
-    el.style.top = `${t.bottom - root.top + 4}px`;
+    const top = t.bottom - root.top + 4;
+    el.style.top = `${top}px`;
+    // エディタの外は表示されない(.root は overflow: hidden)ため、高さをエディタの下端までにする
+    el.style.maxHeight = `${Math.max(0, root.height - top - 4)}px`;
     el.style.left = '0px';
     const width = el.offsetWidth;
     const start = rtl ? t.right - root.left - width : t.left - root.left;

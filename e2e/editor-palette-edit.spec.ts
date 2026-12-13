@@ -11,6 +11,13 @@ import {
   recordPaletteEvents,
 } from './helpers/palette';
 
+declare global {
+  interface Window {
+    /** 例外を投げる palettechange のリスナー */
+    __throwing: () => void;
+  }
+}
+
 async function setup(page: Page, size = STANDARD) {
   await setupEditor(page, {}, size);
   await installPaletteHelpers(page);
@@ -232,6 +239,30 @@ test.describe('編集画面', () => {
     await dialog.getByRole('button', { name: '保存' }).click();
     await expect(dialog).toBeHidden();
     expect(await paletteEvents(page)).toEqual([]);
+  });
+
+  test('palettechange のリスナーが例外を投げても、その後の palettechange を発生させる', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.evaluate(() => {
+      window.__throwing = () => {
+        throw new Error('listener failed');
+      };
+      window.editor.on('palettechange', window.__throwing);
+    });
+    let dialog = await openEdit(page, '赤青');
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('一回目');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    // リスナーの例外は、握りつぶさずにページのエラーとして報告する
+    await expect.poll(() => errors).toContain('listener failed');
+    await page.evaluate(() => window.editor.off('palettechange', window.__throwing));
+    dialog = await openEdit(page, '一回目');
+    await dialog.getByRole('textbox', { name: 'パレット名' }).fill('二回目');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(2);
   });
 
   test('名前を変えて保存する。画像は元のデータのまま。空の名前は元の名前にする', async ({

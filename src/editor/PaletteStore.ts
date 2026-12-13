@@ -420,11 +420,15 @@ export class PaletteStore {
     this.#notify();
     // 変わった時点の一式を書き出す(書き出しの途中に変わっても、その変化は次の通知に含める)
     const snapshot = this.#items;
-    this.#emitting = this.#emitting.then(async () => {
-      const out = text ?? (await this.#serialize(snapshot));
-      if (this.#destroyed) return;
-      this.#onChange(new Blob([out], { type: 'application/json' }));
-    });
+    this.#emitting = this.#emitting
+      .then(async () => {
+        const out = text ?? (await this.#serialize(snapshot));
+        if (this.#destroyed) return;
+        this.#onChange(new Blob([out], { type: 'application/json' }));
+      })
+      // リスナーの例外等で reject したままにすると、後の通知がすべて行われなくなる。
+      // 例外は握りつぶさず、ページのエラーとして報告する
+      .catch((e: unknown) => reportError(e));
   }
 
   async #serialize(entries: readonly DataEntry[]): Promise<string> {

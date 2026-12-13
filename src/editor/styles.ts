@@ -623,6 +623,9 @@ select {
   display: grid;
   gap: 8px;
   max-width: calc(100% - 8px);
+  /* 高さの低いエディタでは、下の項目(カラーコード、ボタン)まで届くよう、中をスクロールする */
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .palette-status,

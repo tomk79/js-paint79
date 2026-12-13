@@ -618,6 +618,23 @@ test('コンパクトレイアウトでも、パレットを開いて色を取�
   expect(await getColor(page)).toBe('#00ff00');
 });
 
+test('高さの低いエディタでは、ポップオーバーをエディタの中に収め、中をスクロールして下の項目を押せる', async ({
+  page,
+}) => {
+  const size = { width: 360, height: 240 };
+  await setup(page, size);
+  const popover = await openPalette(page);
+  const editorBox = (await page.locator('paint79-editor').boundingBox())!;
+  const box = (await popover.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(editorBox.y + editorBox.height);
+  // 一番下の項目までスクロールすると、エディタの中に表示される
+  const button = popover.getByRole('button', { name: '新しいパレット' });
+  await button.scrollIntoViewIfNeeded();
+  const b = (await button.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(editorBox.y + editorBox.height);
+  expect(b.y).toBeGreaterThanOrEqual(editorBox.y);
+});
+
 test('palettes の英語の文言', async ({ page }) => {
   await setupEditor(page, { locale: 'en' });
   await page.getByRole('button', { name: 'Color', exact: true }).click();
