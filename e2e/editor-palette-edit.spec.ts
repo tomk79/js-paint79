@@ -121,6 +121,46 @@ test.describe('編集画面', () => {
     expect(inDialog).toBe(true);
   });
 
+  test('編集エリアの画像サイズは、幅・高さとも 2048 ピクセルまで。超える場合はエラーを表示して閉じない', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青');
+    const nestedSize = () =>
+      page.evaluate(() => {
+        const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+        const nested = outer.querySelector('.palette-dialog paint79-editor')!.shadowRoot!;
+        const canvas = nested.querySelector('canvas')!;
+        return canvas.getAttribute('width') !== null ? [canvas.width, canvas.height] : null;
+      });
+    const sizeButton = dialog.getByRole('button', { name: '画像サイズ' });
+    const openSize = async () => {
+      if (await sizeButton.isVisible()) {
+        await sizeButton.click();
+      } else {
+        await dialog.getByRole('button', { name: 'その他' }).click();
+        await page.getByRole('menuitem', { name: '画像サイズ' }).click();
+      }
+      const size = page.getByRole('dialog', { name: '画像サイズ' });
+      await expect(size).toBeVisible();
+      return size;
+    };
+    const before = await nestedSize();
+    let size = await openSize();
+    await size.getByRole('checkbox', { name: '縦横比を保つ' }).uncheck();
+    await size.getByRole('spinbutton', { name: '幅' }).fill('2049');
+    await size.getByRole('spinbutton', { name: '高さ' }).fill('10');
+    await size.getByRole('button', { name: '決定' }).click();
+    await expect(size.getByText('画像が大きすぎるため、変更できません')).toBeVisible();
+    await expect(size).toBeVisible();
+    expect(await nestedSize()).toEqual(before);
+    // 2048 ピクセルちょうどは変更できる
+    await size.getByRole('spinbutton', { name: '幅' }).fill('2048');
+    await size.getByRole('button', { name: '決定' }).click();
+    await expect(size).toBeHidden();
+    size = await openSize();
+    await expect(size.getByText('2048 × 10')).toBeVisible();
+  });
+
   test('標準パレットでは、名前を変更できず、削除を表示しない', async ({ page }) => {
     const dialog = await openEdit(page, '標準');
     await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toHaveValue('標準');

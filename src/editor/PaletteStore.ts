@@ -14,6 +14,7 @@ import {
 import {
   exceedsPaletteImageLimit,
   generatePaletteId,
+  PALETTE_IMAGE_MAX,
   PNG_HEADER_LENGTH,
   pngHeaderExceedsPaletteImageLimit,
   STANDARD_PALETTE_SIZE,
@@ -35,13 +36,18 @@ interface DataEntry {
   readonly data: PaletteData | null;
 }
 
-/** 保存すると一式の上限を超える。kind は超える上限(個数・大きさ) */
+/**
+ * 保存すると上限を超える。kind は超える上限(一式の個数・一式の大きさ・パレットの画像の大きさ)。
+ * image は、保存する画像を読み込めない場合を含む(保存すると読み込めないパレットになるため)
+ */
 export class PaletteLimitError extends Error {
-  constructor(readonly kind: 'count' | 'size') {
+  constructor(readonly kind: 'count' | 'size' | 'image') {
     super(
       kind === 'count'
         ? `パレットが ${PALETTE_SET_MAX_PALETTES} 個を超えます`
-        : `一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`,
+        : kind === 'size'
+          ? `一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`
+          : `パレットの画像の大きさが ${PALETTE_IMAGE_MAX} ピクセルを超えるか、画像を読み込めません`,
     );
     this.name = 'PaletteLimitError';
   }
@@ -276,6 +282,8 @@ export class PaletteStore {
             image: blob ? await decodeImage(blob) : this.#standardImage,
             data: blob ? ({ kind: 'blob', blob } as const) : null,
           };
+    // 保存すると読み込めないパレットになる画像(大きさが上限を超える、デコードできない)は、保存しない
+    if (replacement && !replacement.image) throw new PaletteLimitError('image');
     const discard = () => {
       if (replacement && replacement.image !== this.#standardImage) closeImage(replacement.image);
     };

@@ -9,10 +9,13 @@ type PaletteData = {
 };
 /** 表示と色の取得に使う画像 */
 export type PaletteImage = ImageBitmap | HTMLCanvasElement;
-/** 保存すると一式の上限を超える。kind は超える上限(個数・大きさ) */
+/**
+ * 保存すると上限を超える。kind は超える上限(一式の個数・一式の大きさ・パレットの画像の大きさ)。
+ * image は、保存する画像を読み込めない場合を含む(保存すると読み込めないパレットになるため)
+ */
 export declare class PaletteLimitError extends Error {
-    readonly kind: 'count' | 'size';
-    constructor(kind: 'count' | 'size');
+    readonly kind: 'count' | 'size' | 'image';
+    constructor(kind: 'count' | 'size' | 'image');
 }
 export interface PaletteItem {
     readonly id: string;

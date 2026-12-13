@@ -355,7 +355,245 @@ var Se = [
 	"bottom-left",
 	"bottom",
 	"bottom-right"
-], j = ["smooth", "nearest"], M = ["scale", "canvas"], Ce = class {
+], Ce = ["smooth", "nearest"], we = "paint79-palettes", j = "standard", M = 16777216, N = class extends Error {};
+function P(e) {
+	return typeof e == "object" && !!e && !Array.isArray(e);
+}
+function Te(e, t) {
+	let n = (e) => new N(`palettes[${t}] の${e}`);
+	if (!P(e)) throw n("値がオブジェクトではありません");
+	let { id: r, standard: i = !1, name: a, image: o } = e;
+	if (typeof r != "string" || r === "") throw n("id が空でない文字列ではありません");
+	if (typeof i != "boolean") throw n("standard が真偽値ではありません");
+	if (i) {
+		if (o !== null && typeof o != "string") throw n("image が文字列でも null でもありません");
+		return {
+			id: r,
+			standard: i,
+			name: null,
+			image: o
+		};
+	}
+	if (typeof a != "string" || a.trim() === "") throw n("name が空でない文字列ではありません");
+	if (typeof o != "string") throw n("image が文字列ではありません");
+	return {
+		id: r,
+		standard: i,
+		name: a,
+		image: o
+	};
+}
+function F(e) {
+	let t = 0;
+	for (let n = 0; n < e.length; n++) {
+		let r = e.charCodeAt(n);
+		if (r < 128) t += 1;
+		else if (r < 2048) t += 2;
+		else if (r >= 55296 && r <= 56319 && n + 1 < e.length) {
+			let r = e.charCodeAt(n + 1);
+			r >= 56320 && r <= 57343 ? (t += 4, n++) : t += 3;
+		} else t += 3;
+	}
+	return t;
+}
+function Ee(e) {
+	if (F(e) > 16777216) throw new N(`一式の大きさが ${M} バイトを超えています`);
+	let t;
+	try {
+		t = JSON.parse(e);
+	} catch {
+		throw new N("JSON として解析できません");
+	}
+	if (!P(t)) throw new N("最上位がオブジェクトではありません");
+	if (t.format !== "paint79-palettes") throw new N("パレットの一式ではありません");
+	let { version: n } = t;
+	if (typeof n != "number" || !Number.isInteger(n) || n < 1) throw new N("version が正の整数ではありません");
+	if (n > 1) throw new N(`対応していない version です: ${n}`);
+	if (!Array.isArray(t.palettes)) throw new N("palettes が配列ではありません");
+	let r = t.palettes.map(Te), i = new Set(r.map((e) => e.id));
+	if (i.size !== r.length) throw new N("id が重複しています");
+	let a = r.filter((e) => e.standard);
+	if (a.length > 1) throw new N("標準パレットが 2 つ以上あります");
+	let o = r.filter((e) => !e.standard), s = j;
+	for (let e = 2; i.has(s) && a.length === 0; e++) s = `${j}-${e}`;
+	let c = a[0] ?? {
+		id: s,
+		standard: !0,
+		name: null,
+		image: null
+	};
+	if (o.length + 1 > 32) throw new N("パレットが 32 個を超えています");
+	return [c, ...o];
+}
+function De(e) {
+	return JSON.stringify({
+		format: we,
+		version: 1,
+		palettes: e.map((e) => e.standard ? {
+			id: e.id,
+			standard: !0,
+			image: e.image
+		} : {
+			id: e.id,
+			name: e.name,
+			image: e.image
+		})
+	});
+}
+function Oe(e, t) {
+	let n = "", r = 32768;
+	for (let t = 0; t < e.length; t += r) n += String.fromCharCode(...e.subarray(t, t + r));
+	return `data:${t};base64,${btoa(n)}`;
+}
+function I(e) {
+	let t = /^data:([^,]*?),(.*)$/s.exec(e);
+	if (!t) return null;
+	let n = t[1].split(";"), r = n[n.length - 1].trim().toLowerCase() === "base64";
+	r && n.pop();
+	let i = n[0].trim().toLowerCase(), a = t[2];
+	try {
+		if (r) {
+			let e = atob(a.replace(/\s+/g, ""));
+			return {
+				mime: i,
+				bytes: Uint8Array.from(e, (e) => e.charCodeAt(0))
+			};
+		}
+		let e = [], t = new TextEncoder();
+		for (let n = 0; n < a.length; n++) {
+			let r = a.slice(n + 1, n + 3);
+			if (a[n] === "%" && /^[0-9a-f]{2}$/i.test(r)) e.push(parseInt(r, 16)), n += 2;
+			else {
+				let r = a.codePointAt(n);
+				r > 65535 && n++, e.push(...t.encode(String.fromCodePoint(r)));
+			}
+		}
+		return {
+			mime: i,
+			bytes: new Uint8Array(e)
+		};
+	} catch {
+		return null;
+	}
+}
+// src/editor/palette-logic.ts
+var L = {
+	width: 288,
+	height: 144
+}, R = 2048, z = (e) => e.toString(16).padStart(2, "0"), B = (e, t, n) => `#${z(e)}${z(t)}${z(n)}`;
+function ke(e, t, n) {
+	let r = (1 - Math.abs(2 * n - 1)) * t, i = (e % 360 + 360) % 360 / 60, a = r * (1 - Math.abs(i % 2 - 1)), [o, s, c] = i < 1 ? [
+		r,
+		a,
+		0
+	] : i < 2 ? [
+		a,
+		r,
+		0
+	] : i < 3 ? [
+		0,
+		r,
+		a
+	] : i < 4 ? [
+		0,
+		a,
+		r
+	] : i < 5 ? [
+		a,
+		0,
+		r
+	] : [
+		r,
+		0,
+		a
+	], l = n - r / 2;
+	return [
+		o,
+		s,
+		c
+	].map((e) => Math.round((e + l) * 255));
+}
+var Ae = [
+	.85,
+	.7,
+	.5,
+	.35,
+	.2
+];
+function je() {
+	let e = [], t = (t, n, r) => e.push({
+		x: 2 + 24 * t,
+		y: 2 + 24 * n,
+		width: 20,
+		height: 20,
+		color: r
+	});
+	Ae.forEach((e, n) => {
+		for (let r = 0; r < 12; r++) t(r, n, B(...ke(30 * r, 1, e)));
+	});
+	for (let e = 0; e < 12; e++) {
+		let n = Math.round(255 * (11 - e) / 11);
+		t(e, 5, B(n, n, n));
+	}
+	return e;
+}
+function Me(e, t, n) {
+	if (t.width <= 0 || t.height <= 0) return null;
+	let r = Math.floor((e.x - t.left) * n.width / t.width), i = Math.floor((e.y - t.top) * n.height / t.height);
+	return r >= 0 && i >= 0 && r < n.width && i < n.height ? {
+		x: r,
+		y: i
+	} : null;
+}
+function Ne(e) {
+	let t = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(e.trim());
+	if (!t) return null;
+	let n = t[1].toLowerCase();
+	return n.length === 3 ? `#${[...n].map((e) => e + e).join("")}` : `#${n}`;
+}
+function Pe(e) {
+	return [...e(/* @__PURE__ */ new Uint8Array(8))].map(z).join("");
+}
+function Fe(e) {
+	return typeof e == "object" && !!e && !Array.isArray(e);
+}
+function V(e, t = "palettes") {
+	if (e instanceof Blob) return {
+		kind: "set",
+		blob: e
+	};
+	if (!Array.isArray(e)) throw TypeError(`${t} には Blob または配列を指定してください`);
+	let n = e.map((e, n) => {
+		let r = `${t}[${n}]`;
+		if (!Fe(e)) throw TypeError(`${r} にはオブジェクトを指定してください`);
+		if (typeof e.name != "string") throw TypeError(`${r}.name には文字列を指定してください`);
+		let i = e.name.trim();
+		if (i === "") throw RangeError(`${r}.name に空の名前は指定できません`);
+		let a = e.image;
+		if (!(a instanceof Blob) && typeof a != "string") throw TypeError(`${r}.image には Blob または URL 文字列を指定してください`);
+		return {
+			name: i,
+			image: a
+		};
+	});
+	if (n.length > 31) throw RangeError(`${t} には 31 個までのパレットを指定してください(標準パレットを含めて 32 個まで)`);
+	return {
+		kind: "list",
+		items: n
+	};
+}
+function Ie(e, t) {
+	return e !== null && t.includes(e) ? e : t[0] ?? null;
+}
+function H(e, t) {
+	return e > 2048 || t > 2048;
+}
+function Le(e) {
+	let t = xe(e);
+	return t !== null && H(t.width, t.height);
+}
+// src/editor/ImageSizeDialog.ts
+var U = ["scale", "canvas"], Re = class {
 	ctx;
 	el;
 	#e;
@@ -385,11 +623,11 @@ var Se = [
 			class: "unit",
 			"aria-hidden": "true"
 		}, ["px"])]), a = (e, t) => C("label", { class: `check ${t}` }, [e, C("span")]);
-		this.#e = C("h2", { id: "image-size-heading" }), this.#t = C("p", { class: "current-size" }), this.#n = n(), this.#r = n(), this.#i = C("input", { type: "checkbox" }), this.#a = new Map(M.map((e) => [e, C("input", {
+		this.#e = C("h2", { id: "image-size-heading" }), this.#t = C("p", { class: "current-size" }), this.#n = n(), this.#r = n(), this.#i = C("input", { type: "checkbox" }), this.#a = new Map(U.map((e) => [e, C("input", {
 			type: "radio",
 			name: "mode",
 			value: e
-		})])), this.#o = C("select", {}, j.map((e) => C("option", { value: e }))), this.#c = new Map(Se.map((e) => [e, C("input", {
+		})])), this.#o = C("select", {}, Ce.map((e) => C("option", { value: e }))), this.#c = new Map(Se.map((e) => [e, C("input", {
 			type: "radio",
 			name: "anchor",
 			value: e
@@ -456,7 +694,7 @@ var Se = [
 	applyLocale() {
 		let e = this.ctx.t;
 		this.#e.textContent = e("imageSize"), E(this.#u, ".width-field .field-label").textContent = e("width"), E(this.#u, ".height-field .field-label").textContent = e("height"), E(this.#u, ".keep-aspect span").textContent = e("keepAspectRatio"), E(this.#u, ".modes legend").textContent = e("resizeMethod");
-		for (let t of M) E(this.#u, `.mode-${t} span`).textContent = e(`resize.${t}`);
+		for (let t of U) E(this.#u, `.mode-${t} span`).textContent = e(`resize.${t}`);
 		E(this.#u, ".interpolation-field .field-label").textContent = e("interpolation");
 		for (let t of this.#o.options) t.textContent = e(`interpolation.${t.value}`);
 		E(this.#u, ".anchor-label").textContent = e("anchor"), this.#s.setAttribute("aria-label", e("anchor"));
@@ -502,6 +740,10 @@ var Se = [
 			this.#v("invalidSize");
 			return;
 		}
+		if (this.ctx.nested && H(e, t)) {
+			this.#v("sizeTooLarge");
+			return;
+		}
 		let n = this.ctx.paint79, r = n.getSize();
 		try {
 			n.resize(e, t, {
@@ -520,7 +762,7 @@ var Se = [
 	#v(e) {
 		e ? (this.#l.dataset.key = e, this.#l.textContent = this.ctx.t(e), this.#l.hidden = !1) : (delete this.#l.dataset.key, this.#l.textContent = "", this.#l.hidden = !0);
 	}
-}, N = [
+}, W = [
 	[
 		"add",
 		"addLayer",
@@ -551,7 +793,7 @@ var Se = [
 		"moveDown",
 		D.moveDown
 	]
-], we = class {
+], ze = class {
 	ctx;
 	el;
 	closeButton;
@@ -580,7 +822,7 @@ var Se = [
 			n instanceof HTMLElement && n.dataset.layerId && t().setActiveLayer(n.dataset.layerId);
 		});
 		let i = C("div", { class: "layer-actions" });
-		for (let [e, , t] of N) {
+		for (let [e, , t] of W) {
 			let a = r(e, t);
 			n(a, "click", () => this.#d(e)), this.#n.set(e, a), i.append(a);
 		}
@@ -649,7 +891,7 @@ var Se = [
 			t.setAttribute("aria-label", e(n)), t.title = e(n);
 		};
 		t(this.closeButton, "close");
-		for (let [e, n] of N) t(this.#n.get(e), n);
+		for (let [e, n] of W) t(this.#n.get(e), n);
 		t(this.#r, "rename"), t(this.#i, "lock"), this.#a.setAttribute("aria-label", e("opacity")), E(this.el, ".opacity-label").textContent = e("opacity"), this.#s.setAttribute("aria-label", e("blendMode")), E(this.el, ".blend-label").textContent = e("blendMode");
 		for (let t of this.#s.options) t.textContent = e(`blend.${t.value}`);
 		this.#l.setAttribute("aria-label", e("layerName")), E(this.#c, ".ok").textContent = e("ok"), E(this.#c, ".cancel").textContent = e("cancel"), this.render();
@@ -688,7 +930,7 @@ var Se = [
 				}, [T(D.lock)]) : ""
 			]);
 		})), s && [...this.#t.querySelectorAll("[data-layer-id]")].find((e) => e.dataset.layerId === s.id && e.dataset.part === s.part)?.focus();
-		for (let [e] of N) this.#n.get(e).disabled = !a[e];
+		for (let [e] of W) this.#n.get(e).disabled = !a[e];
 		this.#r.disabled = !a.edit, this.#i.disabled = !a.edit, this.#a.disabled = !a.edit, this.#s.disabled = !a.edit;
 		let c = n.find((e) => e.id === r);
 		this.#i.setAttribute("aria-pressed", String(c.locked));
@@ -727,7 +969,7 @@ var Se = [
 		let n = this.#l.value.trim(), r = this.ctx.paint79;
 		e && n !== "" && r.getLayer(t) && r.setLayerProperties(t, { name: n }), this.#r.focus();
 	}
-}, Te = {
+}, Be = {
 	ja: {
 		toolbar: "ツールバー",
 		pen: "ペン",
@@ -811,7 +1053,8 @@ var Se = [
 		confirmDeletePalette: "「{name}」を削除しますか？",
 		confirmResetPalette: "標準パレットに戻しますか？ 元に戻す履歴も消えます。",
 		paletteLimit: "パレットは {max} 個までです",
-		paletteSetTooLarge: "パレットが大きすぎるため保存できません"
+		paletteSetTooLarge: "パレットが大きすぎるため保存できません",
+		paletteImageTooLarge: "パレットの画像は幅・高さとも {max} ピクセルまでです"
 	},
 	en: {
 		toolbar: "Toolbar",
@@ -896,7 +1139,8 @@ var Se = [
 		confirmDeletePalette: "Delete \"{name}\"?",
 		confirmResetPalette: "Reset to the standard palette? The undo history will also be cleared.",
 		paletteLimit: "You can have up to {max} palettes",
-		paletteSetTooLarge: "The palettes are too large to save"
+		paletteSetTooLarge: "The palettes are too large to save",
+		paletteImageTooLarge: "Palette images can be up to {max} pixels wide and high"
 	},
 	"zh-CN": {
 		toolbar: "工具栏",
@@ -981,7 +1225,8 @@ var Se = [
 		confirmDeletePalette: "要删除“{name}”吗？",
 		confirmResetPalette: "要恢复为标准调色板吗？撤销记录也将被清除。",
 		paletteLimit: "最多可以有 {max} 个调色板",
-		paletteSetTooLarge: "调色板过大，无法保存"
+		paletteSetTooLarge: "调色板过大，无法保存",
+		paletteImageTooLarge: "调色板图像的宽度和高度最多为 {max} 像素"
 	},
 	"zh-TW": {
 		toolbar: "工具列",
@@ -1066,7 +1311,8 @@ var Se = [
 		confirmDeletePalette: "要刪除「{name}」嗎？",
 		confirmResetPalette: "要還原為標準調色盤嗎？復原記錄也會被清除。",
 		paletteLimit: "最多可以有 {max} 個調色盤",
-		paletteSetTooLarge: "調色盤過大，無法儲存"
+		paletteSetTooLarge: "調色盤過大，無法儲存",
+		paletteImageTooLarge: "調色盤圖片的寬度和高度最多為 {max} 像素"
 	},
 	ar: {
 		toolbar: "شريط الأدوات",
@@ -1151,7 +1397,8 @@ var Se = [
 		confirmDeletePalette: "هل تريد حذف \"{name}\"؟",
 		confirmResetPalette: "هل تريد الإعادة إلى لوحة الألوان القياسية؟ سيتم أيضًا مسح سجل التراجع.",
 		paletteLimit: "يمكنك الاحتفاظ بما يصل إلى {max} من لوحات الألوان",
-		paletteSetTooLarge: "لوحات الألوان كبيرة جدًا بحيث يتعذّر حفظها"
+		paletteSetTooLarge: "لوحات الألوان كبيرة جدًا بحيث يتعذّر حفظها",
+		paletteImageTooLarge: "يمكن أن يصل عرض صور لوحات الألوان وارتفاعها إلى {max} بكسل كحد أقصى"
 	},
 	hi: {
 		toolbar: "टूलबार",
@@ -1236,7 +1483,8 @@ var Se = [
 		confirmDeletePalette: "\"{name}\" हटाएँ?",
 		confirmResetPalette: "मानक पैलेट पर रीसेट करें? पूर्ववत करने का इतिहास भी साफ़ हो जाएगा।",
 		paletteLimit: "आप अधिकतम {max} पैलेट रख सकते हैं",
-		paletteSetTooLarge: "पैलेट बहुत बड़े हैं, इसलिए सहेजे नहीं जा सकते"
+		paletteSetTooLarge: "पैलेट बहुत बड़े हैं, इसलिए सहेजे नहीं जा सकते",
+		paletteImageTooLarge: "पैलेट की छवियों की चौड़ाई और ऊँचाई अधिकतम {max} पिक्सेल हो सकती है"
 	},
 	es: {
 		toolbar: "Barra de herramientas",
@@ -1321,7 +1569,8 @@ var Se = [
 		confirmDeletePalette: "¿Eliminar «{name}»?",
 		confirmResetPalette: "¿Restablecer a la paleta estándar? También se borrará el historial de deshacer.",
 		paletteLimit: "Puedes tener hasta {max} paletas",
-		paletteSetTooLarge: "Las paletas son demasiado grandes para guardarlas"
+		paletteSetTooLarge: "Las paletas son demasiado grandes para guardarlas",
+		paletteImageTooLarge: "Las imágenes de las paletas pueden tener hasta {max} píxeles de ancho y de alto"
 	},
 	fr: {
 		toolbar: "Barre d'outils",
@@ -1406,7 +1655,8 @@ var Se = [
 		confirmDeletePalette: "Supprimer « {name} » ?",
 		confirmResetPalette: "Rétablir la palette standard ? L'historique d'annulation sera également effacé.",
 		paletteLimit: "Vous pouvez avoir jusqu'à {max} palettes",
-		paletteSetTooLarge: "Les palettes sont trop volumineuses pour être enregistrées"
+		paletteSetTooLarge: "Les palettes sont trop volumineuses pour être enregistrées",
+		paletteImageTooLarge: "Les images des palettes peuvent mesurer jusqu'à {max} pixels de large et de haut"
 	},
 	bn: {
 		toolbar: "টুলবার",
@@ -1491,7 +1741,8 @@ var Se = [
 		confirmDeletePalette: "\"{name}\" মুছবেন?",
 		confirmResetPalette: "স্ট্যান্ডার্ড প্যালেটে ফিরিয়ে আনবেন? পূর্বাবস্থায় ফেরানোর ইতিহাসও মুছে যাবে।",
 		paletteLimit: "আপনি সর্বোচ্চ {max}টি প্যালেট রাখতে পারেন",
-		paletteSetTooLarge: "প্যালেটগুলি খুব বড় হওয়ায় সংরক্ষণ করা যাচ্ছে না"
+		paletteSetTooLarge: "প্যালেটগুলি খুব বড় হওয়ায় সংরক্ষণ করা যাচ্ছে না",
+		paletteImageTooLarge: "প্যালেটের ছবির প্রস্থ ও উচ্চতা সর্বোচ্চ {max} পিক্সেল হতে পারে"
 	},
 	ru: {
 		toolbar: "Панель инструментов",
@@ -1576,7 +1827,8 @@ var Se = [
 		confirmDeletePalette: "Удалить «{name}»?",
 		confirmResetPalette: "Сбросить до стандартной палитры? История отмены также будет очищена.",
 		paletteLimit: "Можно создать не более {max} палитр",
-		paletteSetTooLarge: "Палитры слишком большие, их нельзя сохранить"
+		paletteSetTooLarge: "Палитры слишком большие, их нельзя сохранить",
+		paletteImageTooLarge: "Ширина и высота изображения палитры — не более {max} пикселей"
 	},
 	pt: {
 		toolbar: "Barra de ferramentas",
@@ -1661,7 +1913,8 @@ var Se = [
 		confirmDeletePalette: "Excluir \"{name}\"?",
 		confirmResetPalette: "Restaurar a paleta padrão? O histórico de desfazer também será apagado.",
 		paletteLimit: "Você pode ter até {max} paletas",
-		paletteSetTooLarge: "As paletas são grandes demais para serem salvas"
+		paletteSetTooLarge: "As paletas são grandes demais para serem salvas",
+		paletteImageTooLarge: "As imagens das paletas podem ter até {max} pixels de largura e de altura"
 	},
 	ur: {
 		toolbar: "ٹول بار",
@@ -1746,7 +1999,8 @@ var Se = [
 		confirmDeletePalette: "\"{name}\" حذف کریں؟",
 		confirmResetPalette: "معیاری پیلیٹ پر بحال کریں؟ کالعدم کرنے کی تاریخ بھی صاف ہو جائے گی۔",
 		paletteLimit: "آپ زیادہ سے زیادہ {max} پیلیٹس رکھ سکتے ہیں",
-		paletteSetTooLarge: "پیلیٹس بہت بڑے ہیں، اس لیے محفوظ نہیں کیے جا سکتے"
+		paletteSetTooLarge: "پیلیٹس بہت بڑے ہیں، اس لیے محفوظ نہیں کیے جا سکتے",
+		paletteImageTooLarge: "پیلیٹ کی تصاویر کی چوڑائی اور اونچائی زیادہ سے زیادہ {max} پکسل ہو سکتی ہے"
 	},
 	id: {
 		toolbar: "Bilah alat",
@@ -1831,7 +2085,8 @@ var Se = [
 		confirmDeletePalette: "Hapus \"{name}\"?",
 		confirmResetPalette: "Kembalikan ke palet standar? Riwayat urungkan juga akan dihapus.",
 		paletteLimit: "Anda dapat memiliki hingga {max} palet",
-		paletteSetTooLarge: "Palet terlalu besar untuk disimpan"
+		paletteSetTooLarge: "Palet terlalu besar untuk disimpan",
+		paletteImageTooLarge: "Lebar dan tinggi gambar palet maksimal {max} piksel"
 	},
 	de: {
 		toolbar: "Werkzeugleiste",
@@ -1916,7 +2171,8 @@ var Se = [
 		confirmDeletePalette: "„{name}“ löschen?",
 		confirmResetPalette: "Auf die Standardpalette zurücksetzen? Der Rückgängig-Verlauf wird ebenfalls gelöscht.",
 		paletteLimit: "Sie können bis zu {max} Paletten haben",
-		paletteSetTooLarge: "Die Paletten sind zu groß zum Speichern"
+		paletteSetTooLarge: "Die Paletten sind zu groß zum Speichern",
+		paletteImageTooLarge: "Palettenbilder dürfen höchstens {max} Pixel breit und hoch sein"
 	},
 	ko: {
 		toolbar: "도구 모음",
@@ -2001,7 +2257,8 @@ var Se = [
 		confirmDeletePalette: "\"{name}\"을(를) 삭제하시겠습니까?",
 		confirmResetPalette: "표준 팔레트로 되돌리시겠습니까? 실행 취소 기록도 지워집니다.",
 		paletteLimit: "팔레트는 최대 {max}개까지 만들 수 있습니다",
-		paletteSetTooLarge: "팔레트가 너무 커서 저장할 수 없습니다"
+		paletteSetTooLarge: "팔레트가 너무 커서 저장할 수 없습니다",
+		paletteImageTooLarge: "팔레트 이미지의 너비와 높이는 최대 {max}픽셀입니다"
 	},
 	vi: {
 		toolbar: "Thanh công cụ",
@@ -2086,269 +2343,32 @@ var Se = [
 		confirmDeletePalette: "Xóa \"{name}\"?",
 		confirmResetPalette: "Đặt lại về bảng màu tiêu chuẩn? Lịch sử hoàn tác cũng sẽ bị xóa.",
 		paletteLimit: "Bạn có thể có tối đa {max} bảng màu",
-		paletteSetTooLarge: "Các bảng màu quá lớn để lưu"
+		paletteSetTooLarge: "Các bảng màu quá lớn để lưu",
+		paletteImageTooLarge: "Hình ảnh bảng màu có chiều rộng và chiều cao tối đa {max} pixel"
 	}
 };
-function P(e, t, n = {}) {
-	return Te[e][t].replace(/\{(\w+)\}/g, (e, t) => n[t] ?? e);
-}
-// src/format/palette-set.ts
-var Ee = "paint79-palettes", F = "standard", I = 16777216, L = class extends Error {};
-function R(e) {
-	return typeof e == "object" && !!e && !Array.isArray(e);
-}
-function De(e, t) {
-	let n = (e) => new L(`palettes[${t}] の${e}`);
-	if (!R(e)) throw n("値がオブジェクトではありません");
-	let { id: r, standard: i = !1, name: a, image: o } = e;
-	if (typeof r != "string" || r === "") throw n("id が空でない文字列ではありません");
-	if (typeof i != "boolean") throw n("standard が真偽値ではありません");
-	if (i) {
-		if (o !== null && typeof o != "string") throw n("image が文字列でも null でもありません");
-		return {
-			id: r,
-			standard: i,
-			name: null,
-			image: o
-		};
-	}
-	if (typeof a != "string" || a.trim() === "") throw n("name が空でない文字列ではありません");
-	if (typeof o != "string") throw n("image が文字列ではありません");
-	return {
-		id: r,
-		standard: i,
-		name: a,
-		image: o
-	};
-}
-function z(e) {
-	let t = 0;
-	for (let n = 0; n < e.length; n++) {
-		let r = e.charCodeAt(n);
-		if (r < 128) t += 1;
-		else if (r < 2048) t += 2;
-		else if (r >= 55296 && r <= 56319 && n + 1 < e.length) {
-			let r = e.charCodeAt(n + 1);
-			r >= 56320 && r <= 57343 ? (t += 4, n++) : t += 3;
-		} else t += 3;
-	}
-	return t;
-}
-function Oe(e) {
-	if (z(e) > 16777216) throw new L(`一式の大きさが ${I} バイトを超えています`);
-	let t;
-	try {
-		t = JSON.parse(e);
-	} catch {
-		throw new L("JSON として解析できません");
-	}
-	if (!R(t)) throw new L("最上位がオブジェクトではありません");
-	if (t.format !== "paint79-palettes") throw new L("パレットの一式ではありません");
-	let { version: n } = t;
-	if (typeof n != "number" || !Number.isInteger(n) || n < 1) throw new L("version が正の整数ではありません");
-	if (n > 1) throw new L(`対応していない version です: ${n}`);
-	if (!Array.isArray(t.palettes)) throw new L("palettes が配列ではありません");
-	let r = t.palettes.map(De), i = new Set(r.map((e) => e.id));
-	if (i.size !== r.length) throw new L("id が重複しています");
-	let a = r.filter((e) => e.standard);
-	if (a.length > 1) throw new L("標準パレットが 2 つ以上あります");
-	let o = r.filter((e) => !e.standard), s = F;
-	for (let e = 2; i.has(s) && a.length === 0; e++) s = `${F}-${e}`;
-	let c = a[0] ?? {
-		id: s,
-		standard: !0,
-		name: null,
-		image: null
-	};
-	if (o.length + 1 > 32) throw new L("パレットが 32 個を超えています");
-	return [c, ...o];
-}
-function ke(e) {
-	return JSON.stringify({
-		format: Ee,
-		version: 1,
-		palettes: e.map((e) => e.standard ? {
-			id: e.id,
-			standard: !0,
-			image: e.image
-		} : {
-			id: e.id,
-			name: e.name,
-			image: e.image
-		})
-	});
-}
-function Ae(e, t) {
-	let n = "", r = 32768;
-	for (let t = 0; t < e.length; t += r) n += String.fromCharCode(...e.subarray(t, t + r));
-	return `data:${t};base64,${btoa(n)}`;
-}
-function B(e) {
-	let t = /^data:([^,]*?),(.*)$/s.exec(e);
-	if (!t) return null;
-	let n = t[1].split(";"), r = n[n.length - 1].trim().toLowerCase() === "base64";
-	r && n.pop();
-	let i = n[0].trim().toLowerCase(), a = t[2];
-	try {
-		if (r) {
-			let e = atob(a.replace(/\s+/g, ""));
-			return {
-				mime: i,
-				bytes: Uint8Array.from(e, (e) => e.charCodeAt(0))
-			};
-		}
-		let e = [], t = new TextEncoder();
-		for (let n = 0; n < a.length; n++) {
-			let r = a.slice(n + 1, n + 3);
-			if (a[n] === "%" && /^[0-9a-f]{2}$/i.test(r)) e.push(parseInt(r, 16)), n += 2;
-			else {
-				let r = a.codePointAt(n);
-				r > 65535 && n++, e.push(...t.encode(String.fromCodePoint(r)));
-			}
-		}
-		return {
-			mime: i,
-			bytes: new Uint8Array(e)
-		};
-	} catch {
-		return null;
-	}
-}
-// src/editor/palette-logic.ts
-var V = {
-	width: 288,
-	height: 144
-}, H = (e) => e.toString(16).padStart(2, "0"), U = (e, t, n) => `#${H(e)}${H(t)}${H(n)}`;
-function je(e, t, n) {
-	let r = (1 - Math.abs(2 * n - 1)) * t, i = (e % 360 + 360) % 360 / 60, a = r * (1 - Math.abs(i % 2 - 1)), [o, s, c] = i < 1 ? [
-		r,
-		a,
-		0
-	] : i < 2 ? [
-		a,
-		r,
-		0
-	] : i < 3 ? [
-		0,
-		r,
-		a
-	] : i < 4 ? [
-		0,
-		a,
-		r
-	] : i < 5 ? [
-		a,
-		0,
-		r
-	] : [
-		r,
-		0,
-		a
-	], l = n - r / 2;
-	return [
-		o,
-		s,
-		c
-	].map((e) => Math.round((e + l) * 255));
-}
-var Me = [
-	.85,
-	.7,
-	.5,
-	.35,
-	.2
-];
-function Ne() {
-	let e = [], t = (t, n, r) => e.push({
-		x: 2 + 24 * t,
-		y: 2 + 24 * n,
-		width: 20,
-		height: 20,
-		color: r
-	});
-	Me.forEach((e, n) => {
-		for (let r = 0; r < 12; r++) t(r, n, U(...je(30 * r, 1, e)));
-	});
-	for (let e = 0; e < 12; e++) {
-		let n = Math.round(255 * (11 - e) / 11);
-		t(e, 5, U(n, n, n));
-	}
-	return e;
-}
-function Pe(e, t, n) {
-	if (t.width <= 0 || t.height <= 0) return null;
-	let r = Math.floor((e.x - t.left) * n.width / t.width), i = Math.floor((e.y - t.top) * n.height / t.height);
-	return r >= 0 && i >= 0 && r < n.width && i < n.height ? {
-		x: r,
-		y: i
-	} : null;
-}
-function Fe(e) {
-	let t = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(e.trim());
-	if (!t) return null;
-	let n = t[1].toLowerCase();
-	return n.length === 3 ? `#${[...n].map((e) => e + e).join("")}` : `#${n}`;
-}
-function Ie(e) {
-	return [...e(/* @__PURE__ */ new Uint8Array(8))].map(H).join("");
-}
-function Le(e) {
-	return typeof e == "object" && !!e && !Array.isArray(e);
-}
-function W(e, t = "palettes") {
-	if (e instanceof Blob) return {
-		kind: "set",
-		blob: e
-	};
-	if (!Array.isArray(e)) throw TypeError(`${t} には Blob または配列を指定してください`);
-	let n = e.map((e, n) => {
-		let r = `${t}[${n}]`;
-		if (!Le(e)) throw TypeError(`${r} にはオブジェクトを指定してください`);
-		if (typeof e.name != "string") throw TypeError(`${r}.name には文字列を指定してください`);
-		let i = e.name.trim();
-		if (i === "") throw RangeError(`${r}.name に空の名前は指定できません`);
-		let a = e.image;
-		if (!(a instanceof Blob) && typeof a != "string") throw TypeError(`${r}.image には Blob または URL 文字列を指定してください`);
-		return {
-			name: i,
-			image: a
-		};
-	});
-	if (n.length > 31) throw RangeError(`${t} には 31 個までのパレットを指定してください(標準パレットを含めて 32 個まで)`);
-	return {
-		kind: "list",
-		items: n
-	};
-}
-function Re(e, t) {
-	return e !== null && t.includes(e) ? e : t[0] ?? null;
-}
-function G(e, t) {
-	return e > 2048 || t > 2048;
-}
-function ze(e) {
-	let t = xe(e);
-	return t !== null && G(t.width, t.height);
+function G(e, t, n = {}) {
+	return Be[e][t].replace(/\{(\w+)\}/g, (e, t) => n[t] ?? e);
 }
 // src/editor/PaletteStore.ts
 var K = class extends Error {
 	kind;
 	constructor(e) {
-		super(e === "count" ? "パレットが 32 個を超えます" : `一式の大きさが ${I} バイトを超えます`), this.kind = e, this.name = "PaletteLimitError";
+		super(e === "count" ? "パレットが 32 個を超えます" : e === "size" ? `一式の大きさが ${M} バイトを超えます` : `パレットの画像の大きさが ${R} ピクセルを超えるか、画像を読み込めません`), this.kind = e, this.name = "PaletteLimitError";
 	}
 };
-function Be() {
+function Ve() {
 	let e = document.createElement("canvas");
-	e.width = V.width, e.height = V.height;
+	e.width = L.width, e.height = L.height;
 	let t = e.getContext("2d");
-	if (t) for (let e of Ne()) t.fillStyle = e.color, t.fillRect(e.x, e.y, e.width, e.height);
+	if (t) for (let e of je()) t.fillStyle = e.color, t.fillRect(e.x, e.y, e.width, e.height);
 	return e;
 }
 async function q(e) {
 	try {
-		if (ze(new Uint8Array(await e.slice(0, 33).arrayBuffer()))) return null;
+		if (Le(new Uint8Array(await e.slice(0, 33).arrayBuffer()))) return null;
 		let t = await createImageBitmap(e, { colorSpaceConversion: "none" });
-		return G(t.width, t.height) ? (t.close(), null) : t;
+		return H(t.width, t.height) ? (t.close(), null) : t;
 	} catch {
 		return null;
 	}
@@ -2358,11 +2378,11 @@ function J(e) {
 }
 function Y(e) {
 	for (;;) {
-		let t = Ie((e) => crypto.getRandomValues(e));
+		let t = Pe((e) => crypto.getRandomValues(e));
 		if (!e.has(t)) return t;
 	}
 }
-var Ve = class {
+var He = class {
 	#e;
 	#t = !1;
 	#n = 0;
@@ -2372,10 +2392,10 @@ var Ve = class {
 	#o = /* @__PURE__ */ new Set();
 	#s;
 	#c = Promise.resolve();
-	#l = Be();
+	#l = Ve();
 	#u = /* @__PURE__ */ new WeakMap();
 	constructor(e) {
-		this.#s = e, this.#e = [this.#f(F)];
+		this.#s = e, this.#e = [this.#f(j)];
 	}
 	get items() {
 		return this.#e;
@@ -2404,20 +2424,20 @@ var Ve = class {
 		if (!e.image) return null;
 		if (!e.data) return this.standardBlob();
 		if (e.data.kind === "blob") return e.data.blob;
-		let t = B(e.data.value);
+		let t = I(e.data.value);
 		return t ? new Blob([t.bytes], { type: t.mime }) : null;
 	}
 	async load(e) {
 		let t = ++this.#n;
 		this.#r = !0, this.#g();
-		let n = () => t === this.#n && !this.#a, r = (e, t) => (n() && (this.#h([this.#f(F)]), this.#t = !0), Error(`パレットの一式を読み込めません: ${e}`, { cause: t }));
+		let n = () => t === this.#n && !this.#a, r = (e, t) => (n() && (this.#h([this.#f(j)]), this.#t = !0), Error(`パレットの一式を読み込めません: ${e}`, { cause: t }));
 		try {
 			let t;
 			if (e.kind === "set") {
-				if (e.blob.size > 16777216) throw r(`一式の大きさが ${I} バイトを超えています`);
+				if (e.blob.size > 16777216) throw r(`一式の大きさが ${M} バイトを超えています`);
 				let n;
 				try {
-					n = Oe(await e.blob.text());
+					n = Ee(await e.blob.text());
 				} catch (e) {
 					throw r(e instanceof Error ? e.message : String(e), e);
 				}
@@ -2431,7 +2451,7 @@ var Ve = class {
 					}
 				}));
 			} else {
-				let n = /* @__PURE__ */ new Set([F]), i = e.items.map(() => {
+				let n = /* @__PURE__ */ new Set([j]), i = e.items.map(() => {
 					let e = Y(n);
 					return n.add(e), e;
 				}), a = await Promise.all(e.items.map((e) => e.image instanceof Blob ? Promise.resolve({
@@ -2439,7 +2459,7 @@ var Ve = class {
 					blob: e.image
 				}) : this.#p(e.image)));
 				if (t = [{
-					id: F,
+					id: j,
 					standard: !0,
 					name: null,
 					data: null
@@ -2448,7 +2468,7 @@ var Ve = class {
 					standard: !1,
 					name: e.name,
 					data: a[t]
-				}))], !await this.#y(t)) throw r(`書き出すと、一式の大きさが ${I} バイトを超えます`);
+				}))], !await this.#y(t)) throw r(`書き出すと、一式の大きさが ${M} バイトを超えます`);
 			}
 			let i = await Promise.all(t.map((e) => this.#m(e)));
 			if (!n()) {
@@ -2469,7 +2489,9 @@ var Ve = class {
 				kind: "blob",
 				blob: n
 			} : null
-		}, i = () => {
+		};
+		if (r && !r.image) throw new K("image");
+		let i = () => {
 			r && r.image !== this.#l && J(r.image);
 		}, a = null;
 		for (;;) {
@@ -2503,7 +2525,7 @@ var Ve = class {
 			let c = await this.#v(o);
 			if (!(this.#e !== n || this.#r)) {
 				if (this.#a) return i(), null;
-				if (z(c) > 16777216) throw i(), new K("size");
+				if (F(c) > 16777216) throw i(), new K("size");
 				return this.#e = o, s && r && s.image !== this.#l && J(s.image), this.#_(c), e ?? a;
 			}
 		}
@@ -2555,7 +2577,7 @@ var Ve = class {
 		let a = null;
 		if (i.kind === "blob") a = i.blob;
 		else {
-			let e = B(i.value);
+			let e = I(i.value);
 			e && (a = new Blob([e.bytes], { type: e.mime }));
 		}
 		return {
@@ -2582,10 +2604,10 @@ var Ve = class {
 		});
 	}
 	async #v(e) {
-		return ke(await Promise.all(e.map((e) => this.#b(e))));
+		return De(await Promise.all(e.map((e) => this.#b(e))));
 	}
 	async #y(e) {
-		return e.reduce((e, t) => e + (t.data?.kind === "blob" ? t.data.blob.size : 0), 0) > 16777216 ? !1 : z(await this.#v(e)) <= I;
+		return e.reduce((e, t) => e + (t.data?.kind === "blob" ? t.data.blob.size : 0), 0) > 16777216 ? !1 : F(await this.#v(e)) <= M;
 	}
 	async #b(e) {
 		let t = null;
@@ -2598,11 +2620,11 @@ var Ve = class {
 	}
 	#x(e) {
 		let t = this.#u.get(e);
-		return t || (t = e.arrayBuffer().then((t) => Ae(new Uint8Array(t), e.type || "application/octet-stream")), this.#u.set(e, t)), t;
+		return t || (t = e.arrayBuffer().then((t) => Oe(new Uint8Array(t), e.type || "application/octet-stream")), this.#u.set(e, t)), t;
 	}
 };
 // src/editor/PaletteEditDialog.ts
-function He(e) {
+function Ue(e) {
 	let t = e.querySelectorAll("button, input, select, textarea, [tabindex]");
 	for (let e = t.length - 1; e >= 0; e--) {
 		let n = t[e];
@@ -2610,7 +2632,7 @@ function He(e) {
 	}
 	return null;
 }
-var Ue = class {
+var We = class {
 	ctx;
 	el;
 	#e;
@@ -2750,7 +2772,7 @@ var Ue = class {
 			this.#i,
 			this.#a,
 			this.#o
-		] : [this.#u, this.#l]).filter((e) => !e.disabled && e.getClientRects().length > 0), t = this.#d.firstElementChild, n = t?.shadowRoot ? He(t.shadowRoot) : null;
+		] : [this.#u, this.#l]).filter((e) => !e.disabled && e.getClientRects().length > 0), t = this.#d.firstElementChild, n = t?.shadowRoot ? Ue(t.shadowRoot) : null;
 		return this.#s.hidden && n && e.push(n), e;
 	}
 	async #T(e, t) {
@@ -2843,7 +2865,7 @@ var Ue = class {
 	}
 	#P() {
 		let e = this.#x;
-		this.#b.hidden = e === null, this.#b.textContent = e === "count" ? this.ctx.t("paletteLimit", { max: "32" }) : e === "size" ? this.ctx.t("paletteSetTooLarge") : "";
+		this.#b.hidden = e === null, this.#b.textContent = e === "count" ? this.ctx.t("paletteLimit", { max: "32" }) : e === "size" ? this.ctx.t("paletteSetTooLarge") : e === "image" ? this.ctx.t("paletteImageTooLarge", { max: String(R) }) : "";
 	}
 	#F() {
 		this.#y?.(), this.#y = null, this.#p?.destroy(), this.#p = null;
@@ -2852,13 +2874,13 @@ var Ue = class {
 		this.#f && (this.#v++, this.#f = null, this.#M(), this.#F(), this.el.hidden = !0, this.ctx.setInert(!1), this.ctx.closed(e));
 	}
 }, X = (e) => Math.round(e).toString(16).padStart(2, "0");
-function Z(e) {
+function Ge(e) {
 	if ((e[3] ?? 0) === 0) return null;
 	let t = e[0] ?? 0, n = e[1] ?? 0, r = e[2] ?? 0;
 	return `#${X(t)}${X(n)}${X(r)}`;
 }
 // src/editor/PalettePopover.ts
-var We = 320, Ge = 240, Ke = class {
+var Ke = 320, qe = 240, Je = class {
 	ctx;
 	el;
 	#e;
@@ -2967,7 +2989,7 @@ var We = 320, Ge = 240, Ke = class {
 	}
 	render() {
 		let { store: e, t, nested: n } = this.ctx, r = e.items;
-		this.#_ = Re(this.#_, r.map((e) => e.id));
+		this.#_ = Ie(this.#_, r.map((e) => e.id));
 		let i = e.find(this.#_);
 		this.#e.replaceChildren(...r.map((e) => C("option", { value: e.id }, [this.name(e)]))), this.#e.value = i.id, this.#t.hidden = r.length < 2;
 		let a = r.length >= 32, o = e.unreadable ? t("paletteSetError") : e.loading ? t("loading") : a && !n ? t("paletteLimit", { max: "32" }) : "";
@@ -2984,11 +3006,11 @@ var We = 320, Ge = 240, Ke = class {
 	#b(e) {
 		let t = this.#r;
 		this.#v !== e && (this.#v = e, t.width = e.width, t.height = e.height, this.#i?.clearRect(0, 0, t.width, t.height), this.#i?.drawImage(e, 0, 0));
-		let n = this.ctx.popups.bounds(), r = Math.max(1, Math.min(We, n.width - 40)), i = Math.max(1, Math.min(Ge, n.height * .45)), a = Math.min(r / e.width, i / e.height);
+		let n = this.ctx.popups.bounds(), r = Math.max(1, Math.min(Ke, n.width - 40)), i = Math.max(1, Math.min(qe, n.height * .45)), a = Math.min(r / e.width, i / e.height);
 		t.style.width = `${e.width * a}px`, t.style.height = `${e.height * a}px`, t.style.imageRendering = a > 1 ? "pixelated" : "";
 	}
 	#x(e) {
-		let t = this.#r, n = t.getBoundingClientRect(), r = Pe({
+		let t = this.#r, n = t.getBoundingClientRect(), r = Me({
 			x: e.clientX,
 			y: e.clientY
 		}, {
@@ -3001,7 +3023,7 @@ var We = 320, Ge = 240, Ke = class {
 			height: t.height
 		});
 		if (!r || !this.#i) return;
-		let i = Z(this.#i.getImageData(r.x, r.y, 1, 1).data);
+		let i = Ge(this.#i.getImageData(r.x, r.y, 1, 1).data);
 		i && this.ctx.paint79.setColor(i);
 	}
 	#S(e) {
@@ -3031,7 +3053,7 @@ var We = 320, Ge = 240, Ke = class {
 		this.#y = null, this.ctx.popups.close();
 	}
 	#D() {
-		let e = Fe(this.#s.value);
+		let e = Ne(this.#s.value);
 		return e ? (this.ctx.paint79.setColor(e), this.#s.value = e, this.#O(!1), !0) : (this.#O(!0), !1);
 	}
 	#O(e) {
@@ -3050,7 +3072,7 @@ var We = 320, Ge = 240, Ke = class {
 	#j() {
 		this.#p.hidden = !0, this.#h.onclick = null;
 	}
-}, qe = class {
+}, Ye = class {
 	root;
 	shadow;
 	#e = null;
@@ -3112,10 +3134,10 @@ var We = 320, Ge = 240, Ke = class {
 		let a = e.offsetWidth, o = i ? r.right - n.left - a : r.left - n.left;
 		e.style.left = `${Math.max(4, Math.min(o, n.width - a - 4))}px`;
 	}
-}, Je = "\n/* ホスト要素には、利用者のページの CSS(#container > * 等)も当たる。通常の宣言では外側の CSS が\n   優先されるが、!important の宣言は Shadow DOM の内側が優先されるため、すべて !important にする */\n:host {\n  all: initial !important;\n  display: block !important;\n  width: 100% !important;\n  height: 100% !important;\n  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは container から継承する */\n  font-family: inherit !important;\n}\n\n.root {\n  --bg: #f3f3f5;\n  --surface: #ffffff;\n  --text: #1f1f24;\n  --muted: #5f6068;\n  --border: #d0d0d7;\n  --accent: #2563eb;\n  --accent-text: #ffffff;\n  --danger: #c62828;\n  --selected: #dbe6fd;\n  --hover: rgba(0, 0, 0, 0.06);\n  --area: #e2e2e7;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);\n  color-scheme: light;\n  container-type: size;\n  position: relative;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  box-sizing: border-box;\n  color: var(--text);\n  background: var(--bg);\n  font-size: 14px;\n  line-height: 1.4;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.root[data-scheme='dark'] {\n  --bg: #1e1f24;\n  --surface: #2a2b31;\n  --text: #ececf1;\n  --muted: #a3a4ad;\n  --border: #44454e;\n  --accent: #7aa2ff;\n  --accent-text: #10131a;\n  --danger: #ff8a80;\n  --selected: #2c3a5e;\n  --hover: rgba(255, 255, 255, 0.08);\n  --area: #141518;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n  color-scheme: dark;\n}\n\n@media (prefers-color-scheme: dark) {\n  .root[data-scheme='auto'] {\n    --bg: #1e1f24;\n    --surface: #2a2b31;\n    --text: #ececf1;\n    --muted: #a3a4ad;\n    --border: #44454e;\n    --accent: #7aa2ff;\n    --accent-text: #10131a;\n    --danger: #ff8a80;\n    --selected: #2c3a5e;\n    --hover: rgba(255, 255, 255, 0.08);\n    --area: #141518;\n    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n    color-scheme: dark;\n  }\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n/* ペンで描く手のひらが UI に触れたまま止まると、iOS はそれを長押しとして扱って選択を始め、\n   その後のペンの入力が描画に届かなくなるため、選択と長押しのメニューを抑止する\n   (docs/specs/editor.md の「選択の抑止」)。WebKit では user-select と -webkit-user-select が別に扱われ、\n   古い Safari は接頭辞付きにしか対応していないため、両方を指定する */\n.root,\n.root * {\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n\n/* 文字を入力する欄では、入力した文字を選択・編集できるようにする。iOS では、選択を抑止した欄に\n   文字を入力できなくなることもある */\n.root input[type='number'],\n.root input[type='text'] {\n  -webkit-user-select: text;\n  user-select: text;\n  -webkit-touch-callout: default;\n}\n\nbutton,\ninput,\nselect {\n  font: inherit;\n  color: inherit;\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.editor {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: auto minmax(0, 1fr);\n  grid-template-areas:\n    'toolbar toolbar'\n    'area panel';\n}\n\n/* ---- ツールバー ---- */\n\n.toolbar {\n  grid-area: toolbar;\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-height: 52px;\n  padding: 4px;\n  overflow-x: auto;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.toolbar .separator {\n  width: 1px;\n  height: 28px;\n  margin-inline: 4px;\n  background: var(--border);\n  flex: none;\n}\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 8px;\n  background: transparent;\n  cursor: pointer;\n  flex: none;\n}\n\n.btn.icon-only {\n  padding: 0;\n}\n\n.btn:hover:not(:disabled) {\n  background: var(--hover);\n}\n\n.btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.btn[aria-pressed='true'],\n.btn[aria-expanded='true'] {\n  background: var(--selected);\n  color: var(--accent);\n}\n\n.btn svg {\n  width: 22px;\n  height: 22px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.8;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 1px;\n}\n\n.color .swatch {\n  width: 30px;\n  height: 30px;\n  border: 1px solid var(--border);\n  border-radius: 50%;\n}\n\n.width-value {\n  min-width: 2ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.zoom-value {\n  min-width: 5ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.compact-only {\n  display: none !important;\n}\n\n/* ---- 描画エリア ---- */\n\n.area {\n  grid-area: area;\n  position: relative;\n  overflow: hidden;\n  background: var(--area);\n  touch-action: none;\n}\n\n.area[data-hand],\n.area[data-hand] * {\n  cursor: grab;\n}\n\n.area[data-panning],\n.area[data-panning] * {\n  cursor: grabbing;\n}\n\n.area:focus-visible {\n  outline-offset: -2px;\n}\n\n.stage {\n  position: absolute;\n  top: 0;\n  left: 0;\n  transform-origin: 0 0;\n  /* 枠線は、表示倍率(--zoom。scale() で拡縮される)によらず 1 CSS ピクセルにする */\n  box-shadow: 0 0 0 calc(1px / var(--zoom, 1)) var(--border);\n  /* キャンバスの内容は、右から左の言語でも反転しない */\n  direction: ltr;\n}\n\n/* ---- レイヤーパネル ---- */\n\n.panel {\n  grid-area: panel;\n  display: flex;\n  flex-direction: column;\n  width: 280px;\n  min-height: 0;\n  /* 高さが足りない場合は、一覧を最小の高さまで縮めた上で、パネル全体をスクロールする。\n     下部の操作(不透明度・合成モード等)が、エディタの範囲の外で切れないようにするため */\n  overflow-y: auto;\n  background: var(--surface);\n  border-inline-start: 1px solid var(--border);\n}\n\n.panel-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 44px;\n  padding: 0 4px 0 12px;\n  padding-inline: 12px 4px;\n  border-block-end: 1px solid var(--border);\n}\n\n.panel-header h2 {\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.layer-list {\n  flex: 1 1 auto;\n  min-height: 88px;\n  margin: 0;\n  padding: 4px;\n  overflow-y: auto;\n  list-style: none;\n}\n\n.layer {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  border-radius: 8px;\n}\n\n.layer[data-active] {\n  background: var(--selected);\n}\n\n.layer .visible {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.layer .visible input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.layer .select {\n  flex: 1 1 auto;\n  min-width: 0;\n  justify-content: flex-start;\n  padding-inline: 4px;\n  text-align: start;\n}\n\n.layer .select span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.layer .locked {\n  display: inline-flex;\n  width: 28px;\n  justify-content: center;\n  color: var(--muted);\n  flex: none;\n}\n\n.layer .locked svg {\n  width: 16px;\n  height: 16px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 2;\n}\n\n.layer-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 2px;\n  padding: 4px;\n  border-block-start: 1px solid var(--border);\n}\n\n.layer-props {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.field {\n  display: grid;\n  gap: 4px;\n}\n\n.field-label {\n  display: flex;\n  justify-content: space-between;\n  color: var(--muted);\n}\n\n.field input[type='range'] {\n  width: 100%;\n  min-height: 44px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.field select {\n  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */\n  appearance: none;\n  -webkit-appearance: none;\n  min-height: 44px;\n  padding-block: 0;\n  padding-inline: 8px 28px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background-color: var(--surface);\n  /* 開閉を示す矢印 */\n  background-image:\n    linear-gradient(45deg, transparent 50%, currentColor 50%),\n    linear-gradient(135deg, currentColor 50%, transparent 50%);\n  background-position:\n    calc(100% - 16px) 50%,\n    calc(100% - 11px) 50%;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n}\n\n.root[dir='rtl'] .field select {\n  background-position:\n    11px 50%,\n    16px 50%;\n}\n\n.rename-form {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.rename-form input {\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.rename-buttons {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n.rename-buttons .btn {\n  border: 1px solid var(--border);\n}\n\n.rename-buttons .btn.primary {\n  border-color: var(--accent);\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n/* ---- ポップオーバー・メニュー ---- */\n\n.popup {\n  position: absolute;\n  z-index: 20;\n  min-width: 200px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 10px;\n  background: var(--surface);\n  box-shadow: var(--shadow);\n}\n\n.menu {\n  min-width: 160px;\n  padding: 4px;\n}\n\n.menu .btn {\n  width: 100%;\n  justify-content: flex-start;\n}\n\n.zoom-heading {\n  gap: 16px;\n  padding: 6px 10px;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- 画像サイズのダイアログ ---- */\n\n.dialog {\n  /* エディタの中央に表示する。収まらない場合はダイアログの中をスクロールする */\n  inset: 0;\n  width: min(360px, calc(100% - 16px));\n  height: fit-content;\n  max-height: calc(100% - 16px);\n  margin: auto;\n  overflow-y: auto;\n  box-sizing: border-box;\n  padding: 12px 16px;\n}\n\n.dialog:not([data-open]) {\n  display: none;\n}\n\n.dialog h2 {\n  margin: 0 0 8px;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.dialog-form {\n  display: grid;\n  gap: 10px;\n}\n\n.dialog-form p {\n  margin: 0;\n}\n\n.current-size {\n  color: var(--muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.size-fields {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 8px;\n}\n\n.size-input {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.size-input .unit {\n  color: var(--muted);\n}\n\n.size-fields input {\n  flex: 1 1 auto;\n  width: 0;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n  font-variant-numeric: tabular-nums;\n}\n\n.dialog .check {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 44px;\n  cursor: pointer;\n}\n\n.dialog .check input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.dialog .modes {\n  display: flex;\n  flex-wrap: wrap;\n  column-gap: 16px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.dialog .modes legend {\n  padding: 0;\n}\n\n.method-options {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  gap: 12px;\n}\n\n.anchor-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 44px);\n  grid-auto-rows: 44px;\n  justify-content: start;\n  /* キャンバスの内容は、右から左の言語でも反転しないため、基準点の並びも反転しない */\n  direction: ltr;\n}\n\n.anchor-cell {\n  display: flex;\n  cursor: pointer;\n}\n\n.anchor-grid input {\n  width: 18px;\n  height: 18px;\n  margin: auto;\n  accent-color: var(--accent);\n  cursor: pointer;\n}\n\n.anchor-cell:has(input:disabled) {\n  cursor: default;\n}\n\n.anchor-grid input:disabled,\n.dialog select:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.dialog-error {\n  color: var(--danger);\n}\n\n/* ---- パレット ---- */\n\n.btn.primary {\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: var(--accent);\n  filter: brightness(1.08);\n}\n\n.btn.danger {\n  color: var(--danger);\n}\n\n.palette {\n  display: grid;\n  gap: 8px;\n  max-width: calc(100% - 8px);\n}\n\n.palette-status,\n.palette-image-error {\n  margin: 0;\n  color: var(--muted);\n}\n\n.palette-frame {\n  display: flex;\n  justify-content: center;\n  /* 白や黒のチップも見分けられるよう、中間の色の背景に置く */\n  padding: 4px;\n  border-radius: 6px;\n  background: #808080;\n}\n\n.palette-image {\n  display: block;\n  /* 押したまま動かして色を取るため、スクロール・拡大のジェスチャーにしない */\n  touch-action: none;\n  cursor: crosshair;\n}\n\n.palette-image-error {\n  padding: 16px 8px;\n  color: #ffffff;\n}\n\n.palette-code {\n  display: flex;\n  align-items: end;\n  gap: 8px;\n}\n\n.palette-code .swatch {\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  flex: none;\n}\n\n.palette-code .field {\n  flex: 1 1 auto;\n}\n\n.color-code,\n.palette-name input {\n  width: 100%;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.color-code {\n  font-variant-numeric: tabular-nums;\n}\n\n.color-code[aria-invalid='true'] {\n  border-color: var(--danger);\n}\n\n.palette .dialog-error {\n  margin: 0;\n}\n\n.palette-actions,\n.palette-confirm-buttons,\n.palette-dialog-buttons {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n}\n\n.palette-confirm {\n  display: grid;\n  gap: 8px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--bg);\n}\n\n.palette-confirm p {\n  margin: 0;\n}\n\n.palette-dialog {\n  position: absolute;\n  inset: 0;\n  z-index: 30;\n  display: flex;\n  flex-direction: column;\n  background: var(--bg);\n}\n\n.palette-dialog > .palette-confirm {\n  margin: 8px;\n}\n\n.palette-dialog-header {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: end;\n  gap: 8px;\n  padding: 8px;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.palette-dialog h2 {\n  width: 100%;\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.palette-name {\n  flex: 1 1 160px;\n}\n\n.palette-dialog-header .dialog-error {\n  width: 100%;\n  margin: 0;\n}\n\n.palette-name input:disabled {\n  color: var(--muted);\n}\n\n.palette-stage {\n  position: relative;\n  flex: 1 1 auto;\n  min-height: 0;\n}\n\n.focus-guard {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n}\n\n/* ---- コンパクトレイアウト ---- */\n\n@container (width < 640px) or (height < 480px) {\n  .editor {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'toolbar'\n      'area';\n  }\n\n  .toolbar {\n    gap: 0;\n  }\n\n  .toolbar .separator,\n  .standard-only {\n    display: none !important;\n  }\n\n  .compact-only {\n    display: inline-flex !important;\n  }\n\n  .panel {\n    position: absolute;\n    z-index: 10;\n    inset-block: 52px 0;\n    inset-inline-end: 0;\n    width: min(320px, 100%);\n    border-inline-start: 1px solid var(--border);\n    box-shadow: var(--shadow);\n  }\n\n  .panel:not([data-open]) {\n    display: none;\n  }\n}\n";
-function Ye() {
+}, Xe = "\n/* ホスト要素には、利用者のページの CSS(#container > * 等)も当たる。通常の宣言では外側の CSS が\n   優先されるが、!important の宣言は Shadow DOM の内側が優先されるため、すべて !important にする */\n:host {\n  all: initial !important;\n  display: block !important;\n  width: 100% !important;\n  height: 100% !important;\n  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは container から継承する */\n  font-family: inherit !important;\n}\n\n.root {\n  --bg: #f3f3f5;\n  --surface: #ffffff;\n  --text: #1f1f24;\n  --muted: #5f6068;\n  --border: #d0d0d7;\n  --accent: #2563eb;\n  --accent-text: #ffffff;\n  --danger: #c62828;\n  --selected: #dbe6fd;\n  --hover: rgba(0, 0, 0, 0.06);\n  --area: #e2e2e7;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);\n  color-scheme: light;\n  container-type: size;\n  position: relative;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  box-sizing: border-box;\n  color: var(--text);\n  background: var(--bg);\n  font-size: 14px;\n  line-height: 1.4;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.root[data-scheme='dark'] {\n  --bg: #1e1f24;\n  --surface: #2a2b31;\n  --text: #ececf1;\n  --muted: #a3a4ad;\n  --border: #44454e;\n  --accent: #7aa2ff;\n  --accent-text: #10131a;\n  --danger: #ff8a80;\n  --selected: #2c3a5e;\n  --hover: rgba(255, 255, 255, 0.08);\n  --area: #141518;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n  color-scheme: dark;\n}\n\n@media (prefers-color-scheme: dark) {\n  .root[data-scheme='auto'] {\n    --bg: #1e1f24;\n    --surface: #2a2b31;\n    --text: #ececf1;\n    --muted: #a3a4ad;\n    --border: #44454e;\n    --accent: #7aa2ff;\n    --accent-text: #10131a;\n    --danger: #ff8a80;\n    --selected: #2c3a5e;\n    --hover: rgba(255, 255, 255, 0.08);\n    --area: #141518;\n    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n    color-scheme: dark;\n  }\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n/* ペンで描く手のひらが UI に触れたまま止まると、iOS はそれを長押しとして扱って選択を始め、\n   その後のペンの入力が描画に届かなくなるため、選択と長押しのメニューを抑止する\n   (docs/specs/editor.md の「選択の抑止」)。WebKit では user-select と -webkit-user-select が別に扱われ、\n   古い Safari は接頭辞付きにしか対応していないため、両方を指定する */\n.root,\n.root * {\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n\n/* 文字を入力する欄では、入力した文字を選択・編集できるようにする。iOS では、選択を抑止した欄に\n   文字を入力できなくなることもある */\n.root input[type='number'],\n.root input[type='text'] {\n  -webkit-user-select: text;\n  user-select: text;\n  -webkit-touch-callout: default;\n}\n\nbutton,\ninput,\nselect {\n  font: inherit;\n  color: inherit;\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.editor {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: auto minmax(0, 1fr);\n  grid-template-areas:\n    'toolbar toolbar'\n    'area panel';\n}\n\n/* ---- ツールバー ---- */\n\n.toolbar {\n  grid-area: toolbar;\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-height: 52px;\n  padding: 4px;\n  overflow-x: auto;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.toolbar .separator {\n  width: 1px;\n  height: 28px;\n  margin-inline: 4px;\n  background: var(--border);\n  flex: none;\n}\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 8px;\n  background: transparent;\n  cursor: pointer;\n  flex: none;\n}\n\n.btn.icon-only {\n  padding: 0;\n}\n\n.btn:hover:not(:disabled) {\n  background: var(--hover);\n}\n\n.btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.btn[aria-pressed='true'],\n.btn[aria-expanded='true'] {\n  background: var(--selected);\n  color: var(--accent);\n}\n\n.btn svg {\n  width: 22px;\n  height: 22px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.8;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 1px;\n}\n\n.color .swatch {\n  width: 30px;\n  height: 30px;\n  border: 1px solid var(--border);\n  border-radius: 50%;\n}\n\n.width-value {\n  min-width: 2ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.zoom-value {\n  min-width: 5ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.compact-only {\n  display: none !important;\n}\n\n/* ---- 描画エリア ---- */\n\n.area {\n  grid-area: area;\n  position: relative;\n  overflow: hidden;\n  background: var(--area);\n  touch-action: none;\n}\n\n.area[data-hand],\n.area[data-hand] * {\n  cursor: grab;\n}\n\n.area[data-panning],\n.area[data-panning] * {\n  cursor: grabbing;\n}\n\n.area:focus-visible {\n  outline-offset: -2px;\n}\n\n.stage {\n  position: absolute;\n  top: 0;\n  left: 0;\n  transform-origin: 0 0;\n  /* 枠線は、表示倍率(--zoom。scale() で拡縮される)によらず 1 CSS ピクセルにする */\n  box-shadow: 0 0 0 calc(1px / var(--zoom, 1)) var(--border);\n  /* キャンバスの内容は、右から左の言語でも反転しない */\n  direction: ltr;\n}\n\n/* ---- レイヤーパネル ---- */\n\n.panel {\n  grid-area: panel;\n  display: flex;\n  flex-direction: column;\n  width: 280px;\n  min-height: 0;\n  /* 高さが足りない場合は、一覧を最小の高さまで縮めた上で、パネル全体をスクロールする。\n     下部の操作(不透明度・合成モード等)が、エディタの範囲の外で切れないようにするため */\n  overflow-y: auto;\n  background: var(--surface);\n  border-inline-start: 1px solid var(--border);\n}\n\n.panel-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 44px;\n  padding: 0 4px 0 12px;\n  padding-inline: 12px 4px;\n  border-block-end: 1px solid var(--border);\n}\n\n.panel-header h2 {\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.layer-list {\n  flex: 1 1 auto;\n  min-height: 88px;\n  margin: 0;\n  padding: 4px;\n  overflow-y: auto;\n  list-style: none;\n}\n\n.layer {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  border-radius: 8px;\n}\n\n.layer[data-active] {\n  background: var(--selected);\n}\n\n.layer .visible {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.layer .visible input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.layer .select {\n  flex: 1 1 auto;\n  min-width: 0;\n  justify-content: flex-start;\n  padding-inline: 4px;\n  text-align: start;\n}\n\n.layer .select span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.layer .locked {\n  display: inline-flex;\n  width: 28px;\n  justify-content: center;\n  color: var(--muted);\n  flex: none;\n}\n\n.layer .locked svg {\n  width: 16px;\n  height: 16px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 2;\n}\n\n.layer-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 2px;\n  padding: 4px;\n  border-block-start: 1px solid var(--border);\n}\n\n.layer-props {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.field {\n  display: grid;\n  gap: 4px;\n}\n\n.field-label {\n  display: flex;\n  justify-content: space-between;\n  color: var(--muted);\n}\n\n.field input[type='range'] {\n  width: 100%;\n  min-height: 44px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.field select {\n  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */\n  appearance: none;\n  -webkit-appearance: none;\n  min-height: 44px;\n  padding-block: 0;\n  padding-inline: 8px 28px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background-color: var(--surface);\n  /* 開閉を示す矢印 */\n  background-image:\n    linear-gradient(45deg, transparent 50%, currentColor 50%),\n    linear-gradient(135deg, currentColor 50%, transparent 50%);\n  background-position:\n    calc(100% - 16px) 50%,\n    calc(100% - 11px) 50%;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n}\n\n.root[dir='rtl'] .field select {\n  background-position:\n    11px 50%,\n    16px 50%;\n}\n\n.rename-form {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.rename-form input {\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.rename-buttons {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n.rename-buttons .btn {\n  border: 1px solid var(--border);\n}\n\n.rename-buttons .btn.primary {\n  border-color: var(--accent);\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n/* ---- ポップオーバー・メニュー ---- */\n\n.popup {\n  position: absolute;\n  z-index: 20;\n  min-width: 200px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 10px;\n  background: var(--surface);\n  box-shadow: var(--shadow);\n}\n\n.menu {\n  min-width: 160px;\n  padding: 4px;\n}\n\n.menu .btn {\n  width: 100%;\n  justify-content: flex-start;\n}\n\n.zoom-heading {\n  gap: 16px;\n  padding: 6px 10px;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- 画像サイズのダイアログ ---- */\n\n.dialog {\n  /* エディタの中央に表示する。収まらない場合はダイアログの中をスクロールする */\n  inset: 0;\n  width: min(360px, calc(100% - 16px));\n  height: fit-content;\n  max-height: calc(100% - 16px);\n  margin: auto;\n  overflow-y: auto;\n  box-sizing: border-box;\n  padding: 12px 16px;\n}\n\n.dialog:not([data-open]) {\n  display: none;\n}\n\n.dialog h2 {\n  margin: 0 0 8px;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.dialog-form {\n  display: grid;\n  gap: 10px;\n}\n\n.dialog-form p {\n  margin: 0;\n}\n\n.current-size {\n  color: var(--muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.size-fields {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 8px;\n}\n\n.size-input {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.size-input .unit {\n  color: var(--muted);\n}\n\n.size-fields input {\n  flex: 1 1 auto;\n  width: 0;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n  font-variant-numeric: tabular-nums;\n}\n\n.dialog .check {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 44px;\n  cursor: pointer;\n}\n\n.dialog .check input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.dialog .modes {\n  display: flex;\n  flex-wrap: wrap;\n  column-gap: 16px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.dialog .modes legend {\n  padding: 0;\n}\n\n.method-options {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  gap: 12px;\n}\n\n.anchor-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 44px);\n  grid-auto-rows: 44px;\n  justify-content: start;\n  /* キャンバスの内容は、右から左の言語でも反転しないため、基準点の並びも反転しない */\n  direction: ltr;\n}\n\n.anchor-cell {\n  display: flex;\n  cursor: pointer;\n}\n\n.anchor-grid input {\n  width: 18px;\n  height: 18px;\n  margin: auto;\n  accent-color: var(--accent);\n  cursor: pointer;\n}\n\n.anchor-cell:has(input:disabled) {\n  cursor: default;\n}\n\n.anchor-grid input:disabled,\n.dialog select:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.dialog-error {\n  color: var(--danger);\n}\n\n/* ---- パレット ---- */\n\n.btn.primary {\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: var(--accent);\n  filter: brightness(1.08);\n}\n\n.btn.danger {\n  color: var(--danger);\n}\n\n.palette {\n  display: grid;\n  gap: 8px;\n  max-width: calc(100% - 8px);\n}\n\n.palette-status,\n.palette-image-error {\n  margin: 0;\n  color: var(--muted);\n}\n\n.palette-frame {\n  display: flex;\n  justify-content: center;\n  /* 白や黒のチップも見分けられるよう、中間の色の背景に置く */\n  padding: 4px;\n  border-radius: 6px;\n  background: #808080;\n}\n\n.palette-image {\n  display: block;\n  /* 押したまま動かして色を取るため、スクロール・拡大のジェスチャーにしない */\n  touch-action: none;\n  cursor: crosshair;\n}\n\n.palette-image-error {\n  padding: 16px 8px;\n  color: #ffffff;\n}\n\n.palette-code {\n  display: flex;\n  align-items: end;\n  gap: 8px;\n}\n\n.palette-code .swatch {\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  flex: none;\n}\n\n.palette-code .field {\n  flex: 1 1 auto;\n}\n\n.color-code,\n.palette-name input {\n  width: 100%;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.color-code {\n  font-variant-numeric: tabular-nums;\n}\n\n.color-code[aria-invalid='true'] {\n  border-color: var(--danger);\n}\n\n.palette .dialog-error {\n  margin: 0;\n}\n\n.palette-actions,\n.palette-confirm-buttons,\n.palette-dialog-buttons {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n}\n\n.palette-confirm {\n  display: grid;\n  gap: 8px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--bg);\n}\n\n.palette-confirm p {\n  margin: 0;\n}\n\n.palette-dialog {\n  position: absolute;\n  inset: 0;\n  z-index: 30;\n  display: flex;\n  flex-direction: column;\n  background: var(--bg);\n}\n\n.palette-dialog > .palette-confirm {\n  margin: 8px;\n}\n\n.palette-dialog-header {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: end;\n  gap: 8px;\n  padding: 8px;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.palette-dialog h2 {\n  width: 100%;\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.palette-name {\n  flex: 1 1 160px;\n}\n\n.palette-dialog-header .dialog-error {\n  width: 100%;\n  margin: 0;\n}\n\n.palette-name input:disabled {\n  color: var(--muted);\n}\n\n.palette-stage {\n  position: relative;\n  flex: 1 1 auto;\n  min-height: 0;\n}\n\n.focus-guard {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n}\n\n/* ---- コンパクトレイアウト ---- */\n\n@container (width < 640px) or (height < 480px) {\n  .editor {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'toolbar'\n      'area';\n  }\n\n  .toolbar {\n    gap: 0;\n  }\n\n  .toolbar .separator,\n  .standard-only {\n    display: none !important;\n  }\n\n  .compact-only {\n    display: inline-flex !important;\n  }\n\n  .panel {\n    position: absolute;\n    z-index: 10;\n    inset-block: 52px 0;\n    inset-inline-end: 0;\n    width: min(320px, 100%);\n    border-inline-start: 1px solid var(--border);\n    box-shadow: var(--shadow);\n  }\n\n  .panel:not([data-open]) {\n    display: none;\n  }\n}\n";
+function Z() {
 	let e = new CSSStyleSheet();
-	return e.replaceSync(Je), e;
+	return e.replaceSync(Xe), e;
 }
 // src/editor/Toolbar.ts
 var Q = [
@@ -3139,7 +3161,7 @@ var Q = [
 		icon: D.zoom100,
 		label: null
 	}
-], Xe = class {
+], Ze = class {
 	ctx;
 	el;
 	widthPopover;
@@ -3332,14 +3354,14 @@ var Q = [
 		let i = getComputedStyle(this.el).direction === "rtl", a = me(r, t.length, e.key, i);
 		a !== null && (e.preventDefault(), this.#y(t[a]), t[a].focus());
 	}
-}, Ze = ["palettechange"], $ = null;
-function Qe(e) {
+}, Qe = ["palettechange"], $ = null;
+function $e(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function $e() {
+function et() {
 	return typeof navigator < "u" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 }
-function et(e) {
+function tt(e) {
 	return e instanceof HTMLTextAreaElement ? !0 : e instanceof HTMLInputElement ? ![
 		"button",
 		"checkbox",
@@ -3350,12 +3372,12 @@ function et(e) {
 		"reset"
 	].includes(e.type) : e instanceof HTMLElement && e.isContentEditable;
 }
-function tt() {
+function nt() {
 	let e = typeof navigator < "u" ? navigator.language : "";
 	return e && e.trim() ? i(e) : "en";
 }
 // src/editor.ts
-var nt = class n {
+var rt = class n {
 	#e;
 	#t;
 	#n;
@@ -3367,7 +3389,7 @@ var nt = class n {
 	#c;
 	#l;
 	#u;
-	#d = new t(Ze);
+	#d = new t(Qe);
 	#f;
 	#p;
 	#m;
@@ -3411,13 +3433,13 @@ var nt = class n {
 	constructor(t, n) {
 		let r = $;
 		if ($ = null, !(t instanceof HTMLElement)) throw TypeError("container には HTMLElement を指定してください");
-		if (n ??= {}, !Qe(n)) throw TypeError("options にはオブジェクトを指定してください");
+		if (n ??= {}, !$e(n)) throw TypeError("options にはオブジェクトを指定してください");
 		let { colorScheme: a, palettes: o, ...s } = n;
 		this.#b = a === void 0 ? "auto" : x(a);
-		let c = o === void 0 ? null : W(o);
-		this.#y = s.locale === void 0 ? tt() : i(s.locale), this.#e = document.createElement("paint79-editor");
+		let c = o === void 0 ? null : V(o);
+		this.#y = s.locale === void 0 ? nt() : i(s.locale), this.#e = document.createElement("paint79-editor");
 		let l = this.#e.attachShadow({ mode: "open" });
-		l.adoptedStyleSheets = [Ye()];
+		l.adoptedStyleSheets = [Z()];
 		let u = C("div", { class: "stage" });
 		this.#r = u, this.#n = C("div", {
 			class: "area",
@@ -3425,9 +3447,9 @@ var nt = class n {
 			tabindex: 0
 		}, [u]);
 		let d = C("div", { class: "editor" }, [this.#n]);
-		this.#g = d, this.#t = C("div", { class: "root" }, [d]), l.appendChild(this.#t), this.#s = new qe(this.#t, l);
+		this.#g = d, this.#t = C("div", { class: "root" }, [d]), l.appendChild(this.#t), this.#s = new Ye(this.#t, l);
 		let f = () => this.#o;
-		this.#p = !r, this.#f = r?.store ?? new Ve((e) => this.#d.emit("palettechange", { palettes: e }));
+		this.#p = !r, this.#f = r?.store ?? new He((e) => this.#d.emit("palettechange", { palettes: e }));
 		let p = {
 			get paint79() {
 				return f();
@@ -3450,7 +3472,7 @@ var nt = class n {
 				e !== null && this.#m.select(e), this.#c.colorButton.focus();
 			}
 		};
-		this.#c = new Xe(p), this.#l = new we(p), this.#u = new Ce(p), this.#h = r ? null : new Ue(p), this.#m = new Ke(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#me(), t.appendChild(this.#e);
+		this.#c = new Ze(p), this.#l = new ze(p), this.#u = new Re(p), this.#h = r ? null : new We(p), this.#m = new Je(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#me(), t.appendChild(this.#e);
 		let m = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
 		this.#S = s.pixelRatio === void 0 ? m > 0 ? m : 1 : s.pixelRatio;
 		let h = (e, t) => e > 0 ? Math.max(1, Math.floor(e * this.#S)) : t;
@@ -3484,7 +3506,7 @@ var nt = class n {
 		return this.#fe(), this.#b;
 	}
 	setPalettes(e) {
-		return this.#fe(), this.#f.load(W(e));
+		return this.#fe(), this.#f.load(V(e));
 	}
 	on(e, t) {
 		this.#fe(), this.#d.on(e, t);
@@ -3502,7 +3524,7 @@ var nt = class n {
 			this.#e.remove();
 		}
 	}
-	#L = (e, t) => P(this.#y, e, t);
+	#L = (e, t) => G(this.#y, e, t);
 	#R() {
 		let e = this.#o, t = (t, n) => {
 			e.on(t, n), this.#_.push(() => {
@@ -3591,7 +3613,7 @@ var nt = class n {
 			shiftKey: e.shiftKey,
 			altKey: e.altKey,
 			isComposing: e.isComposing,
-			inTextField: et(t)
+			inTextField: tt(t)
 		};
 		if (this.#h?.isOpen) return;
 		let r = this.#u.isOpen;
@@ -3599,7 +3621,7 @@ var nt = class n {
 			e.preventDefault(), this.#V(!0);
 			return;
 		}
-		let i = oe(n, $e());
+		let i = oe(n, et());
 		if (i === "escape") {
 			if (!this.#s.current) return;
 			e.preventDefault(), this.#s.close();
@@ -3847,7 +3869,7 @@ var nt = class n {
 	}
 	#pe() {
 		let e = this.#y;
-		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", P(e, "drawingArea")), this.#c.applyLocale(), this.#se(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
+		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", G(e, "drawingArea")), this.#c.applyLocale(), this.#se(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
 	}
 	#me() {
 		this.#t.dataset.scheme = this.#b, this.#h?.applyColorScheme();
@@ -3870,6 +3892,6 @@ var nt = class n {
 		this.#s.close({ restoreFocus: !1 }), this.#g.inert = e;
 	}
 };
-export { nt as default };
+export { rt as default };
 
 //# sourceMappingURL=paint79-editor.mjs.map

@@ -86,6 +86,7 @@ export const MESSAGE_KEYS = [
   'confirmResetPalette',
   'paletteLimit',
   'paletteSetTooLarge',
+  'paletteImageTooLarge',
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
@@ -176,6 +177,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: '標準パレットに戻しますか？ 元に戻す履歴も消えます。',
     paletteLimit: 'パレットは {max} 個までです',
     paletteSetTooLarge: 'パレットが大きすぎるため保存できません',
+    paletteImageTooLarge: 'パレットの画像は幅・高さとも {max} ピクセルまでです',
   },
   en: {
     toolbar: 'Toolbar',
@@ -261,6 +263,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'Reset to the standard palette? The undo history will also be cleared.',
     paletteLimit: 'You can have up to {max} palettes',
     paletteSetTooLarge: 'The palettes are too large to save',
+    paletteImageTooLarge: 'Palette images can be up to {max} pixels wide and high',
   },
   'zh-CN': {
     toolbar: '工具栏',
@@ -346,6 +349,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: '要恢复为标准调色板吗？撤销记录也将被清除。',
     paletteLimit: '最多可以有 {max} 个调色板',
     paletteSetTooLarge: '调色板过大，无法保存',
+    paletteImageTooLarge: '调色板图像的宽度和高度最多为 {max} 像素',
   },
   'zh-TW': {
     toolbar: '工具列',
@@ -431,6 +435,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: '要還原為標準調色盤嗎？復原記錄也會被清除。',
     paletteLimit: '最多可以有 {max} 個調色盤',
     paletteSetTooLarge: '調色盤過大，無法儲存',
+    paletteImageTooLarge: '調色盤圖片的寬度和高度最多為 {max} 像素',
   },
   ar: {
     toolbar: 'شريط الأدوات',
@@ -516,6 +521,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'هل تريد الإعادة إلى لوحة الألوان القياسية؟ سيتم أيضًا مسح سجل التراجع.',
     paletteLimit: 'يمكنك الاحتفاظ بما يصل إلى {max} من لوحات الألوان',
     paletteSetTooLarge: 'لوحات الألوان كبيرة جدًا بحيث يتعذّر حفظها',
+    paletteImageTooLarge: 'يمكن أن يصل عرض صور لوحات الألوان وارتفاعها إلى {max} بكسل كحد أقصى',
   },
   hi: {
     toolbar: 'टूलबार',
@@ -601,6 +607,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'मानक पैलेट पर रीसेट करें? पूर्ववत करने का इतिहास भी साफ़ हो जाएगा।',
     paletteLimit: 'आप अधिकतम {max} पैलेट रख सकते हैं',
     paletteSetTooLarge: 'पैलेट बहुत बड़े हैं, इसलिए सहेजे नहीं जा सकते',
+    paletteImageTooLarge: 'पैलेट की छवियों की चौड़ाई और ऊँचाई अधिकतम {max} पिक्सेल हो सकती है',
   },
   es: {
     toolbar: 'Barra de herramientas',
@@ -687,6 +694,8 @@ const MESSAGES: Record<Locale, Messages> = {
       '¿Restablecer a la paleta estándar? También se borrará el historial de deshacer.',
     paletteLimit: 'Puedes tener hasta {max} paletas',
     paletteSetTooLarge: 'Las paletas son demasiado grandes para guardarlas',
+    paletteImageTooLarge:
+      'Las imágenes de las paletas pueden tener hasta {max} píxeles de ancho y de alto',
   },
   fr: {
     toolbar: "Barre d'outils",
@@ -773,6 +782,8 @@ const MESSAGES: Record<Locale, Messages> = {
       "Rétablir la palette standard ? L'historique d'annulation sera également effacé.",
     paletteLimit: "Vous pouvez avoir jusqu'à {max} palettes",
     paletteSetTooLarge: 'Les palettes sont trop volumineuses pour être enregistrées',
+    paletteImageTooLarge:
+      "Les images des palettes peuvent mesurer jusqu'à {max} pixels de large et de haut",
   },
   bn: {
     toolbar: 'টুলবার',
@@ -858,6 +869,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'স্ট্যান্ডার্ড প্যালেটে ফিরিয়ে আনবেন? পূর্বাবস্থায় ফেরানোর ইতিহাসও মুছে যাবে।',
     paletteLimit: 'আপনি সর্বোচ্চ {max}টি প্যালেট রাখতে পারেন',
     paletteSetTooLarge: 'প্যালেটগুলি খুব বড় হওয়ায় সংরক্ষণ করা যাচ্ছে না',
+    paletteImageTooLarge: 'প্যালেটের ছবির প্রস্থ ও উচ্চতা সর্বোচ্চ {max} পিক্সেল হতে পারে',
   },
   ru: {
     toolbar: 'Панель инструментов',
@@ -943,6 +955,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'Сбросить до стандартной палитры? История отмены также будет очищена.',
     paletteLimit: 'Можно создать не более {max} палитр',
     paletteSetTooLarge: 'Палитры слишком большие, их нельзя сохранить',
+    paletteImageTooLarge: 'Ширина и высота изображения палитры — не более {max} пикселей',
   },
   pt: {
     toolbar: 'Barra de ferramentas',
@@ -1028,6 +1041,8 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'Restaurar a paleta padrão? O histórico de desfazer também será apagado.',
     paletteLimit: 'Você pode ter até {max} paletas',
     paletteSetTooLarge: 'As paletas são grandes demais para serem salvas',
+    paletteImageTooLarge:
+      'As imagens das paletas podem ter até {max} pixels de largura e de altura',
   },
   ur: {
     toolbar: 'ٹول بار',
@@ -1113,6 +1128,8 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'معیاری پیلیٹ پر بحال کریں؟ کالعدم کرنے کی تاریخ بھی صاف ہو جائے گی۔',
     paletteLimit: 'آپ زیادہ سے زیادہ {max} پیلیٹس رکھ سکتے ہیں',
     paletteSetTooLarge: 'پیلیٹس بہت بڑے ہیں، اس لیے محفوظ نہیں کیے جا سکتے',
+    paletteImageTooLarge:
+      'پیلیٹ کی تصاویر کی چوڑائی اور اونچائی زیادہ سے زیادہ {max} پکسل ہو سکتی ہے',
   },
   id: {
     toolbar: 'Bilah alat',
@@ -1198,6 +1215,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'Kembalikan ke palet standar? Riwayat urungkan juga akan dihapus.',
     paletteLimit: 'Anda dapat memiliki hingga {max} palet',
     paletteSetTooLarge: 'Palet terlalu besar untuk disimpan',
+    paletteImageTooLarge: 'Lebar dan tinggi gambar palet maksimal {max} piksel',
   },
   de: {
     toolbar: 'Werkzeugleiste',
@@ -1284,6 +1302,7 @@ const MESSAGES: Record<Locale, Messages> = {
       'Auf die Standardpalette zurücksetzen? Der Rückgängig-Verlauf wird ebenfalls gelöscht.',
     paletteLimit: 'Sie können bis zu {max} Paletten haben',
     paletteSetTooLarge: 'Die Paletten sind zu groß zum Speichern',
+    paletteImageTooLarge: 'Palettenbilder dürfen höchstens {max} Pixel breit und hoch sein',
   },
   ko: {
     toolbar: '도구 모음',
@@ -1369,6 +1388,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: '표준 팔레트로 되돌리시겠습니까? 실행 취소 기록도 지워집니다.',
     paletteLimit: '팔레트는 최대 {max}개까지 만들 수 있습니다',
     paletteSetTooLarge: '팔레트가 너무 커서 저장할 수 없습니다',
+    paletteImageTooLarge: '팔레트 이미지의 너비와 높이는 최대 {max}픽셀입니다',
   },
   vi: {
     toolbar: 'Thanh công cụ',
@@ -1454,6 +1474,7 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmResetPalette: 'Đặt lại về bảng màu tiêu chuẩn? Lịch sử hoàn tác cũng sẽ bị xóa.',
     paletteLimit: 'Bạn có thể có tối đa {max} bảng màu',
     paletteSetTooLarge: 'Các bảng màu quá lớn để lưu',
+    paletteImageTooLarge: 'Hình ảnh bảng màu có chiều rộng và chiều cao tối đa {max} pixel',
   },
 };
 

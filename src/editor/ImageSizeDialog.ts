@@ -10,6 +10,7 @@ import {
 import { find, h, listen } from './dom.js';
 import { aspectSize, parseSizeInput, type Size } from './logic.js';
 import type { MessageKey } from './messages.js';
+import { exceedsPaletteImageLimit } from './palette-logic.js';
 import type { PopupController } from './popup.js';
 
 export interface ImageSizeDialogContext {
@@ -18,6 +19,8 @@ export interface ImageSizeDialogContext {
   /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
   signal: AbortSignal;
   t: (key: MessageKey, params?: Record<string, string>) => string;
+  /** パレットの編集画面の編集エリアか(画像サイズをパレット画像の上限までにする) */
+  nested: boolean;
 }
 
 /** 方法の並び順(仕様の表の順。開いたときは拡大・縮小) */
@@ -256,6 +259,11 @@ export class ImageSizeDialog {
     const height = parseSizeInput(this.#height.value);
     if (width === null || height === null) {
       this.#showError('invalidSize');
+      return;
+    }
+    // 編集エリアでは、保存したパレットが読み込めないパレットにならないよう、パレット画像の上限までにする
+    if (this.ctx.nested && exceedsPaletteImageLimit(width, height)) {
+      this.#showError('sizeTooLarge');
       return;
     }
     const p = this.ctx.paint79;

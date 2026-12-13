@@ -5,6 +5,7 @@ import { h, listen } from './dom.js';
 import type { ColorScheme } from './logic.js';
 import type { MessageKey } from './messages.js';
 import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
+import { PALETTE_IMAGE_MAX } from './palette-logic.js';
 import { PaletteLimitError, type PaletteItem, type PaletteStore } from './PaletteStore.js';
 
 /** 編集エリアのエディタ(Paint79Editor の公開 API のうち、ここで使うもの) */
@@ -86,7 +87,7 @@ export class PaletteEditDialog {
   #unlistenNested: (() => void) | null = null;
   readonly #error: HTMLParagraphElement;
   /** 保存すると超える上限(保存できなかった理由)。次に保存を押すまで表示する */
-  #limitError: 'count' | 'size' | null = null;
+  #limitError: PaletteLimitError['kind'] | null = null;
 
   constructor(private readonly ctx: PaletteEditDialogContext) {
     const on = <K extends keyof HTMLElementEventMap>(
@@ -452,7 +453,9 @@ export class PaletteEditDialog {
         ? this.ctx.t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
         : kind === 'size'
           ? this.ctx.t('paletteSetTooLarge')
-          : '';
+          : kind === 'image'
+            ? this.ctx.t('paletteImageTooLarge', { max: String(PALETTE_IMAGE_MAX) })
+            : '';
   }
 
   #destroyNested(): void {

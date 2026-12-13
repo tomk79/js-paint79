@@ -93,6 +93,10 @@ const SPEC: Record<MessageKey, [string, string]> = {
     'パレットが大きすぎるため保存できません',
     'The palettes are too large to save',
   ],
+  paletteImageTooLarge: [
+    'パレットの画像は幅・高さとも {max} ピクセルまでです',
+    'Palette images can be up to {max} pixels wide and high',
+  ],
 };
 
 describe('UI の文言', () => {
@@ -116,6 +120,7 @@ describe('UI の文言', () => {
     expect(message(locale, 'paletteCopyName')).toContain('{name}');
     expect(message(locale, 'confirmDeletePalette')).toContain('{name}');
     expect(message(locale, 'paletteLimit')).toContain('{max}');
+    expect(message(locale, 'paletteImageTooLarge')).toContain('{max}');
   });
 
   test('{name} を置き換える', () => {
