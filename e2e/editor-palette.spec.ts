@@ -1,5 +1,6 @@
 // Paint79Editor のパレット: 色の選択と一式の受け渡し(docs/specs/editor.md の「パレット」)
 import { expect, test, type Page } from '@playwright/test';
+import type * as PngModule from '../src/format/png';
 import { COMPACT, setupEditor } from './helpers/editor';
 import {
   chip,
@@ -262,6 +263,38 @@ test.describe('パレットの一式', () => {
     // ポップオーバーを閉じても、選択は保つ
     await openPalette(page);
     await expect(popover.getByRole('img', { name: '赤青' })).toBeVisible();
+  });
+
+  test('画像に埋め込まれた色空間の情報(gAMA 等)は、ブラウザの既定の方法で解釈する(編集エリアの open() と同じ)', async ({
+    page,
+  }) => {
+    const expected = await page.evaluate(async () => {
+      const png: typeof PngModule = await import('/src/format/png.ts' as string);
+      const base = new Uint8Array(
+        await (await window.__palettePng(20, 10, [[0, 0, 20, 10, '#808080']])).arrayBuffer(),
+      );
+      // ガンマ 1.0 の gAMA チャンクを、IHDR の直後(シグネチャ 8 + IHDR 25 バイト)に入れる
+      const gama = png.buildChunk('gAMA', new Uint8Array([0, 1, 0x86, 0xa0]));
+      const bytes = new Uint8Array(base.length + gama.length);
+      bytes.set(base.subarray(0, 33), 0);
+      bytes.set(gama, 33);
+      bytes.set(base.subarray(33), 33 + gama.length);
+      const image = new Blob([bytes], { type: 'image/png' });
+      // ブラウザの既定の方法でデコードした色
+      const bitmap = await createImageBitmap(image);
+      const c = document.createElement('canvas');
+      c.width = bitmap.width;
+      c.height = bitmap.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      const [r, g, b] = ctx.getImageData(5, 5, 1, 1).data;
+      await window.editor.setPalettes([{ name: 'ガンマ', image }]);
+      return '#' + [r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('');
+    });
+    const popover = await openPalette(page);
+    await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: 'ガンマ' });
+    await clickImage(page, popover.getByRole('img', { name: 'ガンマ' }), 5, 5);
+    expect(await getColor(page)).toBe(expected);
   });
 
   test('palettes オプションで渡した配列のパレットを表示する', async ({ page }) => {

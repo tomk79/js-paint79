@@ -663,6 +663,22 @@ test.describe('編集エリアへの画像の読み込み中', () => {
     await pen.click({ trial: true });
   });
 
+  test('「標準に戻す」の読み込み中に閉じても、ページのエラーにならない', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const dialog = await startEdit(page);
+    await releaseDecode(page);
+    await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
+    await dialog.getByRole('button', { name: '標準に戻す' }).click();
+    await dialog.getByRole('alertdialog').getByRole('button', { name: '標準に戻す' }).click();
+    await expect.poll(() => page.evaluate(() => window.__heldDecodes.length)).toBe(1);
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog).toBeHidden();
+    await releaseDecode(page);
+    await page.waitForTimeout(300);
+    expect(errors).toEqual([]);
+  });
+
   test('読み込み中に閉じて開き直しても、変更がないパレットは変更があるものとしない', async ({
     page,
   }) => {

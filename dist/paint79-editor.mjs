@@ -2386,7 +2386,7 @@ function He() {
 async function q(e) {
 	try {
 		if (Re(new Uint8Array(await e.slice(0, 33).arrayBuffer()))) return null;
-		let t = await createImageBitmap(e, { colorSpaceConversion: "none" });
+		let t = await createImageBitmap(e);
 		return H(t.width, t.height) ? (t.close(), null) : t;
 	} catch {
 		return null;
@@ -2879,6 +2879,8 @@ var Ge = class {
 			}
 			if (t !== this.#y) return;
 			this.#m = !0, this.#h = !0, this.#w = !1, this.#z();
+		} catch (e) {
+			t === this.#y && reportError(e);
 		} finally {
 			t === this.#y && (this.#_ = !1, this.#R(), this.#r.focus());
 		}

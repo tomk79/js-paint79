@@ -441,6 +441,10 @@ export class PaletteEditDialog {
       this.#pristineStandard = true;
       this.#imageError = false;
       this.#renderError();
+    } catch (e) {
+      // 読み込みの間に閉じた(編集エリアのエディタを破棄した)場合の失敗は、無視する。
+      // 開いたままの失敗は想定していない(標準パレットの画像は 1 枚の小さな PNG)ため、報告する
+      if (session === this.#session) reportError(e);
     } finally {
       if (session === this.#session) {
         this.#busy = false;

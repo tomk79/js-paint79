@@ -85,8 +85,10 @@ async function decodeImage(blob: Blob): Promise<ImageBitmap | null> {
     // PNG は、デコードする前にヘッダーの大きさで上限を確かめる
     const head = new Uint8Array(await blob.slice(0, PNG_HEADER_LENGTH).arrayBuffer());
     if (pngHeaderExceedsPaletteImageLimit(head)) return null;
-    // 保存した色のまま取得できるよう、色空間の変換をしない(Paint79 のレイヤー画像と同じ)
-    const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
+    // 画像に埋め込まれた色空間の情報(ICC プロファイル等)は、ブラウザの既定の方法で解釈する。
+    // 編集エリアの open() が完成イメージをそう読み込むため(docs/specs/api.md)、変換しないと、
+    // 表示・取得する色が、編集して保存した後の色と食い違う
+    const bitmap = await createImageBitmap(blob);
     if (exceedsPaletteImageLimit(bitmap.width, bitmap.height)) {
       bitmap.close();
       return null;
