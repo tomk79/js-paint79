@@ -9,6 +9,11 @@ type PaletteData = {
 };
 /** 表示と色の取得に使う画像 */
 export type PaletteImage = ImageBitmap | HTMLCanvasElement;
+/** 保存すると一式の上限を超える。kind は超える上限(個数・大きさ) */
+export declare class PaletteLimitError extends Error {
+    readonly kind: 'count' | 'size';
+    constructor(kind: 'count' | 'size');
+}
 export interface PaletteItem {
     readonly id: string;
     readonly standard: boolean;
@@ -45,7 +50,8 @@ export declare class PaletteStore {
     /**
      * 編集画面での保存。id が null の場合は末尾に追加する。blob が null の場合は、標準パレットを
      * 未編集に戻す。undefined の場合は、画像を変えない(名前だけを変える)。
-     * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null
+     * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null。
+     * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる
      */
     save(id: string | null, name: string | null, blob: Blob | null | undefined): Promise<string | null>;
     /** パレットを削除する。標準パレットは削除できない */

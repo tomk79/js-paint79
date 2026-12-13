@@ -4,7 +4,8 @@ import type { Locale } from '../model/locale.js';
 import { h, listen } from './dom.js';
 import type { ColorScheme } from './logic.js';
 import type { MessageKey } from './messages.js';
-import type { PaletteItem, PaletteStore } from './PaletteStore.js';
+import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
+import { PaletteLimitError, type PaletteItem, type PaletteStore } from './PaletteStore.js';
 
 /** 編集エリアのエディタ(Paint79Editor の公開 API のうち、ここで使うもの) */
 export interface NestedEditor {
@@ -67,6 +68,9 @@ export class PaletteEditDialog {
   /** 開くたびに増やす(閉じた後に終わった非同期の処理を無視するため) */
   #session = 0;
   #unlistenNested: (() => void) | null = null;
+  readonly #error: HTMLParagraphElement;
+  /** 保存すると超える上限(保存できなかった理由)。次に保存を押すまで表示する */
+  #limitError: 'count' | 'size' | null = null;
 
   constructor(private readonly ctx: PaletteEditDialogContext) {
     const on = <K extends keyof HTMLElementEventMap>(
@@ -90,6 +94,7 @@ export class PaletteEditDialog {
       h('div', { class: 'palette-confirm-buttons' }, [this.#confirmCancel, this.#confirmOk]),
     ]);
     this.#stage = h('div', { class: 'palette-stage' });
+    this.#error = h('p', { class: 'dialog-error', role: 'alert', hidden: true });
     // フォーカスを編集画面の中で循環させるための番兵。編集エリアのエディタは別の Shadow DOM のため、
     // 中の要素を数えずに、ブラウザの Tab の順序に任せ、端に来たら反対の端へ移す
     const guard = (toStart: boolean) => {
@@ -117,6 +122,7 @@ export class PaletteEditDialog {
             this.#cancel,
             this.#save,
           ]),
+          this.#error,
         ]),
         this.#confirm,
         this.#stage,
@@ -164,6 +170,8 @@ export class PaletteEditDialog {
     this.#imageChanged = false;
     this.#pristineStandard = false;
     this.#busy = false;
+    this.#limitError = null;
+    this.#renderError();
     this.#name.value = this.#target.name;
     this.#name.disabled = this.#target.standard;
     this.#delete.hidden = isNew || this.#target.standard;
@@ -236,6 +244,7 @@ export class PaletteEditDialog {
     this.#cancel.textContent = t('cancel');
     this.#save.textContent = t('save');
     if (this.#target?.standard) this.#name.value = t('standardPalette');
+    this.#renderError();
     this.#nested?.setLocale(this.ctx.locale());
   }
 
@@ -312,6 +321,8 @@ export class PaletteEditDialog {
     if (!target || !nested || this.#busy || !this.ctx.store.editable) return;
     const session = this.#session;
     const name = target.standard ? null : this.#nameValue();
+    this.#limitError = null;
+    this.#renderError();
     if (target.id !== null && !this.#dirty()) {
       this.#close(target.id);
       return;
@@ -328,7 +339,18 @@ export class PaletteEditDialog {
             ? null
             : await nested.getPaint79().exportPNG();
       if (session !== this.#session) return;
-      const id = await this.ctx.store.save(target.id, name, blob);
+      let id: string | null;
+      try {
+        id = await this.ctx.store.save(target.id, name, blob);
+      } catch (e) {
+        // 上限を超える場合は保存せず、編集を続けられるよう、閉じずに理由を表示する
+        if (!(e instanceof PaletteLimitError)) throw e;
+        if (session === this.#session) {
+          this.#limitError = e.kind;
+          this.#renderError();
+        }
+        return;
+      }
       if (session !== this.#session) return;
       this.#close(id);
     } finally {
@@ -399,6 +421,17 @@ export class PaletteEditDialog {
     this.#save.disabled = !editable;
     this.#delete.disabled = !editable;
     this.#reset.disabled = this.#busy;
+  }
+
+  #renderError(): void {
+    const kind = this.#limitError;
+    this.#error.hidden = kind === null;
+    this.#error.textContent =
+      kind === 'count'
+        ? this.ctx.t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
+        : kind === 'size'
+          ? this.ctx.t('paletteSetTooLarge')
+          : '';
   }
 
   #destroyNested(): void {

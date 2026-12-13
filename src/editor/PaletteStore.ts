@@ -3,9 +3,12 @@
 import {
   bytesToDataUrl,
   decodeDataUrl,
+  PALETTE_SET_MAX_BYTES,
+  PALETTE_SET_MAX_PALETTES,
   parsePaletteSet,
   serializePaletteSet,
   STANDARD_PALETTE_ID,
+  utf8ByteLength,
   type PaletteEntry,
 } from '../format/palette-set.js';
 import {
@@ -23,6 +26,26 @@ type PaletteData = { kind: 'string'; value: string } | { kind: 'blob'; blob: Blo
 
 /** 表示と色の取得に使う画像 */
 export type PaletteImage = ImageBitmap | HTMLCanvasElement;
+
+/** 書き出す内容(画像を除いたパレット) */
+interface DataEntry {
+  readonly id: string;
+  readonly standard: boolean;
+  readonly name: string | null;
+  readonly data: PaletteData | null;
+}
+
+/** 保存すると一式の上限を超える。kind は超える上限(個数・大きさ) */
+export class PaletteLimitError extends Error {
+  constructor(readonly kind: 'count' | 'size') {
+    super(
+      kind === 'count'
+        ? `パレットが ${PALETTE_SET_MAX_PALETTES} 個を超えます`
+        : `一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`,
+    );
+    this.name = 'PaletteLimitError';
+  }
+}
 
 export interface PaletteItem {
   readonly id: string;
@@ -157,26 +180,26 @@ export class PaletteStore {
     this.#loading = true;
     this.#notify();
     const current = () => generation === this.#generation && !this.#destroyed;
+    // 読めない一式: 標準パレットだけにして、reject する Error を返す
+    const unreadable = (reason: string, cause?: unknown): Error => {
+      if (current()) {
+        this.#replace([this.#standardItem(STANDARD_PALETTE_ID)]);
+        this.#unreadable = true;
+      }
+      return new Error(`パレットの一式を読み込めません: ${reason}`, { cause });
+    };
     try {
-      let entries: {
-        id: string;
-        standard: boolean;
-        name: string | null;
-        data: PaletteData | null;
-      }[];
+      let entries: DataEntry[];
       if (input.kind === 'set') {
+        // 上限を超える大きさの一式は、内容を読まずに判定する
+        if (input.blob.size > PALETTE_SET_MAX_BYTES) {
+          throw unreadable(`一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えています`);
+        }
         let parsed: PaletteEntry[];
         try {
           parsed = parsePaletteSet(await input.blob.text());
         } catch (e) {
-          if (current()) {
-            this.#replace([this.#standardItem(STANDARD_PALETTE_ID)]);
-            this.#unreadable = true;
-          }
-          throw new Error(
-            `パレットの一式を読み込めません: ${e instanceof Error ? e.message : String(e)}`,
-            { cause: e },
-          );
+          throw unreadable(e instanceof Error ? e.message : String(e), e);
         }
         entries = parsed.map((p) => ({
           id: p.id,
@@ -209,6 +232,9 @@ export class PaletteStore {
             data: data[i]!,
           })),
         ];
+        if (!(await this.#withinSizeLimit(entries))) {
+          throw unreadable(`書き出すと、一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`);
+        }
       }
       const items = await Promise.all(entries.map((e) => this.#decode(e)));
       if (!current()) {
@@ -228,48 +254,79 @@ export class PaletteStore {
   /**
    * 編集画面での保存。id が null の場合は末尾に追加する。blob が null の場合は、標準パレットを
    * 未編集に戻す。undefined の場合は、画像を変えない(名前だけを変える)。
-   * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null
+   * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null。
+   * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる
    */
   async save(
     id: string | null,
     name: string | null,
     blob: Blob | null | undefined,
   ): Promise<string | null> {
-    if (blob === undefined) {
-      const old = this.find(id);
-      if (!old || this.#destroyed) return null;
-      this.#items = this.#items.map((p) =>
-        p === old ? { ...old, name: old.standard ? null : name } : p,
-      );
-      this.#changed();
-      return old.id;
+    // 画像を変える場合の、新しい画像とデータ
+    const replacement =
+      blob === undefined
+        ? null
+        : {
+            image: blob ? await decodeImage(blob) : this.#standardImage,
+            data: blob ? ({ kind: 'blob', blob } as const) : null,
+          };
+    const discard = () => {
+      if (replacement && replacement.image !== this.#standardImage) closeImage(replacement.image);
+    };
+    let addedId: string | null = null;
+    // 書き出して大きさを確かめている間に一式が変わった場合は、変わった一式でやり直す
+    for (;;) {
+      if (this.#destroyed) {
+        discard();
+        return null;
+      }
+      const base = this.#items;
+      let next: PaletteItem[];
+      let old: PaletteItem | null = null;
+      if (id === null) {
+        if (base.length >= PALETTE_SET_MAX_PALETTES) {
+          discard();
+          throw new PaletteLimitError('count');
+        }
+        const used = new Set(base.map((p) => p.id));
+        if (addedId === null || used.has(addedId)) addedId = newId(used);
+        const added: PaletteItem = {
+          id: addedId,
+          standard: false,
+          name,
+          data: replacement?.data ?? null,
+          image: replacement?.image ?? null,
+        };
+        next = [...base, added];
+      } else {
+        old = base.find((p) => p.id === id) ?? null;
+        if (!old) {
+          discard();
+          return null;
+        }
+        const target: PaletteItem = old;
+        const item: PaletteItem = {
+          ...target,
+          name: target.standard ? null : name,
+          ...(replacement ?? {}),
+        };
+        next = base.map((p) => (p === target ? item : p));
+      }
+      const text = await this.#serialize(next);
+      if (this.#items !== base) continue;
+      if (this.#destroyed) {
+        discard();
+        return null;
+      }
+      if (utf8ByteLength(text) > PALETTE_SET_MAX_BYTES) {
+        discard();
+        throw new PaletteLimitError('size');
+      }
+      this.#items = next;
+      if (old && replacement && old.image !== this.#standardImage) closeImage(old.image);
+      this.#changed(text);
+      return id ?? addedId;
     }
-    const image = blob ? await decodeImage(blob) : this.#standardImage;
-    const data: PaletteData | null = blob ? { kind: 'blob', blob } : null;
-    if (this.#destroyed) return null;
-    if (id === null) {
-      const newItem: PaletteItem = {
-        id: newId(new Set(this.#items.map((p) => p.id))),
-        standard: false,
-        name,
-        data,
-        image,
-      };
-      this.#items = [...this.#items, newItem];
-      this.#changed();
-      return newItem.id;
-    }
-    const index = this.#items.findIndex((p) => p.id === id);
-    const old = this.#items[index];
-    if (!old) {
-      if (image !== this.#standardImage) closeImage(image);
-      return null;
-    }
-    const next: PaletteItem = { ...old, name: old.standard ? null : name, data, image };
-    this.#items = this.#items.map((p, i) => (i === index ? next : p));
-    if (old.image !== this.#standardImage) closeImage(old.image);
-    this.#changed();
-    return id;
   }
 
   /** パレットを削除する。標準パレットは削除できない */
@@ -301,12 +358,7 @@ export class PaletteStore {
     return { kind: 'string', value: url };
   }
 
-  async #decode(e: {
-    id: string;
-    standard: boolean;
-    name: string | null;
-    data: PaletteData | null;
-  }): Promise<PaletteItem> {
+  async #decode(e: DataEntry): Promise<PaletteItem> {
     const { id, standard, name, data } = e;
     if (!data) return { id, standard, name, data, image: this.#standardImage };
     let blob: Blob | null = null;
@@ -333,20 +385,37 @@ export class PaletteStore {
     for (const fn of [...this.#listeners]) fn();
   }
 
-  /** 利用者の操作で一式が変わった。表示を更新し、palettechange を発生させる */
-  #changed(): void {
+  /**
+   * 利用者の操作で一式が変わった。表示を更新し、palettechange を発生させる。
+   * text は、書き出し済みの一式(保存で、上限を確かめるために書き出したもの)
+   */
+  #changed(text?: string): void {
     this.#notify();
     // 変わった時点の一式を書き出す(書き出しの途中に変わっても、その変化は次の通知に含める)
     const snapshot = this.#items;
     this.#emitting = this.#emitting.then(async () => {
-      const entries = await Promise.all(snapshot.map((p) => this.#entry(p)));
+      const out = text ?? (await this.#serialize(snapshot));
       if (this.#destroyed) return;
-      const text = serializePaletteSet(entries);
-      this.#onChange(new Blob([text], { type: 'application/json' }));
+      this.#onChange(new Blob([out], { type: 'application/json' }));
     });
   }
 
-  async #entry(p: PaletteItem): Promise<PaletteEntry> {
+  async #serialize(entries: readonly DataEntry[]): Promise<string> {
+    return serializePaletteSet(await Promise.all(entries.map((p) => this.#entry(p))));
+  }
+
+  /** 一式を書き出したときの大きさが上限以下か */
+  async #withinSizeLimit(entries: readonly DataEntry[]): Promise<boolean> {
+    // data URL は元のバイト列より長いため、画像の合計が上限を超えていれば、書き出さずに判定できる
+    const images = entries.reduce(
+      (n, e) => n + (e.data?.kind === 'blob' ? e.data.blob.size : 0),
+      0,
+    );
+    if (images > PALETTE_SET_MAX_BYTES) return false;
+    return utf8ByteLength(await this.#serialize(entries)) <= PALETTE_SET_MAX_BYTES;
+  }
+
+  async #entry(p: DataEntry): Promise<PaletteEntry> {
     let image: string | null = null;
     if (p.data?.kind === 'string') image = p.data.value;
     if (p.data?.kind === 'blob') image = await this.#dataUrl(p.data.blob);

@@ -748,6 +748,11 @@ select {
   flex: 1 1 160px;
 }
 
+.palette-dialog-header .dialog-error {
+  width: 100%;
+  margin: 0;
+}
+
 .palette-name input:disabled {
   color: var(--muted);
 }

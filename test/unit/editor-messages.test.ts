@@ -88,6 +88,11 @@ const SPEC: Record<MessageKey, [string, string]> = {
     '標準パレットに戻しますか？ 元に戻す履歴も消えます。',
     'Reset to the standard palette? The undo history will also be cleared.',
   ],
+  paletteLimit: ['パレットは {max} 個までです', 'You can have up to {max} palettes'],
+  paletteSetTooLarge: [
+    'パレットが大きすぎるため保存できません',
+    'The palettes are too large to save',
+  ],
 };
 
 describe('UI の文言', () => {
@@ -110,6 +115,7 @@ describe('UI の文言', () => {
     expect(message(locale, 'currentSize')).toContain('{height}');
     expect(message(locale, 'paletteCopyName')).toContain('{name}');
     expect(message(locale, 'confirmDeletePalette')).toContain('{name}');
+    expect(message(locale, 'paletteLimit')).toContain('{max}');
   });
 
   test('{name} を置き換える', () => {

@@ -3,9 +3,12 @@ import { describe, expect, test } from 'vitest';
 import {
   bytesToDataUrl,
   decodeDataUrl,
+  PALETTE_SET_MAX_BYTES,
+  PALETTE_SET_MAX_PALETTES,
   PaletteSetError,
   parsePaletteSet,
   serializePaletteSet,
+  utf8ByteLength,
   type PaletteEntry,
 } from '../../src/format/palette-set';
 
@@ -113,9 +116,58 @@ describe('parsePaletteSet()', () => {
     expect(() => parsePaletteSet(text)).toThrow(PaletteSetError);
   });
 
+  test('パレットの個数が、標準パレットを含めて 32 個までなら読み込む', () => {
+    expect(PALETTE_SET_MAX_PALETTES).toBe(32);
+    const rest = Array.from({ length: 31 }, (_, i) => ({ id: `p${i}`, name: `p${i}`, image: PNG }));
+    expect(
+      parsePaletteSet(set([{ id: 'standard', standard: true, image: null }, ...rest])),
+    ).toHaveLength(32);
+    // 標準パレットを補って 32 個になる場合も読み込む
+    expect(parsePaletteSet(set(rest))).toHaveLength(32);
+  });
+
+  test('パレットの個数が、標準パレットを補った後で 32 個を超える場合は PaletteSetError', () => {
+    const rest = Array.from({ length: 32 }, (_, i) => ({ id: `p${i}`, name: `p${i}`, image: PNG }));
+    expect(() => parsePaletteSet(set(rest))).toThrow(PaletteSetError);
+    expect(() =>
+      parsePaletteSet(set([{ id: 'standard', standard: true, image: null }, ...rest])),
+    ).toThrow(PaletteSetError);
+  });
+
+  test('一式の大きさが UTF-8 で 16 MiB までなら読み込み、超える場合は PaletteSetError', () => {
+    expect(PALETTE_SET_MAX_BYTES).toBe(16 * 1024 * 1024);
+    // 読み込めないパレットの image(data URL でない文字列)で、一式の大きさを調整する
+    const sized = (bytes: number, char = 'x') => {
+      const base = set([{ id: 'a', name: 'あ', image: '' }]);
+      const room = bytes - utf8ByteLength(base);
+      return set([{ id: 'a', name: 'あ', image: char.repeat(room / utf8ByteLength(char)) }]);
+    };
+    expect(utf8ByteLength(sized(PALETTE_SET_MAX_BYTES))).toBe(PALETTE_SET_MAX_BYTES);
+    expect(parsePaletteSet(sized(PALETTE_SET_MAX_BYTES))).toHaveLength(2);
+    expect(() => parsePaletteSet(sized(PALETTE_SET_MAX_BYTES + 1))).toThrow(PaletteSetError);
+    // 文字数ではなく、UTF-8 のバイト数で数える(1 文字 4 バイトの文字で、文字数は上限の半分)
+    expect(() => parsePaletteSet(sized(PALETTE_SET_MAX_BYTES + 4, '😀'))).toThrow(PaletteSetError);
+  });
+
   test('新しい version の場合は、そのことがわかるエラーにする', () => {
     const text = JSON.stringify({ format: 'paint79-palettes', version: 2, palettes: [] });
     expect(() => parsePaletteSet(text)).toThrow(/version/);
+  });
+});
+
+describe('utf8ByteLength()', () => {
+  test('文字列を UTF-8 にしたときのバイト数を返す', () => {
+    expect(utf8ByteLength('')).toBe(0);
+    expect(utf8ByteLength('a')).toBe(1);
+    expect(utf8ByteLength('é')).toBe(2);
+    expect(utf8ByteLength('あ')).toBe(3);
+    expect(utf8ByteLength('😀')).toBe(4);
+    expect(utf8ByteLength('aあ😀')).toBe(new TextEncoder().encode('aあ😀').length);
+  });
+
+  test('対になっていないサロゲートは、置き換え文字(3 バイト)として数える', () => {
+    expect(utf8ByteLength('\ud800')).toBe(3);
+    expect(utf8ByteLength('\udc00a')).toBe(4);
   });
 });
 

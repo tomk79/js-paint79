@@ -1,4 +1,5 @@
 // Paint79Editor のパレットの判断ロジック(DOM 非依存)。仕様: docs/specs/editor.md の「パレット」
+import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
 import { readImageSize } from '../format/png.js';
 
 /** 標準パレットの画像の大きさ(docs/specs/editor.md の「標準パレット」) */
@@ -120,6 +121,12 @@ export function validatePaletteInput(value: unknown, name = 'palettes'): Palette
     }
     return { name: trimmed, image };
   });
+  // 先頭に標準パレットを補うため、配列で渡せるのは上限より 1 個少ない数まで
+  if (items.length > PALETTE_SET_MAX_PALETTES - 1) {
+    throw new RangeError(
+      `${name} には ${PALETTE_SET_MAX_PALETTES - 1} 個までのパレットを指定してください(標準パレットを含めて ${PALETTE_SET_MAX_PALETTES} 個まで)`,
+    );
+  }
   return { kind: 'list', items };
 }
 

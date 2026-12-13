@@ -84,6 +84,8 @@ export const MESSAGE_KEYS = [
   'keepEditing',
   'confirmDeletePalette',
   'confirmResetPalette',
+  'paletteLimit',
+  'paletteSetTooLarge',
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
@@ -172,6 +174,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: '編集を続ける',
     confirmDeletePalette: '「{name}」を削除しますか？',
     confirmResetPalette: '標準パレットに戻しますか？ 元に戻す履歴も消えます。',
+    paletteLimit: 'パレットは {max} 個までです',
+    paletteSetTooLarge: 'パレットが大きすぎるため保存できません',
   },
   en: {
     toolbar: 'Toolbar',
@@ -255,6 +259,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'Keep editing',
     confirmDeletePalette: 'Delete "{name}"?',
     confirmResetPalette: 'Reset to the standard palette? The undo history will also be cleared.',
+    paletteLimit: 'You can have up to {max} palettes',
+    paletteSetTooLarge: 'The palettes are too large to save',
   },
   'zh-CN': {
     toolbar: '工具栏',
@@ -338,6 +344,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: '继续编辑',
     confirmDeletePalette: '要删除“{name}”吗？',
     confirmResetPalette: '要恢复为标准调色板吗？撤销记录也将被清除。',
+    paletteLimit: '最多可以有 {max} 个调色板',
+    paletteSetTooLarge: '调色板过大，无法保存',
   },
   'zh-TW': {
     toolbar: '工具列',
@@ -421,6 +429,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: '繼續編輯',
     confirmDeletePalette: '要刪除「{name}」嗎？',
     confirmResetPalette: '要還原為標準調色盤嗎？復原記錄也會被清除。',
+    paletteLimit: '最多可以有 {max} 個調色盤',
+    paletteSetTooLarge: '調色盤過大，無法儲存',
   },
   ar: {
     toolbar: 'شريط الأدوات',
@@ -504,6 +514,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'متابعة التعديل',
     confirmDeletePalette: 'هل تريد حذف "{name}"؟',
     confirmResetPalette: 'هل تريد الإعادة إلى لوحة الألوان القياسية؟ سيتم أيضًا مسح سجل التراجع.',
+    paletteLimit: 'يمكنك الاحتفاظ بما يصل إلى {max} من لوحات الألوان',
+    paletteSetTooLarge: 'لوحات الألوان كبيرة جدًا بحيث يتعذّر حفظها',
   },
   hi: {
     toolbar: 'टूलबार',
@@ -587,6 +599,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'संपादन जारी रखें',
     confirmDeletePalette: '"{name}" हटाएँ?',
     confirmResetPalette: 'मानक पैलेट पर रीसेट करें? पूर्ववत करने का इतिहास भी साफ़ हो जाएगा।',
+    paletteLimit: 'आप अधिकतम {max} पैलेट रख सकते हैं',
+    paletteSetTooLarge: 'पैलेट बहुत बड़े हैं, इसलिए सहेजे नहीं जा सकते',
   },
   es: {
     toolbar: 'Barra de herramientas',
@@ -671,6 +685,8 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmDeletePalette: '¿Eliminar «{name}»?',
     confirmResetPalette:
       '¿Restablecer a la paleta estándar? También se borrará el historial de deshacer.',
+    paletteLimit: 'Puedes tener hasta {max} paletas',
+    paletteSetTooLarge: 'Las paletas son demasiado grandes para guardarlas',
   },
   fr: {
     toolbar: "Barre d'outils",
@@ -755,6 +771,8 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmDeletePalette: 'Supprimer « {name} » ?',
     confirmResetPalette:
       "Rétablir la palette standard ? L'historique d'annulation sera également effacé.",
+    paletteLimit: "Vous pouvez avoir jusqu'à {max} palettes",
+    paletteSetTooLarge: 'Les palettes sont trop volumineuses pour être enregistrées',
   },
   bn: {
     toolbar: 'টুলবার',
@@ -838,6 +856,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'সম্পাদনা চালিয়ে যান',
     confirmDeletePalette: '"{name}" মুছবেন?',
     confirmResetPalette: 'স্ট্যান্ডার্ড প্যালেটে ফিরিয়ে আনবেন? পূর্বাবস্থায় ফেরানোর ইতিহাসও মুছে যাবে।',
+    paletteLimit: 'আপনি সর্বোচ্চ {max}টি প্যালেট রাখতে পারেন',
+    paletteSetTooLarge: 'প্যালেটগুলি খুব বড় হওয়ায় সংরক্ষণ করা যাচ্ছে না',
   },
   ru: {
     toolbar: 'Панель инструментов',
@@ -921,6 +941,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'Продолжить редактирование',
     confirmDeletePalette: 'Удалить «{name}»?',
     confirmResetPalette: 'Сбросить до стандартной палитры? История отмены также будет очищена.',
+    paletteLimit: 'Можно создать не более {max} палитр',
+    paletteSetTooLarge: 'Палитры слишком большие, их нельзя сохранить',
   },
   pt: {
     toolbar: 'Barra de ferramentas',
@@ -1004,6 +1026,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'Continuar editando',
     confirmDeletePalette: 'Excluir "{name}"?',
     confirmResetPalette: 'Restaurar a paleta padrão? O histórico de desfazer também será apagado.',
+    paletteLimit: 'Você pode ter até {max} paletas',
+    paletteSetTooLarge: 'As paletas são grandes demais para serem salvas',
   },
   ur: {
     toolbar: 'ٹول بار',
@@ -1087,6 +1111,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'ترمیم جاری رکھیں',
     confirmDeletePalette: '"{name}" حذف کریں؟',
     confirmResetPalette: 'معیاری پیلیٹ پر بحال کریں؟ کالعدم کرنے کی تاریخ بھی صاف ہو جائے گی۔',
+    paletteLimit: 'آپ زیادہ سے زیادہ {max} پیلیٹس رکھ سکتے ہیں',
+    paletteSetTooLarge: 'پیلیٹس بہت بڑے ہیں، اس لیے محفوظ نہیں کیے جا سکتے',
   },
   id: {
     toolbar: 'Bilah alat',
@@ -1170,6 +1196,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'Lanjutkan mengedit',
     confirmDeletePalette: 'Hapus "{name}"?',
     confirmResetPalette: 'Kembalikan ke palet standar? Riwayat urungkan juga akan dihapus.',
+    paletteLimit: 'Anda dapat memiliki hingga {max} palet',
+    paletteSetTooLarge: 'Palet terlalu besar untuk disimpan',
   },
   de: {
     toolbar: 'Werkzeugleiste',
@@ -1254,6 +1282,8 @@ const MESSAGES: Record<Locale, Messages> = {
     confirmDeletePalette: '„{name}“ löschen?',
     confirmResetPalette:
       'Auf die Standardpalette zurücksetzen? Der Rückgängig-Verlauf wird ebenfalls gelöscht.',
+    paletteLimit: 'Sie können bis zu {max} Paletten haben',
+    paletteSetTooLarge: 'Die Paletten sind zu groß zum Speichern',
   },
   ko: {
     toolbar: '도구 모음',
@@ -1337,6 +1367,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: '계속 편집',
     confirmDeletePalette: '"{name}"을(를) 삭제하시겠습니까?',
     confirmResetPalette: '표준 팔레트로 되돌리시겠습니까? 실행 취소 기록도 지워집니다.',
+    paletteLimit: '팔레트는 최대 {max}개까지 만들 수 있습니다',
+    paletteSetTooLarge: '팔레트가 너무 커서 저장할 수 없습니다',
   },
   vi: {
     toolbar: 'Thanh công cụ',
@@ -1420,6 +1452,8 @@ const MESSAGES: Record<Locale, Messages> = {
     keepEditing: 'Tiếp tục chỉnh sửa',
     confirmDeletePalette: 'Xóa "{name}"?',
     confirmResetPalette: 'Đặt lại về bảng màu tiêu chuẩn? Lịch sử hoàn tác cũng sẽ bị xóa.',
+    paletteLimit: 'Bạn có thể có tối đa {max} bảng màu',
+    paletteSetTooLarge: 'Các bảng màu quá lớn để lưu',
   },
 };
 

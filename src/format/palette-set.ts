@@ -6,6 +6,12 @@ export const PALETTE_SET_VERSION = 1;
 /** 書き出す際の、標準パレットの id */
 export const STANDARD_PALETTE_ID = 'standard';
 
+/** 一式に含めるパレットの個数の上限(標準パレットを含む) */
+export const PALETTE_SET_MAX_PALETTES = 32;
+
+/** 一式の大きさ(UTF-8 のバイト数)の上限 */
+export const PALETTE_SET_MAX_BYTES = 16 * 1024 * 1024;
+
 /**
  * 一式の中の 1 つのパレット。標準パレットでは name は null。
  * image は data URL(読み込めない場合も、受け取った文字列のまま保持する)。null は未編集の標準パレット
@@ -42,8 +48,34 @@ function parseEntry(value: unknown, index: number): PaletteEntry {
   return { id, standard, name, image };
 }
 
+/**
+ * 文字列を UTF-8 にしたときのバイト数(TextEncoder と同じく、対になっていないサロゲートは
+ * 置き換え文字として数える)。大きな一式でも、バイト列を作らずに数えるため、自前で数える
+ */
+export function utf8ByteLength(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        i++;
+      } else {
+        bytes += 3;
+      }
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
 /** 一式のテキストを読み込む。読めない一式の場合は PaletteSetError を投げる */
 export function parsePaletteSet(text: string): PaletteEntry[] {
+  if (utf8ByteLength(text) > PALETTE_SET_MAX_BYTES) {
+    throw new PaletteSetError(`一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えています`);
+  }
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -70,6 +102,9 @@ export function parsePaletteSet(text: string): PaletteEntry[] {
   let id = STANDARD_PALETTE_ID;
   for (let n = 2; ids.has(id) && standards.length === 0; n++) id = `${STANDARD_PALETTE_ID}-${n}`;
   const standard = standards[0] ?? { id, standard: true, name: null, image: null };
+  if (rest.length + 1 > PALETTE_SET_MAX_PALETTES) {
+    throw new PaletteSetError(`パレットが ${PALETTE_SET_MAX_PALETTES} 個を超えています`);
+  }
   return [standard, ...rest];
 }
 

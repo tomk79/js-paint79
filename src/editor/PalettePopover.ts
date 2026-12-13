@@ -1,5 +1,6 @@
 // パレットのポップオーバー(DOM 依存)。仕様: docs/specs/editor.md の「パレット」
 import type Paint79 from '../index.js';
+import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
 import { pickedColor } from '../input/eyedropper.js';
 import { h, listen } from './dom.js';
 import type { MessageKey } from './messages.js';
@@ -209,8 +210,16 @@ export class PalettePopover {
     this.#select.replaceChildren(...items.map((p) => h('option', { value: p.id }, [this.name(p)])));
     this.#select.value = item.id;
     this.#selectField.hidden = items.length < 2;
-    // 読み込み状態
-    const status = store.unreadable ? t('paletteSetError') : store.loading ? t('loading') : '';
+    // 一式のパレットが上限の個数に達していると、新しいパレットを作れない
+    const full = items.length >= PALETTE_SET_MAX_PALETTES;
+    // 読み込み状態と、上限に達していること(編集エリアでは、新しいパレットを作らないため表示しない)
+    const status = store.unreadable
+      ? t('paletteSetError')
+      : store.loading
+        ? t('loading')
+        : full && !nested
+          ? t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
+          : '';
     this.#status.textContent = status;
     this.#status.hidden = status === '';
     // 画像
@@ -223,7 +232,7 @@ export class PalettePopover {
     // 項目
     const editable = !nested && store.editable;
     this.#edit.disabled = !editable || !item.image;
-    this.#new.disabled = !editable || !item.image;
+    this.#new.disabled = !editable || !item.image || full;
     this.#delete.hidden = nested || !!item.image || item.standard;
     this.#delete.disabled = !editable;
     if (!this.#delete.hidden && this.#delete.disabled) this.#hideConfirm();

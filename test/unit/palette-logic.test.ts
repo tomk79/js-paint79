@@ -141,6 +141,13 @@ describe('validatePaletteInput()', () => {
   test('name が空の場合は RangeError', () => {
     expect(() => validatePaletteInput([{ name: '  ', image: '/a.png' }])).toThrow(RangeError);
   });
+
+  test('配列の要素は 31 個まで受け付け、超える場合は RangeError(標準パレットを補うと 32 個を超えるため)', () => {
+    const list = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ name: `p${i}`, image: '/a.png' }));
+    expect(validatePaletteInput(list(31))).toMatchObject({ kind: 'list' });
+    expect(() => validatePaletteInput(list(32))).toThrow(RangeError);
+  });
 });
 
 describe('reconcileSelection()', () => {

@@ -2,7 +2,7 @@ import type Paint79 from '../index.js';
 import type { Locale } from '../model/locale.js';
 import type { ColorScheme } from './logic.js';
 import type { MessageKey } from './messages.js';
-import type { PaletteItem, PaletteStore } from './PaletteStore.js';
+import { type PaletteItem, type PaletteStore } from './PaletteStore.js';
 /** 編集エリアのエディタ(Paint79Editor の公開 API のうち、ここで使うもの) */
 export interface NestedEditor {
     getPaint79(): Paint79;
