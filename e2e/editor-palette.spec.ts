@@ -195,6 +195,22 @@ test.describe('カラーコード', () => {
     await expect(popover.getByText('#rrggbb の形式で入力してください')).toBeHidden();
   });
 
+  test('正しくない値でフォーカスを外した場合も、値とエラーを残し、入力を変えるとエラーを消す', async ({
+    page,
+  }) => {
+    const popover = await openPalette(page);
+    const input = popover.getByRole('textbox', { name: 'カラーコード' });
+    await input.fill('#ff88');
+    await input.blur();
+    expect(await getColor(page)).toBe('#000000');
+    await expect(popover.getByText('#rrggbb の形式で入力してください')).toBeVisible();
+    await expect(input).toHaveValue('#ff88');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await input.focus();
+    await input.press('0');
+    await expect(popover.getByText('#rrggbb の形式で入力してください')).toBeHidden();
+  });
+
   test('欄には現在の描画色を表示し、描画色の変化に追従する。#rrggbb で表せない色は近似色にする', async ({
     page,
   }) => {
@@ -342,6 +358,25 @@ test.describe('パレットの一式', () => {
     await expect(
       popover.getByRole('combobox', { name: 'パレット' }).getByRole('option'),
     ).toHaveText(['標準', '速い']);
+  });
+
+  test('前の呼び出しは、読めない一式であっても、一式を反映せずに解決する', async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#ff0000']]);
+      const first = window.editor.setPalettes(new Blob(['{']));
+      const second = window.editor.setPalettes([{ name: '後', image }]);
+      return Promise.all([first, second]).then(
+        () => 'resolved',
+        (e: Error) => `rejected: ${e.message}`,
+      );
+    });
+    expect(result).toBe('resolved');
+    const popover = await openPalette(page);
+    await expect(popover.getByText('パレットを読み込めません')).toBeHidden();
+    await expect(
+      popover.getByRole('combobox', { name: 'パレット' }).getByRole('option'),
+    ).toHaveText(['標準', '後']);
+    await expect(popover.getByRole('button', { name: '編集' })).toBeEnabled();
   });
 
   test('読み込み中は、編集・新しいパレットを無効にし、「読み込み中」と表示する', async ({
@@ -546,9 +581,10 @@ test.describe('引数の検証', () => {
         name(() => window.editor.on('change' as never, fn)),
         name(() => window.editor.off('x' as never, fn)),
         name(() => window.editor.on('palettechange', 1 as never)),
+        name(() => window.editor.off('palettechange', 1 as never)),
       ];
     });
-    expect(results).toEqual(['ok', 'ok', 'TypeError', 'TypeError', 'TypeError']);
+    expect(results).toEqual(['ok', 'ok', 'TypeError', 'TypeError', 'TypeError', 'TypeError']);
   });
 
   test('destroy() の後は setPalettes() / on() / off() が Error を投げる', async ({ page }) => {

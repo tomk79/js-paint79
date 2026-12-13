@@ -33,6 +33,22 @@ export interface PaletteEditDialogContext {
   closed: (id: string | null) => void;
 }
 
+/** root の中で、Tab で移れる最後の要素 */
+function lastTabbable(root: ParentNode): HTMLElement | null {
+  const candidates = root.querySelectorAll<HTMLElement>(
+    'button, input, select, textarea, [tabindex]',
+  );
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const el = candidates[i]!;
+    if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) continue;
+    // 選ばれていないラジオボタンには、Tab で移らない
+    if (el instanceof HTMLInputElement && el.type === 'radio' && !el.checked) continue;
+    if (el.getClientRects().length === 0 || el.closest('[inert]')) continue;
+    return el;
+  }
+  return null;
+}
+
 interface Target {
   /** 編集中のパレットの id。新しいパレットでは null */
   id: string | null;
@@ -275,9 +291,11 @@ export class PaletteEditDialog {
     const items = candidates.filter(
       (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
     );
-    // 編集エリアのエディタは、最後の項目として扱う(中の移動はブラウザに任せる)
+    // 編集エリアのエディタは、最後の項目として扱う(中の移動はブラウザに任せる)。ホスト要素は
+    // フォーカスを受け取れないため、その中で Tab で移れる最後の要素に移す
     const host = this.#stage.firstElementChild;
-    if (this.#confirm.hidden && host instanceof HTMLElement) items.push(host);
+    const last = host?.shadowRoot ? lastTabbable(host.shadowRoot) : null;
+    if (this.#confirm.hidden && last) items.push(last);
     return items;
   }
 
@@ -306,7 +324,10 @@ export class PaletteEditDialog {
   }
 
   #dirty(): boolean {
-    return this.#imageChanged || this.#nameValue() !== this.#target?.name;
+    const target = this.#target;
+    if (!target) return false;
+    // 標準パレットの名前は変えられない(欄の値は UI の言語で表示しているだけで、言語を変えると変わる)
+    return this.#imageChanged || (!target.standard && this.#nameValue() !== target.name);
   }
 
   /** 保存する名前。前後の空白を除き、空の場合は開いたときの名前 */

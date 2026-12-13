@@ -97,6 +97,30 @@ test.describe('編集画面', () => {
     expect(await paletteEvents(page)).toEqual([]);
   });
 
+  test('Shift+Tab で最初の項目から戻ると、編集エリアの中の項目にフォーカスを移す', async ({
+    page,
+  }) => {
+    const dialog = await openEdit(page, '赤青');
+    await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toBeFocused();
+    // フォーカスがある要素の、編集エリアの中か(編集エリアのエディタの Shadow DOM の中にあるか)
+    const inNested = () =>
+      page.evaluate(() => {
+        const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+        const nested = outer.querySelector('.palette-dialog paint79-editor')!.shadowRoot!;
+        return nested.activeElement !== null;
+      });
+    await page.keyboard.press('Shift+Tab');
+    expect(await inNested()).toBe(true);
+    // さらに戻っても、編集画面の外には出ない
+    for (let i = 0; i < 30; i++) await page.keyboard.press('Shift+Tab');
+    const inDialog = await page.evaluate(() => {
+      const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+      const active = outer.activeElement;
+      return active !== null && outer.querySelector('.palette-dialog')!.contains(active);
+    });
+    expect(inDialog).toBe(true);
+  });
+
   test('標準パレットでは、名前を変更できず、削除を表示しない', async ({ page }) => {
     const dialog = await openEdit(page, '標準');
     await expect(dialog.getByRole('textbox', { name: 'パレット名' })).toHaveValue('標準');
@@ -358,6 +382,23 @@ test.describe('編集画面', () => {
     await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
   });
 
+  test('標準パレットの編集中に言語を変えても、変更があるものとしない', async ({ page }) => {
+    const en = page.getByRole('dialog', { name: 'Edit palette' });
+    // キャンセルは、破棄の確認を表示せずに閉じる
+    await openEdit(page, '標準');
+    await page.evaluate(() => window.editor.setLocale('en'));
+    await expect(en.getByRole('textbox', { name: 'Palette name' })).toHaveValue('Standard');
+    await en.getByRole('button', { name: 'Cancel' }).click();
+    await expect(en).toBeHidden();
+    // 保存は、palettechange を発生させずに閉じる
+    await page.evaluate(() => window.editor.setLocale('ja'));
+    await openEdit(page, '標準');
+    await page.evaluate(() => window.editor.setLocale('en'));
+    await en.getByRole('button', { name: 'Save' }).click();
+    await expect(en).toBeHidden();
+    expect(await paletteEvents(page)).toEqual([]);
+  });
+
   test('言語を変えると、編集画面と編集エリアの文言も切り替える', async ({ page }) => {
     const dialog = await openEdit(page, '赤青');
     await page.evaluate(() => window.editor.setLocale('en'));
@@ -416,6 +457,39 @@ test.describe('一式の差し替えと編集画面', () => {
     await setRedBlue(page);
     const dialog = await openEdit(page, '赤青');
     await page.evaluate(() => window.editor.setPalettes(new Blob(['{'])).catch(() => {}));
+    await expect(dialog).toBeHidden();
+  });
+
+  test('保存の処理中に setPalettes() が始まった場合は、読み込み前の一式で palettechange を発生させず、読み込み後の一式に保存する', async ({
+    page,
+  }) => {
+    let release: () => void = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    await page.route('**/slow.png', async (route) => {
+      await released;
+      const body = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      await route.fulfill({ status: 200, contentType: 'image/png', body });
+    });
+    const dialog = await openEdit(page, '標準');
+    await drawAcross(page, dialog);
+    // 保存を押した直後(書き出しの処理中)に、一式の読み込みを始める
+    await page.evaluate(() => {
+      const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+      outer.querySelector<HTMLButtonElement>('.palette-dialog-buttons .primary')!.click();
+      window.__pending = window.editor.setPalettes([{ name: '遅い', image: '/slow.png' }]);
+    });
+    // 読み込みの間は、palettechange を発生させない
+    await page.waitForTimeout(500);
+    expect(await paletteEvents(page)).toEqual([]);
+    release();
+    await page.evaluate(() => window.__pending);
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const [set] = await paletteEvents(page);
+    expect(set!.palettes.map((p) => p.name ?? null)).toEqual([null, '遅い']);
+    expect(set!.palettes[0]!.image).not.toBeNull();
     await expect(dialog).toBeHidden();
   });
 

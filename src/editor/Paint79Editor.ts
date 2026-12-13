@@ -364,6 +364,8 @@ export default class Paint79Editor {
     listener: (event: Paint79EditorEventMap[K]) => void,
   ): void {
     this.#alive();
+    // Emitter の off() は listener を検証しない(Paint79 の off() の仕様に合わせている)ため、ここで確かめる
+    if (typeof listener !== 'function') throw new TypeError('listener には関数を指定してください');
     this.#emitter.off(eventName, listener);
   }
 

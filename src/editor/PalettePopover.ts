@@ -125,7 +125,11 @@ export class PalettePopover {
     });
     on(this.#input, 'change', () => this.#applyCode());
     on(this.#input, 'input', () => this.#showError(false));
-    on(this.#input, 'blur', () => this.renderColor());
+    // フォーカスを外したときは、入力中に変わった描画色を表示する。ただし、正しくない値で確定した
+    // (change でエラーを表示した)場合は、次に入力を変えるまで、値とエラーを残す
+    on(this.#input, 'blur', () => {
+      if (this.#error.hidden) this.renderColor();
+    });
     on(this.#edit, 'click', () => this.#startEdit('edit'));
     on(this.#new, 'click', () => this.#startEdit('new'));
     on(this.#delete, 'click', () => this.#confirmDelete());

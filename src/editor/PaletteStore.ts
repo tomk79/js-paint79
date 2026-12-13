@@ -109,6 +109,8 @@ export class PaletteStore {
   /** 読み込みの世代。続けて読み込んだ場合に、最後のものだけを反映するために使う */
   #generation = 0;
   #loading = false;
+  /** 読み込みが終わるのを待っている保存(読み込みが終わったとき、破棄したときに呼ぶ) */
+  #loadWaiters: (() => void)[] = [];
   #destroyed = false;
   readonly #listeners = new Set<() => void>();
   /** 書き出した一式を通知する(palettechange) */
@@ -243,10 +245,14 @@ export class PaletteStore {
       }
       this.#replace(items);
       this.#unreadable = false;
+    } catch (e) {
+      // 後の呼び出しに追い越された呼び出しは、読めない一式であっても、一式を反映せずに解決する
+      if (current()) throw e;
     } finally {
       if (current()) {
         this.#loading = false;
         this.#notify();
+        this.#resolveLoadWaiters();
       }
     }
   }
@@ -276,7 +282,13 @@ export class PaletteStore {
     let addedId: string | null = null;
     // 書き出して大きさを確かめている間に一式が変わった場合は、変わった一式でやり直す
     for (;;) {
-      if (this.#destroyed) {
+      // 読み込み中は、読み込み前の一式で palettechange を発生させないよう、読み込み後の一式に保存する
+      if (this.#loading && !this.#destroyed) {
+        await new Promise<void>((resolve) => this.#loadWaiters.push(resolve));
+        continue;
+      }
+      // 破棄した場合と、読み込んだ一式が読めない一式だった場合は、保存しない
+      if (this.#destroyed || this.#unreadable) {
         discard();
         return null;
       }
@@ -313,7 +325,7 @@ export class PaletteStore {
         next = base.map((p) => (p === target ? item : p));
       }
       const text = await this.#serialize(next);
-      if (this.#items !== base) continue;
+      if (this.#items !== base || this.#loading) continue;
       if (this.#destroyed) {
         discard();
         return null;
@@ -341,7 +353,14 @@ export class PaletteStore {
   destroy(): void {
     this.#destroyed = true;
     this.#listeners.clear();
+    this.#resolveLoadWaiters();
     for (const item of this.#items) if (item.image !== this.#standardImage) closeImage(item.image);
+  }
+
+  #resolveLoadWaiters(): void {
+    const waiters = this.#loadWaiters;
+    this.#loadWaiters = [];
+    for (const resolve of waiters) resolve();
   }
 
   #standardItem(id: string): PaletteItem {
