@@ -58,3 +58,11 @@ export declare function validatePaletteInput(value: unknown, name?: string): Pal
 export declare function reconcileSelection(id: string | null, ids: readonly string[]): string | null;
 /** パレット画像の大きさが上限を超えるか */
 export declare function exceedsPaletteImageLimit(width: number, height: number): boolean;
+/** PNG の大きさを読むのに必要な先頭のバイト数(シグネチャ 8 + IHDR チャンク 25) */
+export declare const PNG_HEADER_LENGTH = 33;
+/**
+ * 先頭のバイト列が PNG で、IHDR の大きさが上限を超えるか。
+ * 巨大な画像をデコードしてから上限で拒否すると、その間に大量のメモリを使うため、デコードの前に判定する。
+ * PNG でない場合や、大きさを読めない場合は false(デコードした後の大きさで判定する)
+ */
+export declare function pngHeaderExceedsPaletteImageLimit(head: Uint8Array): boolean;

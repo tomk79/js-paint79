@@ -11,6 +11,8 @@ import {
 import {
   exceedsPaletteImageLimit,
   generatePaletteId,
+  PNG_HEADER_LENGTH,
+  pngHeaderExceedsPaletteImageLimit,
   STANDARD_PALETTE_SIZE,
   standardPaletteChips,
   type PaletteInput,
@@ -51,6 +53,9 @@ export function createStandardPaletteCanvas(): HTMLCanvasElement {
 /** 画像をデコードする。デコードできない場合と、大きさが上限を超える場合は null */
 async function decodeImage(blob: Blob): Promise<ImageBitmap | null> {
   try {
+    // PNG は、デコードする前にヘッダーの大きさで上限を確かめる
+    const head = new Uint8Array(await blob.slice(0, PNG_HEADER_LENGTH).arrayBuffer());
+    if (pngHeaderExceedsPaletteImageLimit(head)) return null;
     // 保存した色のまま取得できるよう、色空間の変換をしない(Paint79 のレイヤー画像と同じ)
     const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
     if (exceedsPaletteImageLimit(bitmap.width, bitmap.height)) {

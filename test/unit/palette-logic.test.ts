@@ -5,11 +5,14 @@ import {
   generatePaletteId,
   palettePixel,
   parseColorCode,
+  PNG_HEADER_LENGTH,
+  pngHeaderExceedsPaletteImageLimit,
   reconcileSelection,
   STANDARD_PALETTE_SIZE,
   standardPaletteChips,
   validatePaletteInput,
 } from '../../src/editor/palette-logic';
+import { concat, ihdr, makePng, SIGNATURE } from '../helpers/png';
 
 describe('標準パレット', () => {
   const chips = standardPaletteChips();
@@ -158,5 +161,28 @@ describe('exceedsPaletteImageLimit()', () => {
     [1, 2049, true],
   ])('%i × %i は上限を超える: %s', (w, h, expected) => {
     expect(exceedsPaletteImageLimit(w, h)).toBe(expected);
+  });
+});
+
+describe('pngHeaderExceedsPaletteImageLimit()', () => {
+  const head = (w: number, h: number) => concat(SIGNATURE, ihdr(w, h));
+
+  test.each([
+    [2048, 2048, false],
+    [2049, 1, true],
+    [1, 2049, true],
+    [100000, 100000, true],
+  ])('IHDR が %i × %i の PNG は上限を超える: %s', (w, h, expected) => {
+    expect(pngHeaderExceedsPaletteImageLimit(head(w, h))).toBe(expected);
+  });
+
+  test('PNG_HEADER_LENGTH バイトだけで判定できる', () => {
+    const png = makePng({ width: 2049, height: 1 });
+    expect(pngHeaderExceedsPaletteImageLimit(png.subarray(0, PNG_HEADER_LENGTH))).toBe(true);
+  });
+
+  test('PNG でない場合と、IHDR が途中で切れている場合は false(デコードしてから判定する)', () => {
+    expect(pngHeaderExceedsPaletteImageLimit(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(false);
+    expect(pngHeaderExceedsPaletteImageLimit(head(4096, 4096).subarray(0, 30))).toBe(false);
   });
 });

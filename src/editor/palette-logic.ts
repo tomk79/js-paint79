@@ -1,4 +1,5 @@
 // Paint79Editor のパレットの判断ロジック(DOM 非依存)。仕様: docs/specs/editor.md の「パレット」
+import { readImageSize } from '../format/png.js';
 
 /** 標準パレットの画像の大きさ(docs/specs/editor.md の「標準パレット」) */
 export const STANDARD_PALETTE_SIZE = { width: 288, height: 144 } as const;
@@ -130,4 +131,17 @@ export function reconcileSelection(id: string | null, ids: readonly string[]): s
 /** パレット画像の大きさが上限を超えるか */
 export function exceedsPaletteImageLimit(width: number, height: number): boolean {
   return width > PALETTE_IMAGE_MAX || height > PALETTE_IMAGE_MAX;
+}
+
+/** PNG の大きさを読むのに必要な先頭のバイト数(シグネチャ 8 + IHDR チャンク 25) */
+export const PNG_HEADER_LENGTH = 33;
+
+/**
+ * 先頭のバイト列が PNG で、IHDR の大きさが上限を超えるか。
+ * 巨大な画像をデコードしてから上限で拒否すると、その間に大量のメモリを使うため、デコードの前に判定する。
+ * PNG でない場合や、大きさを読めない場合は false(デコードした後の大きさで判定する)
+ */
+export function pngHeaderExceedsPaletteImageLimit(head: Uint8Array): boolean {
+  const size = readImageSize(head);
+  return size !== null && exceedsPaletteImageLimit(size.width, size.height);
 }
