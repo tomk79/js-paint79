@@ -1,0 +1,131 @@
+// Paint79Editor のパレットの判断ロジック(DOM 非依存)。仕様: docs/specs/editor.md の「パレット」
+
+/** 標準パレットの画像の大きさ(docs/specs/editor.md の「標準パレット」) */
+export const STANDARD_PALETTE_SIZE = { width: 288, height: 144 } as const;
+
+/** パレット画像の幅・高さの上限 */
+export const PALETTE_IMAGE_MAX = 2048;
+
+export interface Chip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** #rrggbb(小文字) */
+  color: string;
+}
+
+const hex2 = (v: number) => v.toString(16).padStart(2, '0');
+const toHex = (r: number, g: number, b: number) => `#${hex2(r)}${hex2(g)}${hex2(b)}`;
+
+/** HSL(h は度、s・l は 0〜1)を sRGB の各成分(0〜255 の整数に四捨五入)にする */
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const [r, g, b] =
+    hp < 1
+      ? [c, x, 0]
+      : hp < 2
+        ? [x, c, 0]
+        : hp < 3
+          ? [0, c, x]
+          : hp < 4
+            ? [0, x, c]
+            : hp < 5
+              ? [x, 0, c]
+              : [c, 0, x];
+  const m = l - c / 2;
+  return [r, g, b].map((v) => Math.round((v + m) * 255)) as [number, number, number];
+}
+
+/** 行 0〜4 の明度 */
+const TONE_LIGHTNESS = [0.85, 0.7, 0.5, 0.35, 0.2] as const;
+
+/** 標準パレットのチップ(docs/specs/editor.md の「標準パレット」) */
+export function standardPaletteChips(): Chip[] {
+  const chips: Chip[] = [];
+  const chip = (c: number, r: number, color: string) =>
+    chips.push({ x: 2 + 24 * c, y: 2 + 24 * r, width: 20, height: 20, color });
+  TONE_LIGHTNESS.forEach((l, r) => {
+    for (let c = 0; c < 12; c++) chip(c, r, toHex(...hslToRgb(30 * c, 1, l)));
+  });
+  for (let c = 0; c < 12; c++) {
+    const v = Math.round((255 * (11 - c)) / 11);
+    chip(c, 5, toHex(v, v, v));
+  }
+  return chips;
+}
+
+/**
+ * 押した位置(クライアント座標)から、読み取るパレット画像のピクセルの座標を求める。
+ * rect は画像の表示位置と表示の大きさ。画像の外の場合は null
+ */
+export function palettePixel(
+  point: { x: number; y: number },
+  rect: { left: number; top: number; width: number; height: number },
+  image: { width: number; height: number },
+): { x: number; y: number } | null {
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const x = Math.floor(((point.x - rect.left) * image.width) / rect.width);
+  const y = Math.floor(((point.y - rect.top) * image.height) / rect.height);
+  const inside = x >= 0 && y >= 0 && x < image.width && y < image.height;
+  return inside ? { x, y } : null;
+}
+
+/** カラーコードの入力を #rrggbb(小文字)にする。正しくない場合は null */
+export function parseColorCode(text: string): string | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim());
+  if (!m) return null;
+  const digits = m[1]!.toLowerCase();
+  return digits.length === 3 ? `#${[...digits].map((d) => d + d).join('')}` : `#${digits}`;
+}
+
+/**
+ * パレットの id を作る(docs/specs/palette-format.md の「識別子」)。fill は乱数でバイト列を埋める関数
+ * (crypto.getRandomValues。テストで値を固定できるよう、引数で受け取る)
+ */
+export function generatePaletteId(fill: (bytes: Uint8Array) => Uint8Array): string {
+  return [...fill(new Uint8Array(8))].map(hex2).join('');
+}
+
+/** アプリケーションが渡すパレットの一式(palettes オプション、setPalettes() の引数) */
+export type PaletteInput =
+  { kind: 'set'; blob: Blob } | { kind: 'list'; items: { name: string; image: Blob | string }[] };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** palettes オプション・setPalettes() の引数を検証する(docs/specs/editor.md の「引数の検証」) */
+export function validatePaletteInput(value: unknown, name = 'palettes'): PaletteInput {
+  if (value instanceof Blob) return { kind: 'set', blob: value };
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${name} には Blob または配列を指定してください`);
+  }
+  const items = value.map((item: unknown, i) => {
+    const at = `${name}[${i}]`;
+    if (!isRecord(item)) throw new TypeError(`${at} にはオブジェクトを指定してください`);
+    if (typeof item.name !== 'string') {
+      throw new TypeError(`${at}.name には文字列を指定してください`);
+    }
+    const trimmed = item.name.trim();
+    if (trimmed === '') throw new RangeError(`${at}.name に空の名前は指定できません`);
+    const image = item.image;
+    if (!(image instanceof Blob) && typeof image !== 'string') {
+      throw new TypeError(`${at}.image には Blob または URL 文字列を指定してください`);
+    }
+    return { name: trimmed, image };
+  });
+  return { kind: 'list', items };
+}
+
+/** 一式を差し替えた後に選ぶパレット。選んでいたパレットがなければ先頭 */
+export function reconcileSelection(id: string | null, ids: readonly string[]): string | null {
+  return id !== null && ids.includes(id) ? id : (ids[0] ?? null);
+}
+
+/** パレット画像の大きさが上限を超えるか */
+export function exceedsPaletteImageLimit(width: number, height: number): boolean {
+  return width > PALETTE_IMAGE_MAX || height > PALETTE_IMAGE_MAX;
+}

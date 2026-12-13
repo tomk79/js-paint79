@@ -1,0 +1,132 @@
+// パレットの一式のデータ形式(DOM 非依存)。仕様: docs/specs/palette-format.md
+
+export const PALETTE_SET_FORMAT = 'paint79-palettes';
+/** 書き出す形式バージョン。読み込めるのは、これ以下のバージョン */
+export const PALETTE_SET_VERSION = 1;
+/** 書き出す際の、標準パレットの id */
+export const STANDARD_PALETTE_ID = 'standard';
+
+/**
+ * 一式の中の 1 つのパレット。標準パレットでは name は null。
+ * image は data URL(読み込めない場合も、受け取った文字列のまま保持する)。null は未編集の標準パレット
+ */
+export interface PaletteEntry {
+  id: string;
+  standard: boolean;
+  name: string | null;
+  image: string | null;
+}
+
+/** 読めない一式(docs/specs/palette-format.md の「読み込み時の検証」) */
+export class PaletteSetError extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseEntry(value: unknown, index: number): PaletteEntry {
+  const fail = (reason: string) => new PaletteSetError(`palettes[${index}] の${reason}`);
+  if (!isRecord(value)) throw fail('値がオブジェクトではありません');
+  const { id, standard = false, name, image } = value;
+  if (typeof id !== 'string' || id === '') throw fail('id が空でない文字列ではありません');
+  if (typeof standard !== 'boolean') throw fail('standard が真偽値ではありません');
+  if (standard) {
+    if (image !== null && typeof image !== 'string')
+      throw fail('image が文字列でも null でもありません');
+    // 標準パレットの名前は UI の言語で表示するため、保存されていても使わない
+    return { id, standard, name: null, image };
+  }
+  if (typeof name !== 'string' || name.trim() === '')
+    throw fail('name が空でない文字列ではありません');
+  if (typeof image !== 'string') throw fail('image が文字列ではありません');
+  return { id, standard, name, image };
+}
+
+/** 一式のテキストを読み込む。読めない一式の場合は PaletteSetError を投げる */
+export function parsePaletteSet(text: string): PaletteEntry[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new PaletteSetError('JSON として解析できません');
+  }
+  if (!isRecord(data)) throw new PaletteSetError('最上位がオブジェクトではありません');
+  if (data.format !== PALETTE_SET_FORMAT) throw new PaletteSetError('パレットの一式ではありません');
+  const { version } = data;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new PaletteSetError('version が正の整数ではありません');
+  }
+  if (version > PALETTE_SET_VERSION) {
+    throw new PaletteSetError(`対応していない version です: ${version}`);
+  }
+  if (!Array.isArray(data.palettes)) throw new PaletteSetError('palettes が配列ではありません');
+  const entries = data.palettes.map(parseEntry);
+  const ids = new Set(entries.map((p) => p.id));
+  if (ids.size !== entries.length) throw new PaletteSetError('id が重複しています');
+  const standards = entries.filter((p) => p.standard);
+  if (standards.length > 1) throw new PaletteSetError('標準パレットが 2 つ以上あります');
+  const rest = entries.filter((p) => !p.standard);
+  // 標準パレットがない一式も、壊れているとはみなさない。補う id は、既存の id と重ならないようにする
+  let id = STANDARD_PALETTE_ID;
+  for (let n = 2; ids.has(id) && standards.length === 0; n++) id = `${STANDARD_PALETTE_ID}-${n}`;
+  const standard = standards[0] ?? { id, standard: true, name: null, image: null };
+  return [standard, ...rest];
+}
+
+/** 一式をテキストにする。entries の先頭は標準パレットであること */
+export function serializePaletteSet(entries: readonly PaletteEntry[]): string {
+  return JSON.stringify({
+    format: PALETTE_SET_FORMAT,
+    version: PALETTE_SET_VERSION,
+    palettes: entries.map((p) =>
+      p.standard
+        ? { id: p.id, standard: true, image: p.image }
+        : { id: p.id, name: p.name, image: p.image },
+    ),
+  });
+}
+
+/** バイト列を base64 の data URL にする */
+export function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
+  // String.fromCharCode に一度に渡せる引数の数には上限があるため、分けて変換する
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+/** data URL を MIME タイプとバイト列にする。解釈できない場合は null */
+export function decodeDataUrl(text: string): { mime: string; bytes: Uint8Array } | null {
+  const m = /^data:([^,]*?),(.*)$/s.exec(text);
+  if (!m) return null;
+  const params = m[1]!.split(';');
+  const base64 = params[params.length - 1]!.trim().toLowerCase() === 'base64';
+  if (base64) params.pop();
+  const mime = params[0]!.trim().toLowerCase();
+  const payload = m[2]!;
+  try {
+    if (base64) {
+      const binary = atob(payload.replace(/\s+/g, ''));
+      return { mime, bytes: Uint8Array.from(binary, (c) => c.charCodeAt(0)) };
+    }
+    // decodeURIComponent は UTF-8 にならないバイト列(%FF 等)を解けないため、バイトごとに解く
+    const bytes: number[] = [];
+    const encoder = new TextEncoder();
+    for (let i = 0; i < payload.length; i++) {
+      const hex = payload.slice(i + 1, i + 3);
+      if (payload[i] === '%' && /^[0-9a-f]{2}$/i.test(hex)) {
+        bytes.push(parseInt(hex, 16));
+        i += 2;
+      } else {
+        const cp = payload.codePointAt(i)!;
+        if (cp > 0xffff) i++;
+        bytes.push(...encoder.encode(String.fromCodePoint(cp)));
+      }
+    }
+    return { mime, bytes: new Uint8Array(bytes) };
+  } catch {
+    return null;
+  }
+}

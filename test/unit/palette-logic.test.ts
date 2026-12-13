@@ -1,0 +1,162 @@
+// Paint79Editor のパレットの判断ロジック(docs/specs/editor.md の「パレット」)
+import { describe, expect, test } from 'vitest';
+import {
+  exceedsPaletteImageLimit,
+  generatePaletteId,
+  palettePixel,
+  parseColorCode,
+  reconcileSelection,
+  STANDARD_PALETTE_SIZE,
+  standardPaletteChips,
+  validatePaletteInput,
+} from '../../src/editor/palette-logic';
+
+describe('標準パレット', () => {
+  const chips = standardPaletteChips();
+  const at = (c: number, r: number) => chips.find((p) => p.x === 2 + 24 * c && p.y === 2 + 24 * r);
+
+  test('288 × 144 ピクセルに、20 × 20 のチップを 12 列 × 6 行に並べる', () => {
+    expect(STANDARD_PALETTE_SIZE).toEqual({ width: 288, height: 144 });
+    expect(chips).toHaveLength(72);
+    for (const chip of chips) {
+      expect(chip.width).toBe(20);
+      expect(chip.height).toBe(20);
+    }
+    expect(at(11, 5)).toBeDefined();
+  });
+
+  test.each([
+    [0, 0, '#ffb3b3'], // 色相 0°、明度 85%
+    [0, 2, '#ff0000'], // 色相 0°、明度 50%
+    [4, 2, '#00ff00'], // 色相 120°、明度 50%
+    [8, 3, '#0000b3'], // 色相 240°、明度 35%
+    [0, 4, '#660000'], // 色相 0°、明度 20%
+    [1, 2, '#ff8000'], // 色相 30°、明度 50%
+    [0, 5, '#ffffff'],
+    [1, 5, '#e8e8e8'],
+    [11, 5, '#000000'],
+  ])('列 %i・行 %i のチップの色は %s', (c, r, color) => {
+    expect(at(c, r)?.color).toBe(color);
+  });
+});
+
+describe('palettePixel()', () => {
+  const rect = { left: 10, top: 20, width: 576, height: 288 };
+  const image = { width: 288, height: 144 };
+
+  test.each([
+    [10, 20, { x: 0, y: 0 }],
+    [11.9, 21.9, { x: 0, y: 0 }],
+    [12, 22, { x: 1, y: 1 }],
+    [585.9, 307.9, { x: 287, y: 143 }],
+  ])('(%f, %f) は画像の %o のピクセル', (x, y, expected) => {
+    expect(palettePixel({ x, y }, rect, image)).toEqual(expected);
+  });
+
+  test.each([
+    [9.9, 20],
+    [10, 19.9],
+    [586, 20],
+    [10, 308],
+  ])('画像の外 (%f, %f) では null', (x, y) => {
+    expect(palettePixel({ x, y }, rect, image)).toBeNull();
+  });
+
+  test('表示の大きさが 0 の場合は null', () => {
+    expect(palettePixel({ x: 10, y: 20 }, { ...rect, width: 0 }, image)).toBeNull();
+  });
+});
+
+describe('parseColorCode()', () => {
+  test.each([
+    ['#ff8800', '#ff8800'],
+    ['#FF8800', '#ff8800'],
+    ['ff8800', '#ff8800'],
+    ['#f80', '#ff8800'],
+    ['F80', '#ff8800'],
+    ['  #abc  ', '#aabbcc'],
+  ])('%s は %s', (text, expected) => {
+    expect(parseColorCode(text)).toBe(expected);
+  });
+
+  test.each(['', '#', '#ff88', '#gg0000', '##fff', '#ff880000', 'red', '# fff'])(
+    '%s は正しくない',
+    (text) => {
+      expect(parseColorCode(text)).toBeNull();
+    },
+  );
+});
+
+describe('generatePaletteId()', () => {
+  test('8 バイトの乱数を 16 進数 16 桁(小文字)にする', () => {
+    const fill = (bytes: Uint8Array) => {
+      bytes.set([0x01, 0xab, 0x00, 0xff, 0x10, 0x9c, 0x7e, 0x02]);
+      return bytes;
+    };
+    expect(generatePaletteId(fill)).toBe('01ab00ff109c7e02');
+  });
+});
+
+describe('validatePaletteInput()', () => {
+  test('Blob は一式として受け付ける', () => {
+    const blob = new Blob(['{}']);
+    expect(validatePaletteInput(blob)).toEqual({ kind: 'set', blob });
+  });
+
+  test('配列は、名前の前後の空白を除いて受け付ける', () => {
+    const image = new Blob([]);
+    expect(
+      validatePaletteInput([
+        { name: ' ブランド色 ', image },
+        { name: 'B', image: '/b.png' },
+      ]),
+    ).toEqual({
+      kind: 'list',
+      items: [
+        { name: 'ブランド色', image },
+        { name: 'B', image: '/b.png' },
+      ],
+    });
+  });
+
+  test('空の配列も受け付ける', () => {
+    expect(validatePaletteInput([])).toEqual({ kind: 'list', items: [] });
+  });
+
+  test.each([
+    ['文字列', 'x'],
+    ['null', null],
+    ['オブジェクト', {}],
+    ['配列の要素が null', [null]],
+    ['name が文字列でない', [{ name: 1, image: '/a.png' }]],
+    ['image がない', [{ name: 'A' }]],
+    ['image が数値', [{ name: 'A', image: 1 }]],
+  ])('%s の場合は TypeError', (_, value) => {
+    expect(() => validatePaletteInput(value)).toThrow(TypeError);
+  });
+
+  test('name が空の場合は RangeError', () => {
+    expect(() => validatePaletteInput([{ name: '  ', image: '/a.png' }])).toThrow(RangeError);
+  });
+});
+
+describe('reconcileSelection()', () => {
+  test('選んでいたパレットが新しい一式にあれば、それを選ぶ', () => {
+    expect(reconcileSelection('b', ['a', 'b', 'c'])).toBe('b');
+  });
+
+  test('新しい一式にない場合は、先頭を選ぶ', () => {
+    expect(reconcileSelection('x', ['a', 'b'])).toBe('a');
+    expect(reconcileSelection(null, ['a', 'b'])).toBe('a');
+  });
+});
+
+describe('exceedsPaletteImageLimit()', () => {
+  test.each([
+    [2048, 2048, false],
+    [2049, 1, true],
+    [1, 2049, true],
+  ])('%i × %i は上限を超える: %s', (w, h, expected) => {
+    expect(exceedsPaletteImageLimit(w, h)).toBe(expected);
+  });
+});
