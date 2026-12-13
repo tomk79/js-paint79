@@ -82,6 +82,11 @@ export class PaletteEditDialog {
   #loadingImage = false;
   /** 保存・標準に戻す等の処理中 */
   #busy = false;
+  /**
+   * 保存の処理中。保存は押した時点の名前と画像で行うため、その後の変更が閉じたときに
+   * 黙って失われないよう、名前の欄と編集エリアを操作できなくする
+   */
+  #saving = false;
   /** 開くたびに増やす(閉じた後に終わった非同期の処理を無視するため) */
   #session = 0;
   #unlistenNested: (() => void) | null = null;
@@ -194,6 +199,7 @@ export class PaletteEditDialog {
     this.#imageChanged = false;
     this.#pristineStandard = false;
     this.#busy = false;
+    this.#saving = false;
     this.#limitError = null;
     this.#imageError = false;
     this.#renderError();
@@ -366,6 +372,7 @@ export class PaletteEditDialog {
       return;
     }
     this.#busy = true;
+    this.#saving = true;
     this.#render();
     try {
       // 画像を変えていない場合は、元のデータを保つ(undefined)。標準に戻しただけの標準パレットは
@@ -395,6 +402,7 @@ export class PaletteEditDialog {
     } finally {
       if (session === this.#session) {
         this.#busy = false;
+        this.#saving = false;
         this.#render();
       }
     }
@@ -462,6 +470,8 @@ export class PaletteEditDialog {
   }
 
   #render(): void {
+    this.#name.disabled = !!this.#target?.standard || this.#saving;
+    this.#stage.inert = this.#saving;
     const editable = this.ctx.store.editable && !this.#busy;
     this.#save.disabled = !editable || this.#imageError;
     this.#delete.disabled = !editable;

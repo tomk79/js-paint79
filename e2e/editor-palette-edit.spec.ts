@@ -705,6 +705,32 @@ test.describe('一式の差し替えと編集画面', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('保存の処理中は、名前の欄と編集エリアを操作できない', async ({ page }) => {
+    let release: () => void = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    await page.route('**/slow.png', async (route) => {
+      await released;
+      await route.fulfill({ status: 404 });
+    });
+    await setRedBlue(page);
+    const dialog = await openEdit(page, '赤青');
+    const name = dialog.getByRole('textbox', { name: 'パレット名' });
+    await name.fill('変更');
+    // 保存を押した直後に一式の読み込みを始め、保存が読み込みの終わりを待つようにする
+    await page.evaluate(() => {
+      const outer = document.querySelector('paint79-editor')!.shadowRoot!;
+      outer.querySelector<HTMLButtonElement>('.palette-dialog-buttons .primary')!.click();
+      window.__pending = window.editor.setPalettes([{ name: '遅い', image: '/slow.png' }]);
+    });
+    await expect(name).toBeDisabled();
+    const pen = dialog.getByRole('button', { name: 'ペン' });
+    await expect(pen.click({ trial: true, timeout: 500 })).rejects.toThrow();
+    release();
+    await page.evaluate(() => window.__pending);
+    // 編集中のパレットは新しい一式にないため、閉じる
+    await expect(dialog).toBeHidden();
+  });
+
   test('保存が読み込みの終わりを待っている間にキャンセルした場合は、保存しない', async ({
     page,
   }) => {
