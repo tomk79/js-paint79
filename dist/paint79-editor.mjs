@@ -2112,7 +2112,9 @@ var ce = class {
 		]) n(this.#n, e, (e) => {
 			this.#S?.id === e.pointerId && (this.#S = null);
 		});
-		n(this.#t, "keydown", (e) => this.#M(e)), n(this.#t, "keyup", (e) => {
+		n(this.#n, "pointermove", (e) => {
+			this.#S?.id === e.pointerId && e.pointerType === "mouse" && e.buttons === 0 && (this.#S = null);
+		}), n(this.#t, "keydown", (e) => this.#M(e)), n(this.#t, "keyup", (e) => {
 			e.key === " " && this.#P(!1);
 		}), n(this.#n, "focusout", () => this.#P(!1));
 		let r = this.#e.ownerDocument.defaultView;

@@ -378,6 +378,13 @@ export default class Paint79Editor {
         if (this.#stroke?.id === e.pointerId) this.#stroke = null;
       });
     }
+    // ボタンがすべて離されているマウスの移動は、Paint79 が pointerup の取りこぼしとして操作を終える
+    // (docs/specs/api.md)。スポイトの操作は strokeend を発生させないため、エディタも同じ規則で終える
+    listen(this.#area, 'pointermove', (e) => {
+      if (this.#stroke?.id === e.pointerId && e.pointerType === 'mouse' && e.buttons === 0) {
+        this.#stroke = null;
+      }
+    });
     listen(this.#root, 'keydown', (e) => this.#onKeyDown(e));
     listen(this.#root, 'keyup', (e) => {
       if (e.key === ' ') this.#setHand(false);

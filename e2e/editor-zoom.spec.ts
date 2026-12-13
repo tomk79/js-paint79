@@ -771,6 +771,17 @@ test.describe('スポイトの操作中', () => {
     expect(await view(page)).toEqual(v0);
   });
 
+  test('マウスの pointerup を取りこぼしても、ボタンを離した移動で操作を終え、拡大・縮小できる', async ({
+    page,
+  }) => {
+    const v0 = await view(page);
+    await areaDown(page, v0.areaW / 2, v0.areaH / 2);
+    // pointerup が届かず、ボタンがすべて離されたマウスの移動を受けた
+    await sendPointer(page, 'pointermove', [10, 10], { buttons: 0 });
+    await wheel(page, v0.areaW / 2, v0.areaH / 2, { deltaY: -200, ctrlKey: true });
+    expect((await view(page)).scale).toBeGreaterThan(1);
+  });
+
   test('キャンバスの外の余白を押した場合は、操作中として扱わない', async ({ page }) => {
     const v0 = await view(page);
     expect(v0.x).toBeGreaterThan(10);
