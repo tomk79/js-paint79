@@ -75,10 +75,26 @@
       const localeSelect = document.getElementById('locale');
       for (const l of LOCALES) localeSelect.append(new Option(l, l));
 
+      // パレットの一式は、palettechange で受け取った Blob をそのまま保存し、次回そのまま渡す。
+      // このデモでは localStorage に、一式の JSON の文字列として保存する
+      const PALETTES_KEY = 'paint79-demo-palettes';
+      const savedPalettes = localStorage.getItem(PALETTES_KEY);
+
       const editor = new Paint79Editor(document.getElementById('editor-area'), {
         width: 800,
         height: 600,
         palmRejection: true,
+        ...(savedPalettes
+          ? { palettes: new Blob([savedPalettes], { type: 'application/json' }) }
+          : {}),
+      });
+      editor.on('palettechange', async (e) => {
+        try {
+          localStorage.setItem(PALETTES_KEY, await e.palettes.text());
+        } catch (err) {
+          // 容量の上限を超えた場合など。デモでは保存をあきらめる
+          console.warn('パレットを保存できませんでした', err);
+        }
       });
       const paint79 = editor.getPaint79();
       window.editor = editor;
