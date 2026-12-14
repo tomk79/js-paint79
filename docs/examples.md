@@ -101,3 +101,16 @@
 </script>
 ```
 
+## 透明部分を市松模様で表示する
+
+背景色を `null`(透明)にすると、何も描かれていない部分は、canvas の後ろにある要素がそのまま見えます。`Paint79` は透明部分を示す模様を描きません。画像編集ソフトのように市松模様で示したい場合は、`getCanvas()` で得た canvas 要素に CSS の背景を指定します。CSS の背景は canvas の描画内容の下に表示されるため、`exportPNG()` 等で書き出す画像やスポイトで読み取る色には影響しません。
+
+```js
+const paint79 = new Paint79(document.getElementById('paint-area'), { background: null });
+
+// 1 辺 8px の白と灰色の市松模様
+paint79.getCanvas().style.background =
+  'repeating-conic-gradient(#cccccc 0 25%, #ffffff 0 50%) 0 0 / 16px 16px';
+```
+
+[Paint79Editor](specs/editor.md#描画エリア) は、同じような市松模様を標準で表示します。
