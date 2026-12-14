@@ -12,6 +12,8 @@ export interface ToolbarContext {
     zoom: (action: ZoomAction) => void;
     /** 画像サイズのダイアログを開く。trigger はダイアログを開いた項目(閉じたときのフォーカスは、開く前にフォーカスがあった要素に戻す) */
     openImageSize: (trigger: HTMLElement) => void;
+    /** 色を #rrggbb にする(表示用) */
+    hex: (color: string) => string;
 }
 /** 表示倍率の表示に使う値 */
 export interface ZoomState {
@@ -33,6 +35,8 @@ export declare class Toolbar {
     readonly moreMenu: HTMLDivElement;
     /** 標準レイアウトの表示倍率のポップオーバー */
     readonly zoomPopover: HTMLDivElement;
+    /** 描画色。押すとパレットのポップオーバーを開く(開閉はエディタが行う) */
+    readonly colorButton: HTMLButtonElement;
     constructor(ctx: ToolbarContext);
     applyLocale(): void;
     /** ツール・描画色・線の太さの表示を、Paint79 の状態に合わせる */

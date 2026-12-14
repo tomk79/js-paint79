@@ -47,24 +47,34 @@ export = { layers, size, hasData };
 // Paint79Editor(@tomk79/paint79/editor)を ESM で使うコード
 const EDITOR_ESM_SOURCE = `
 import type Paint79 from '@tomk79/paint79';
-import Paint79Editor, { type ColorScheme, type Paint79EditorOptions } from '@tomk79/paint79/editor';
+import Paint79Editor, {
+  type ColorScheme,
+  type Paint79EditorEventMap,
+  type Paint79EditorOptions,
+  type PaletteInput,
+} from '@tomk79/paint79/editor';
 const scheme: ColorScheme = 'dark';
-const options: Paint79EditorOptions = { width: 100, colorScheme: scheme, locale: 'en' };
+const palettes: PaletteInput[] = [{ name: 'brand', image: 'palette.png' }];
+const options: Paint79EditorOptions = { width: 100, colorScheme: scheme, locale: 'en', palettes };
 const editor: Paint79Editor = new Paint79Editor(document.body, options);
+editor.on('palettechange', (event: Paint79EditorEventMap['palettechange']) => event.palettes.size);
+const loaded: Promise<void> = editor.setPalettes(new Blob());
 const paint79: Paint79 = editor.getPaint79();
 paint79.setColor('#ff0000');
 editor.setLocale('ja');
 // @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる
 editor.setColorScheme('system');
-export { paint79 };
+export { paint79, loaded };
 `;
 
 // Paint79Editor を CommonJS で使うコード
 const EDITOR_CJS_SOURCE = `
 import Paint79 = require('@tomk79/paint79');
 import Paint79Editor = require('@tomk79/paint79/editor');
-const options: Paint79Editor.Paint79EditorOptions = { width: 100, colorScheme: 'light' };
+const palettes: Paint79Editor.PaletteInput[] = [{ name: 'brand', image: new Blob() }];
+const options: Paint79Editor.Paint79EditorOptions = { width: 100, colorScheme: 'light', palettes };
 const editor: Paint79Editor = new Paint79Editor(document.body, options);
+editor.on('palettechange', (event: Paint79Editor.Paint79EditorEventMap['palettechange']) => event.palettes.size);
 const paint79: Paint79 = editor.getPaint79();
 paint79.setColor('#ff0000');
 // @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる

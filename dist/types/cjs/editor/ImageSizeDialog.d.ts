@@ -7,6 +7,8 @@ export interface ImageSizeDialogContext {
     /** エディタの destroy() で中断され、登録したイベントリスナーを解除する */
     signal: AbortSignal;
     t: (key: MessageKey, params?: Record<string, string>) => string;
+    /** パレットの編集画面の編集エリアか(画像サイズをパレット画像の上限までにする) */
+    nested: boolean;
 }
 export declare class ImageSizeDialog {
     #private;

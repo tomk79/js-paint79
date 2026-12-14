@@ -5,3 +5,5 @@ test-results/
 playwright-report/
 package-lock.json
 *.md
+# 互換性テスト用のフィクスチャは、書き出したままの内容を保つ(整形しない)
+test/fixtures/

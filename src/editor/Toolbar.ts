@@ -1,13 +1,7 @@
 // ツールバー(DOM 依存)。仕様: docs/specs/editor.md の「ツールバー」
 import type Paint79 from '../index.js';
 import { find, h, icon, ICONS, listen } from './dom.js';
-import {
-  displayLineWidth,
-  hexColor,
-  LINE_WIDTH_MAX,
-  LINE_WIDTH_MIN,
-  nextToolbarIndex,
-} from './logic.js';
+import { displayLineWidth, LINE_WIDTH_MAX, LINE_WIDTH_MIN, nextToolbarIndex } from './logic.js';
 import type { MessageKey } from './messages.js';
 import type { PopupController } from './popup.js';
 
@@ -23,6 +17,8 @@ export interface ToolbarContext {
   zoom: (action: ZoomAction) => void;
   /** 画像サイズのダイアログを開く。trigger はダイアログを開いた項目(閉じたときのフォーカスは、開く前にフォーカスがあった要素に戻す) */
   openImageSize: (trigger: HTMLElement) => void;
+  /** 色を #rrggbb にする(表示用) */
+  hex: (color: string) => string;
 }
 
 /** 表示倍率の表示に使う値 */
@@ -64,22 +60,15 @@ export class Toolbar {
   readonly #pen: HTMLButtonElement;
   readonly #eraser: HTMLButtonElement;
   readonly #eyedropper: HTMLButtonElement;
-  readonly #color: HTMLInputElement;
+  /** 描画色。押すとパレットのポップオーバーを開く(開閉はエディタが行う) */
+  readonly colorButton: HTMLButtonElement;
+  readonly #swatch: HTMLSpanElement;
   readonly #widthButton: HTMLButtonElement;
   readonly #widthValue: HTMLSpanElement;
   readonly #widthSlider: HTMLInputElement;
   readonly #widthOutput: HTMLOutputElement;
   readonly #undo: HTMLButtonElement;
   readonly #redo: HTMLButtonElement;
-  /** 色を #rrggbb にするために、ブラウザに CSS カラーを正規化させる */
-  readonly #probe = Toolbar.#createProbe();
-
-  static #createProbe(): CanvasRenderingContext2D | null {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    return canvas.getContext('2d', { willReadFrequently: true });
-  }
 
   constructor(private readonly ctx: ToolbarContext) {
     // Paint79 は、この部品を作った後に作られるため、操作のたびに参照する
@@ -95,7 +84,17 @@ export class Toolbar {
     this.#pen = iconButton('pen', ICONS.pen);
     this.#eraser = iconButton('eraser', ICONS.eraser);
     this.#eyedropper = iconButton('eyedropper', ICONS.eyedropper);
-    this.#color = h('input', { type: 'color' });
+    this.#swatch = h('span', { class: 'swatch', 'aria-hidden': 'true' });
+    this.colorButton = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn icon-only color',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      [this.#swatch],
+    );
     this.#widthValue = h('span', { class: 'width-value' });
     this.#widthButton = h(
       'button',
@@ -186,8 +185,7 @@ export class Toolbar {
       this.#pen,
       this.#eraser,
       this.#eyedropper,
-      // 44 x 44 の範囲全体を押せるよう、ラベルで包む
-      h('label', { class: 'color' }, [this.#color]),
+      this.colorButton,
       this.#widthButton,
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.#undo,
@@ -218,7 +216,6 @@ export class Toolbar {
     on(this.#pen, 'click', () => p().setTool('pen'));
     on(this.#eraser, 'click', () => p().setTool('eraser'));
     on(this.#eyedropper, 'click', () => p().setTool('eyedropper'));
-    on(this.#color, 'input', () => p().setColor(this.#color.value));
     on(this.#widthButton, 'click', () =>
       ctx.popups.toggle(this.widthPopover, this.#widthButton, { focus: this.#widthSlider }),
     );
@@ -273,7 +270,7 @@ export class Toolbar {
     label(this.#pen, 'pen');
     label(this.#eraser, 'eraser');
     label(this.#eyedropper, 'eyedropper');
-    label(this.#color, 'color');
+    label(this.colorButton, 'color');
     label(this.#widthButton, 'lineWidth');
     label(this.#undo, 'undo');
     label(this.#redo, 'redo');
@@ -305,7 +302,7 @@ export class Toolbar {
     this.#pen.setAttribute('aria-pressed', String(tool === 'pen'));
     this.#eraser.setAttribute('aria-pressed', String(tool === 'eraser'));
     this.#eyedropper.setAttribute('aria-pressed', String(tool === 'eyedropper'));
-    this.#color.value = this.#hex(p.getColor());
+    this.#swatch.style.background = this.ctx.hex(p.getColor());
     const width = String(displayLineWidth(p.getLineWidth()));
     this.#widthValue.textContent = width;
     this.#widthOutput.textContent = width;
@@ -384,25 +381,5 @@ export class Toolbar {
     e.preventDefault();
     this.#rove(items[next]!);
     items[next]!.focus();
-  }
-
-  #hex(color: string): string {
-    const probe = this.#probe;
-    if (!probe) return '#000000';
-    probe.fillStyle = '#000000';
-    probe.fillStyle = color;
-    const normalized = String(probe.fillStyle);
-    if (/^(#|rgba?\()/i.test(normalized)) return hexColor(normalized);
-    // ブラウザによっては、広色域や他の色空間の色(color(display-p3 …)、oklch() 等)を指定した形式のまま
-    // 直列化する。その場合は、sRGB のキャンバスに塗って、変換された画素の値を読む。
-    // 透明な色は塗っても色が残らないため、相対カラー構文で透明度を 1 にしてから塗る
-    // (相対カラー構文に対応しないブラウザでは代入が無視されるため、元の色のまま塗る)
-    probe.fillStyle = '#000000';
-    probe.fillStyle = `color(from ${color} srgb r g b / 1)`;
-    if (String(probe.fillStyle) === '#000000') probe.fillStyle = normalized;
-    probe.clearRect(0, 0, 1, 1);
-    probe.fillRect(0, 0, 1, 1);
-    const [r = 0, g = 0, b = 0, a = 0] = probe.getImageData(0, 0, 1, 1).data;
-    return a === 0 ? '#000000' : hexColor(`rgb(${r}, ${g}, ${b})`);
   }
 }

@@ -64,6 +64,43 @@ const SPEC: Record<MessageKey, [string, string]> = {
   'anchor.bottom-right': ['右下', 'Bottom right'],
   invalidSize: ['1 以上の整数を入力してください', 'Enter a whole number of 1 or more'],
   sizeTooLarge: ['画像が大きすぎるため、変更できません', 'The image is too large to resize'],
+  palette: ['パレット', 'Palette'],
+  standardPalette: ['標準', 'Standard'],
+  currentColor: ['現在の色', 'Current color'],
+  colorCode: ['カラーコード', 'Color code'],
+  invalidColorCode: ['#rrggbb の形式で入力してください', 'Enter a color code such as #rrggbb'],
+  editPalette: ['編集', 'Edit'],
+  newPalette: ['新しいパレット', 'New palette'],
+  paletteCopyName: ['{name} のコピー', 'Copy of {name}'],
+  editPaletteHeading: ['パレットを編集', 'Edit palette'],
+  paletteName: ['パレット名', 'Palette name'],
+  resetPalette: ['標準に戻す', 'Reset to standard'],
+  delete: ['削除', 'Delete'],
+  save: ['保存', 'Save'],
+  loading: ['読み込み中', 'Loading'],
+  paletteImageError: ['このパレットを読み込めません', 'This palette could not be loaded'],
+  paletteSetError: ['パレットを読み込めません', 'The palettes could not be loaded'],
+  confirmDiscard: ['変更を破棄しますか？', 'Discard your changes?'],
+  discard: ['破棄', 'Discard'],
+  keepEditing: ['編集を続ける', 'Keep editing'],
+  confirmDeletePalette: ['「{name}」を削除しますか？', 'Delete "{name}"?'],
+  confirmResetPalette: [
+    '標準パレットに戻しますか？ 元に戻す履歴も消えます。',
+    'Reset to the standard palette? The undo history will also be cleared.',
+  ],
+  paletteLimit: ['パレットは {max} 個までです', 'You can have up to {max} palettes'],
+  paletteSetTooLarge: [
+    'パレットが大きすぎるため保存できません',
+    'The palettes are too large to save',
+  ],
+  paletteImageNotEditable: [
+    'このパレットの画像を編集できません',
+    'This palette image cannot be edited',
+  ],
+  paletteImageTooLarge: [
+    'パレットの画像は幅・高さとも {max} ピクセルまでです',
+    'Palette images can be up to {max} pixels wide and high',
+  ],
 };
 
 describe('UI の文言', () => {
@@ -84,6 +121,10 @@ describe('UI の文言', () => {
     expect(message(locale, 'zoomLevel')).toContain('{value}');
     expect(message(locale, 'currentSize')).toContain('{width}');
     expect(message(locale, 'currentSize')).toContain('{height}');
+    expect(message(locale, 'paletteCopyName')).toContain('{name}');
+    expect(message(locale, 'confirmDeletePalette')).toContain('{name}');
+    expect(message(locale, 'paletteLimit')).toContain('{max}');
+    expect(message(locale, 'paletteImageTooLarge')).toContain('{max}');
   });
 
   test('{name} を置き換える', () => {
