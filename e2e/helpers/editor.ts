@@ -53,26 +53,50 @@ export async function resizeContainer(page: Page, size: Size): Promise<void> {
 }
 
 /**
- * 画面に表示されている、ページの座標 (x, y)(CSS ピクセル)の色を返す。
+ * 画面に表示されている色を返す。ページの座標 (left, top)(CSS ピクセル)を基準に、
+ * points の各オフセット (dx, dy) の位置の色を、同じ順に返す。
  * canvas の画素ではなく、CSS の背景等を含めて実際に表示されている色を調べるために使う。
- * テストのデバイスは deviceScaleFactor が 1 のため、1 CSS ピクセルを 1 画素として撮影する
+ * 点ごとに撮影すると遅いため、すべての点を含む範囲を 1 回だけ撮影する。
+ * スクリーンショットはデバイスピクセルで撮影される(Desktop Safari は deviceScaleFactor が 2)ため、
+ * 撮影した画像と撮影範囲の大きさの比で、CSS ピクセルの座標を画像の座標に換算する
  */
-export async function screenPixel(page: Page, x: number, y: number): Promise<RGBA> {
+export async function screenColors(
+  page: Page,
+  left: number,
+  top: number,
+  points: readonly (readonly [number, number])[],
+): Promise<RGBA[]> {
+  const x0 = Math.floor(left);
+  const y0 = Math.floor(top);
+  const pos = points.map(([dx, dy]) => [Math.floor(left + dx) - x0, Math.floor(top + dy) - y0]);
+  const width = Math.max(...pos.map(([x]) => x!)) + 1;
   const png = await page.screenshot({
-    clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 },
+    clip: { x: x0, y: y0, width, height: Math.max(...pos.map(([, y]) => y!)) + 1 },
   });
-  return page.evaluate(async (base64) => {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), {
-      premultiplyAlpha: 'none',
-      colorSpaceConversion: 'none',
-    });
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(bitmap, 0, 0);
-    const d = ctx.getImageData(0, 0, 1, 1).data;
-    return [d[0], d[1], d[2], d[3]] as RGBA;
-  }, png.toString('base64'));
+  return page.evaluate(
+    async ({ base64, pos, width }) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), {
+        premultiplyAlpha: 'none',
+        colorSpaceConversion: 'none',
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      const scale = bitmap.width / width;
+      return pos.map(([x, y]) => {
+        // CSS ピクセルに対応する画素のうち、中央のものを読む
+        const d = ctx.getImageData(
+          Math.floor((x! + 0.5) * scale),
+          Math.floor((y! + 0.5) * scale),
+          1,
+          1,
+        ).data;
+        return [d[0], d[1], d[2], d[3]] as RGBA;
+      });
+    },
+    { base64: png.toString('base64'), pos, width },
+  );
 }
