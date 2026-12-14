@@ -25,6 +25,9 @@ export const CSS = `
   --hover: rgba(0, 0, 0, 0.06);
   --area: #e2e2e7;
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  /* 透明部分の市松模様の色。--checker-a が左上のマス */
+  --checker-a: #ffffff;
+  --checker-b: #cccccc;
   color-scheme: light;
   container-type: size;
   position: relative;
@@ -52,6 +55,8 @@ export const CSS = `
   --hover: rgba(255, 255, 255, 0.08);
   --area: #141518;
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --checker-a: #555555;
+  --checker-b: #3d3d3d;
   color-scheme: dark;
 }
 
@@ -69,6 +74,8 @@ export const CSS = `
     --hover: rgba(255, 255, 255, 0.08);
     --area: #141518;
     --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    --checker-a: #555555;
+    --checker-b: #3d3d3d;
     color-scheme: dark;
   }
 }
@@ -269,6 +276,12 @@ select {
   top: 0;
   left: 0;
   transform-origin: 0 0;
+  /* 透明部分を余白と区別するための市松模様。canvas に描かず、canvas の後ろに CSS で敷くことで、
+     完成イメージ・書き出す画像・スポイトで読み取る色に含まれないようにする。
+     .stage は scale() で拡縮されるため、大きさを表示倍率(--zoom)で割り、画面上のマスの大きさを
+     表示倍率によらず一定にする(拡大したときにマスが大きくなりすぎないようにするため) */
+  background: repeating-conic-gradient(var(--checker-b) 0 25%, var(--checker-a) 0 50%) 0 0 /
+    calc(16px / var(--zoom, 1)) calc(16px / var(--zoom, 1));
   /* 枠線は、表示倍率(--zoom。scale() で拡縮される)によらず 1 CSS ピクセルにする */
   box-shadow: 0 0 0 calc(1px / var(--zoom, 1)) var(--border);
   /* キャンバスの内容は、右から左の言語でも反転しない */

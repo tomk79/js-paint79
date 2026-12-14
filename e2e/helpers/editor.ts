@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test';
 import type Paint79EditorClass from '../../src/editor';
 import type { Paint79EditorOptions } from '../../src/editor';
+import type { RGBA } from './paint';
 
 declare global {
   interface Window {
@@ -49,4 +50,29 @@ export async function resizeContainer(page: Page, size: Size): Promise<void> {
     el.style.width = `${size.width}px`;
     el.style.height = `${size.height}px`;
   }, size);
+}
+
+/**
+ * 画面に表示されている、ページの座標 (x, y)(CSS ピクセル)の色を返す。
+ * canvas の画素ではなく、CSS の背景等を含めて実際に表示されている色を調べるために使う。
+ * テストのデバイスは deviceScaleFactor が 1 のため、1 CSS ピクセルを 1 画素として撮影する
+ */
+export async function screenPixel(page: Page, x: number, y: number): Promise<RGBA> {
+  const png = await page.screenshot({
+    clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 },
+  });
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), {
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3]] as RGBA;
+  }, png.toString('base64'));
 }
