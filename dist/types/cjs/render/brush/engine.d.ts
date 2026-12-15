@@ -9,6 +9,12 @@ export interface BrushEngine {
     end(up: RawSample | null): void;
     /** このストロークで変更した範囲。何も描いていなければ null */
     dirtyRect(): PixelRect | null;
+    /** ポインターを離した後、乾くまでの間か(水彩) */
+    isDrying?(): boolean;
+    /** 時刻 now(requestAnimationFrame の時刻)までの乾燥を進めて、レイヤーに描く */
+    advance?(now: number): void;
+    /** 残りの乾燥を一気に行って乾かし、レイヤーに描く */
+    dryAll?(): void;
 }
 /**
  * レイヤーの rect の範囲を、ストローク開始前の内容(backup)に戻してから、

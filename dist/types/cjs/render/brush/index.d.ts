@@ -11,6 +11,8 @@ export interface BrushContext {
     lineWidth: number;
     /** ストロークの開始時点の設定 */
     settings: BrushSettingsMap;
+    /** ペンの入力か */
+    pen: boolean;
 }
 /** ブラシのツールであればそのエンジンを、ペン・消しゴムであれば null を返す */
 export declare function createBrushEngine(tool: Tool, ctx: BrushContext): BrushEngine | null;

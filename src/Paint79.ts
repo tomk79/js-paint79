@@ -320,6 +320,8 @@ export default class Paint79 {
   #penDetected = false;
   #stroke: Stroke | null = null;
   #pick: PickOperation | null = null;
+  /** 乾燥中のストローク(水彩)。frame は requestAnimationFrame の ID */
+  #drying: { stroke: Stroke; frame: number } | null = null;
   #historyState = { canUndo: false, canRedo: false };
   /** ブラシごとの設定(docs/specs/brushes.md の「ブラシの設定」) */
   #brushes: BrushSettingsMap;
@@ -460,6 +462,7 @@ export default class Paint79 {
 
   addLayer(options?: AddLayerOptions): string {
     this.#alive();
+    this.#settleDrying();
     const props = validateLayerProps(options);
     const count = this.#layers.layers.length;
     const index =
@@ -475,6 +478,7 @@ export default class Paint79 {
 
   removeLayer(layerId: string): boolean {
     this.#alive();
+    this.#settleDrying();
     this.#layers.require(layerId);
     if (this.#layers.layers.length <= 1) return false;
     this.#cancelStrokeOn(this.#layers.require(layerId));
@@ -490,6 +494,7 @@ export default class Paint79 {
 
   duplicateLayer(layerId: string): string {
     this.#alive();
+    this.#settleDrying();
     const src = this.#layers.require(layerId);
     this.#cancelStrokeOn(src);
     const before = this.#structure();
@@ -504,6 +509,7 @@ export default class Paint79 {
 
   moveLayer(layerId: string, index: number): void {
     this.#alive();
+    this.#settleDrying();
     this.#layers.require(layerId);
     validateIndex(index, this.#layers.layers.length - 1);
     if (this.#layers.indexOf(layerId) === index) return;
@@ -514,6 +520,7 @@ export default class Paint79 {
 
   mergeDown(layerId: string): boolean {
     this.#alive();
+    this.#settleDrying();
     const upper = this.#layers.require(layerId);
     const index = this.#layers.indexOf(layerId);
     if (index === 0) return false;
@@ -543,6 +550,7 @@ export default class Paint79 {
 
   setLayerProperties(layerId: string, props: LayerPropsInput): void {
     this.#alive();
+    this.#settleDrying();
     const layer = this.#layers.require(layerId);
     const changes = validateLayerProps(props);
     const keys = (Object.keys(changes) as (keyof LayerProps)[]).filter(
@@ -569,6 +577,7 @@ export default class Paint79 {
 
   clearLayer(layerId?: string): void {
     this.#alive();
+    this.#settleDrying();
     const layer = layerId === undefined ? this.#layers.active : this.#layers.require(layerId);
     this.#cancelStrokeOn(layer);
     const before = cloneSurface(layer.surface);
@@ -584,12 +593,14 @@ export default class Paint79 {
 
   undo(): boolean {
     this.#alive();
+    this.#settleDrying();
     this.#cancelStroke();
     return this.#history.undo();
   }
 
   redo(): boolean {
     this.#alive();
+    this.#settleDrying();
     this.#cancelStroke();
     return this.#history.redo();
   }
@@ -606,6 +617,7 @@ export default class Paint79 {
 
   clearHistory(): void {
     this.#alive();
+    this.#settleDrying();
     this.#history.clear();
   }
 
@@ -613,6 +625,7 @@ export default class Paint79 {
 
   clear(): void {
     this.#alive();
+    this.#settleDrying();
     this.#cancelStroke();
     const layers = [...this.#layers.layers];
     const before = layers.map((l) => cloneSurface(l.surface));
@@ -626,6 +639,7 @@ export default class Paint79 {
 
   resize(width: number, height: number, options?: ResizeOptions): void {
     this.#alive();
+    this.#settleDrying();
     validatePixelSize(width, 'width');
     validatePixelSize(height, 'height');
     const resolved = normalizeResizeOptions(options);
@@ -667,6 +681,7 @@ export default class Paint79 {
 
   setBackground(color: string | null): void {
     this.#alive();
+    this.#settleDrying();
     const next = validateBackground(color);
     if (next !== null) assertCssColor(next, 'background');
     const prev = this.#opts.background;
@@ -703,6 +718,7 @@ export default class Paint79 {
 
   async exportPNG(options?: ExportPNGOptions): Promise<Blob> {
     this.#alive();
+    this.#settleDrying();
     const embedData =
       options?.embedData === undefined ? true : validateBoolean(options.embedData, 'embedData');
     // 書き出す内容は、呼び出した時点で確定させる。canvas.toBlob() は呼び出した時点の画像を複製するので、
@@ -735,6 +751,7 @@ export default class Paint79 {
 
   async exportPSD(): Promise<Blob> {
     this.#alive();
+    this.#settleDrying();
     const { width, height } = this.#opts;
     // 画素を読み出す前に確かめ、書き出せない大きさのときに無駄なメモリを確保しない
     assertPsdSize(width, height);
@@ -773,6 +790,7 @@ export default class Paint79 {
 
   async open(source: ImageSource, options?: OpenOptions): Promise<OpenResult> {
     this.#alive();
+    this.#settleDrying();
     const ignoreMismatch =
       options?.ignoreMismatch === undefined
         ? false
@@ -788,6 +806,7 @@ export default class Paint79 {
       const surfaces = await this.#prepareLayers(data, size);
       if (surfaces) {
         this.#alive();
+        this.#settleDrying();
         this.#cancelStroke();
         // 保存時のピクセルサイズのまま読み込む(ヘッダーの pixelRatio が 1 でない過去のファイルも拡大・縮小しない)
         this.#opts.width = size.width;
@@ -812,6 +831,7 @@ export default class Paint79 {
     const { width, height } = bitmap;
     const surface = surfaceFrom(bitmap, width, height, false);
     bitmap.close();
+    this.#settleDrying();
     this.#cancelStroke();
     this.#opts.width = width;
     this.#opts.height = height;
@@ -823,19 +843,24 @@ export default class Paint79 {
 
   toDataURL(type?: string, quality?: number): string {
     this.#alive();
+    this.#settleDrying();
     return this.#committedComposite(this.#committedLayers()).toDataURL(type, quality);
   }
 
   async toBlob(type?: string, quality?: number): Promise<Blob> {
     this.#alive();
+    this.#settleDrying();
     return canvasToBlob(this.#committedComposite(this.#committedLayers()), type, quality);
   }
 
   async loadImage(source: LoadImageSource, options?: LoadImageOptions): Promise<string> {
     this.#alive();
+    this.#settleDrying();
     const target = options?.layerId === undefined ? null : this.#layers.require(options.layerId).id;
     const image = await toDrawable(source);
     this.#alive();
+    // 読み込みを待つ間に描いた水彩のストロークを、先に乾かす
+    this.#settleDrying();
     // canvas の汚染は元に戻せず、以後保存できなくなるため、汚染する画像は描画しない
     if (taintsCanvas(image)) {
       throw new Error(
@@ -891,6 +916,9 @@ export default class Paint79 {
 
   destroy(): void {
     this.#alive();
+    // 乾燥中のストロークは、乾かさずに中止する(change は発生させない)
+    if (this.#drying) cancelAnimationFrame(this.#drying.frame);
+    this.#drying = null;
     this.#stroke = null;
     this.#pick = null;
     this.#unbind.forEach((fn) => fn());
@@ -1087,6 +1115,7 @@ export default class Paint79 {
       }
       if (decoded) {
         const surfaces = decoded.layers.map((l) => rasterSurface(width, height, l));
+        this.#settleDrying();
         this.#cancelStroke();
         this.#opts.width = width;
         this.#opts.height = height;
@@ -1194,6 +1223,7 @@ export default class Paint79 {
       return;
     }
     e.preventDefault();
+    this.#settleDrying();
     if (decision === 'replace') {
       if (!this.#cancelStroke()) this.#cancelPick();
     }
@@ -1277,6 +1307,7 @@ export default class Paint79 {
       color: this.#opts.color,
       lineWidth: this.#opts.lineWidth,
       settings: this.#brushes,
+      pen: stroke.pointerType === 'pen',
     });
     const p = this.#pointOf(e, stroke);
     this.#stroke = stroke;
@@ -1400,7 +1431,20 @@ export default class Paint79 {
     }
     this.#stroke = null;
     this.#render();
+    if (stroke.engine?.isDrying?.()) {
+      // 乾くまでは履歴に記録しない(docs/specs/brushes.md の「乾燥」)。strokeend のリスナーが
+      // 書き出し等を行った場合に乾かせるよう、乾燥中の状態にしてからイベントを発生させる
+      this.#drying = { stroke, frame: requestAnimationFrame((t) => this.#dryFrame(t)) };
+      this.#emit('strokeend', { pointerType: stroke.pointerType, layerId: stroke.layer.id });
+      return;
+    }
+    this.#recordStroke(stroke);
+    this.#emit('strokeend', { pointerType: stroke.pointerType, layerId: stroke.layer.id });
+    this.#emit('change', {});
+  }
 
+  /** 確定したストロークを履歴に記録する */
+  #recordStroke(stroke: Stroke): void {
     const { layer, backup } = stroke;
     const rect = stroke.engine
       ? stroke.engine.dirtyRect()
@@ -1420,7 +1464,35 @@ export default class Paint79 {
         },
       });
     }
-    this.#emit('strokeend', { pointerType: stroke.pointerType, layerId: layer.id });
+  }
+
+  #dryFrame(now: number): void {
+    const drying = this.#drying;
+    if (!drying) return;
+    const engine = drying.stroke.engine!;
+    engine.advance?.(now);
+    this.#render();
+    if (engine.isDrying?.()) {
+      drying.frame = requestAnimationFrame((t) => this.#dryFrame(t));
+      return;
+    }
+    this.#drying = null;
+    this.#recordStroke(drying.stroke);
+    this.#emit('change', {});
+  }
+
+  /**
+   * 乾燥中のストロークがあれば、残りの計算を一気に行って乾かし、履歴に記録する。
+   * 乾燥中に、ストロークの開始・履歴に記録される操作・書き出し等を行う前に呼ぶ(docs/specs/brushes.md の「乾燥」)
+   */
+  #settleDrying(): void {
+    const drying = this.#drying;
+    if (!drying) return;
+    cancelAnimationFrame(drying.frame);
+    this.#drying = null;
+    drying.stroke.engine!.dryAll?.();
+    this.#render();
+    this.#recordStroke(drying.stroke);
     this.#emit('change', {});
   }
 
