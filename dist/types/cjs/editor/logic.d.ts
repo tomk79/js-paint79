@@ -1,3 +1,4 @@
+import type { MessageKey } from './messages.js';
 /**
  * レイヤーパネルで選べる合成モード(docs/specs/api.md で定義された 6 種類)。
  * ファイル形式の内部の定数に依存せず、公開されている型で値を制約する
@@ -66,7 +67,7 @@ export interface KeyInput {
     /** フォーカスがテキストの入力欄にあるか */
     inTextField: boolean;
 }
-export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'eyedropper' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
+export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'eyedropper' | 'drawingTool' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
 /** キー入力をショートカットの操作に対応付ける(docs/specs/editor.md の「ショートカット」) */
 export declare function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction | null;
 /** 押している間、ドラッグで表示位置を移動するキー(Space)か */
@@ -134,3 +135,26 @@ export interface PickStartInput {
  * 読み取り専用モードとアクティブレイヤーの状態は、スポイトの開始に影響しない
  */
 export declare function startsPick(c: PickStartInput): boolean;
+/** 描画ツール(Shift + B とコンパクトレイアウトの「描画ツール」で選ぶツール)。この順に切り替える */
+export declare const DRAWING_TOOLS: readonly ["pen", "pencil", "gpen", "watercolor"];
+export type DrawingTool = (typeof DRAWING_TOOLS)[number];
+export declare function isDrawingTool(tool: string): tool is DrawingTool;
+/** Shift + B で切り替える先。描画ツール以外からはペンにする */
+export declare function nextDrawingTool(tool: string): DrawingTool;
+export type BrushToolName = 'pencil' | 'gpen' | 'watercolor';
+export declare function isBrushTool(tool: string): tool is BrushToolName;
+/** スライダーの単位。percent は 0〜1 の値を 0〜100 の百分率で、pixels はピクセル数で表す */
+export type SliderUnit = 'percent' | 'pixels';
+export interface BrushField {
+    key: string;
+    label: MessageKey;
+    min: number;
+    max: number;
+    unit: SliderUnit;
+}
+export declare function brushFields(tool: BrushToolName): readonly BrushField[];
+/** 設定の値を表示するスライダーの値。範囲内で最も近い整数の刻みにする */
+export declare function sliderValue(value: number, unit: SliderUnit): number;
+/** スライダーで選んだ値 n を、setBrushSettings() に渡す値にする */
+export declare function settingValue(n: number, unit: SliderUnit): number;
+export declare function brushDefaults(tool: BrushToolName): Record<string, number>;

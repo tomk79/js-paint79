@@ -1,6 +1,7 @@
 // Paint79Editor の判断ロジック(DOM 非依存)
 // 仕様: docs/specs/editor.md
 import type { BlendMode } from '../index.js';
+import type { MessageKey } from './messages.js';
 
 /**
  * レイヤーパネルで選べる合成モード(docs/specs/api.md で定義された 6 種類)。
@@ -162,6 +163,7 @@ export type ShortcutAction =
   | 'pen'
   | 'eraser'
   | 'eyedropper'
+  | 'drawingTool'
   | 'escape'
   | 'zoomIn'
   | 'zoomOut'
@@ -223,7 +225,7 @@ export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction 
     if (letter !== 'z') return null;
     return input.shiftKey ? 'redo' : 'undo';
   }
-  if (input.shiftKey) return null;
+  if (input.shiftKey) return letter === 'b' ? 'drawingTool' : null;
   if (letter === 'b') return 'pen';
   if (letter === 'e') return 'eraser';
   if (letter === 'i') return 'eyedropper';
@@ -382,4 +384,117 @@ export function startsPick(c: PickStartInput): boolean {
     return c.palmRejection && c.activeType === 'touch' && c.pointerType === 'pen';
   }
   return true;
+}
+
+// ---- 描画ツールとブラシの設定(docs/specs/editor.md の「ブラシの設定」) ----
+
+/** 描画ツール(Shift + B とコンパクトレイアウトの「描画ツール」で選ぶツール)。この順に切り替える */
+export const DRAWING_TOOLS = ['pen', 'pencil', 'gpen', 'watercolor'] as const;
+export type DrawingTool = (typeof DRAWING_TOOLS)[number];
+
+export function isDrawingTool(tool: string): tool is DrawingTool {
+  return (DRAWING_TOOLS as readonly string[]).includes(tool);
+}
+
+/** Shift + B で切り替える先。描画ツール以外からはペンにする */
+export function nextDrawingTool(tool: string): DrawingTool {
+  const i = (DRAWING_TOOLS as readonly string[]).indexOf(tool);
+  return i < 0 ? 'pen' : DRAWING_TOOLS[(i + 1) % DRAWING_TOOLS.length]!;
+}
+
+export type BrushToolName = 'pencil' | 'gpen' | 'watercolor';
+
+export function isBrushTool(tool: string): tool is BrushToolName {
+  return tool === 'pencil' || tool === 'gpen' || tool === 'watercolor';
+}
+
+/** スライダーの単位。percent は 0〜1 の値を 0〜100 の百分率で、pixels はピクセル数で表す */
+export type SliderUnit = 'percent' | 'pixels';
+
+export interface BrushField {
+  key: string;
+  label: MessageKey;
+  min: number;
+  max: number;
+  unit: SliderUnit;
+}
+
+const percent = (key: string): BrushField => ({
+  key,
+  label: `brush.${key}` as MessageKey,
+  min: 0,
+  max: 100,
+  unit: 'percent',
+});
+const pixels = (key: string): BrushField => ({
+  key,
+  label: `brush.${key}` as MessageKey,
+  min: 0,
+  max: 200,
+  unit: 'pixels',
+});
+const COMMON_FIELDS = ['opacity', 'sizePressure', 'opacityPressure', 'smoothing'].map(percent);
+
+/** ブラシの設定のスライダー。docs/specs/brushes.md の「ブラシの設定」の表の順 */
+const BRUSH_FIELDS: Record<BrushToolName, BrushField[]> = {
+  pencil: [...COMMON_FIELDS, percent('grain'), percent('tilt')],
+  gpen: [...COMMON_FIELDS, pixels('taperStart'), pixels('taperEnd')],
+  watercolor: [
+    ...COMMON_FIELDS,
+    ...['water', 'mixing', 'edge', 'granulation', 'tilt'].map(percent),
+  ],
+};
+
+export function brushFields(tool: BrushToolName): readonly BrushField[] {
+  return BRUSH_FIELDS[tool];
+}
+
+/** 設定の値を表示するスライダーの値。範囲内で最も近い整数の刻みにする */
+export function sliderValue(value: number, unit: SliderUnit): number {
+  const n = Math.round(unit === 'percent' ? value * 100 : value);
+  return Math.min(unit === 'percent' ? 100 : 200, Math.max(0, n));
+}
+
+/** スライダーで選んだ値 n を、setBrushSettings() に渡す値にする */
+export function settingValue(n: number, unit: SliderUnit): number {
+  return unit === 'percent' ? n / 100 : n;
+}
+
+/**
+ * 「標準に戻す」で設定する値。docs/specs/brushes.md の「ブラシの設定」の既定値。
+ * editor/ は Paint79 の公開 API だけを使い、公開 API には既定値を取得する手段がないため、
+ * 仕様の値をここに持つ(ライブラリの既定値と同じであることは、ユニットテストで確かめる)
+ */
+const BRUSH_DEFAULTS: Record<BrushToolName, Record<string, number>> = {
+  pencil: {
+    opacity: 0.9,
+    sizePressure: 0.3,
+    opacityPressure: 0.6,
+    smoothing: 0.1,
+    grain: 0.85,
+    tilt: 0.8,
+  },
+  gpen: {
+    opacity: 1,
+    sizePressure: 1,
+    opacityPressure: 0,
+    smoothing: 0.3,
+    taperStart: 20,
+    taperEnd: 30,
+  },
+  watercolor: {
+    opacity: 0.6,
+    sizePressure: 0.7,
+    opacityPressure: 0.3,
+    smoothing: 0.2,
+    water: 0.6,
+    mixing: 0.5,
+    edge: 0.5,
+    granulation: 0.4,
+    tilt: 0.7,
+  },
+};
+
+export function brushDefaults(tool: BrushToolName): Record<string, number> {
+  return { ...BRUSH_DEFAULTS[tool] };
 }

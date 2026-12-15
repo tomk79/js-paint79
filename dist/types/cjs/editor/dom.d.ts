@@ -7,6 +7,10 @@ export declare function icon(d: string): SVGSVGElement;
 export declare function find<T extends Element>(root: ParentNode, selector: string): T;
 export declare const ICONS: {
     readonly pen: "M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3";
+    readonly pencil: "M3 21l2-6L16 4l4 4L9 19l-6 2zM5 15l4 4M14 6l4 4M12 8l4 4";
+    readonly gpen: "M12 21l-5-8 2-9h6l2 9-5 8zM12 21v-9M10.5 12h3";
+    readonly watercolor: "M20 3l-8 8M12 11c-2-2-6-1-6 3 0 2-1 4-3 5 3 1 8 1 10-2 1.5-1.5 1-4.5-1-6z";
+    readonly brushSettings: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4";
     readonly eraser: "M4 16l8-8 6 6-6 6H8l-4-4zM9 11l6 6M12 20h8";
     readonly eyedropper: "M16 3l5 5-3 3-5-5zM14 7l-9 9v3h3l9-9";
     readonly undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12";

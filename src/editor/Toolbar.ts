@@ -1,7 +1,17 @@
 // ツールバー(DOM 依存)。仕様: docs/specs/editor.md の「ツールバー」
 import type Paint79 from '../index.js';
+import { BrushSettingsPopover } from './BrushSettingsPopover.js';
 import { find, h, icon, ICONS, listen } from './dom.js';
-import { displayLineWidth, LINE_WIDTH_MAX, LINE_WIDTH_MIN, nextToolbarIndex } from './logic.js';
+import {
+  DRAWING_TOOLS,
+  displayLineWidth,
+  isBrushTool,
+  isDrawingTool,
+  LINE_WIDTH_MAX,
+  LINE_WIDTH_MIN,
+  nextToolbarIndex,
+  type DrawingTool,
+} from './logic.js';
 import type { MessageKey } from './messages.js';
 import type { PopupController } from './popup.js';
 
@@ -19,6 +29,8 @@ export interface ToolbarContext {
   openImageSize: (trigger: HTMLElement) => void;
   /** 色を #rrggbb にする(表示用) */
   hex: (color: string) => string;
+  /** UI の言語(ブラシの設定の値の書式に使う) */
+  locale: () => string;
 }
 
 /** 表示倍率の表示に使う値 */
@@ -57,7 +69,18 @@ export class Toolbar {
   readonly #menuRedo: HTMLButtonElement;
   readonly #imageSize: HTMLButtonElement;
   readonly #menuImageSize: HTMLButtonElement;
-  readonly #pen: HTMLButtonElement;
+  /** 描画ツール(ペン・鉛筆・Gペン・水彩)のボタン。標準レイアウトで表示する */
+  readonly #drawingTools: Map<DrawingTool, HTMLButtonElement>;
+  /** コンパクトレイアウトの「描画ツール」のボタンと、ツールを選ぶポップオーバー */
+  readonly #drawing: HTMLButtonElement;
+  readonly drawingPopover: HTMLDivElement;
+  readonly #drawingItems: Map<DrawingTool, HTMLButtonElement>;
+  readonly #drawingBrushSettings: HTMLButtonElement;
+  /** 最後に選んでいた描画ツール。ツールが描画ツール以外の間、「描画ツール」のボタンに表示する */
+  #lastDrawingTool: DrawingTool = 'pen';
+  /** 標準レイアウトの「ブラシの設定」のボタンと、そのポップオーバー */
+  readonly #brushSettings: HTMLButtonElement;
+  readonly brushPopover: BrushSettingsPopover;
   readonly #eraser: HTMLButtonElement;
   readonly #eyedropper: HTMLButtonElement;
   /** 描画色。押すとパレットのポップオーバーを開く(開閉はエディタが行う) */
@@ -81,7 +104,46 @@ export class Toolbar {
     const iconButton = (name: string, d: string) =>
       h('button', { type: 'button', class: `btn icon-only ${name}` }, [icon(d)]);
 
-    this.#pen = iconButton('pen', ICONS.pen);
+    this.#drawingTools = new Map(
+      DRAWING_TOOLS.map((tool) => [tool, iconButton(`${tool} standard-only`, ICONS[tool])]),
+    );
+    this.#drawing = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn icon-only drawing compact-only',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      [icon(ICONS.pen)],
+    );
+    this.#drawingItems = new Map(
+      DRAWING_TOOLS.map((tool) => [
+        tool,
+        h('button', { type: 'button', class: 'btn' }, [icon(ICONS[tool]), h('span')]),
+      ]),
+    );
+    this.#drawingBrushSettings = h(
+      'button',
+      { type: 'button', class: 'btn', 'aria-haspopup': 'dialog' },
+      [icon(ICONS.brushSettings), h('span')],
+    );
+    this.drawingPopover = h(
+      'div',
+      { class: 'popup menu', role: 'dialog', tabindex: -1, hidden: true },
+      [...this.#drawingItems.values(), this.#drawingBrushSettings],
+    );
+    this.#brushSettings = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn icon-only brush-settings standard-only',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      [icon(ICONS.brushSettings)],
+    );
+    this.brushPopover = new BrushSettingsPopover(ctx);
     this.#eraser = iconButton('eraser', ICONS.eraser);
     this.#eyedropper = iconButton('eyedropper', ICONS.eyedropper);
     this.#swatch = h('span', { class: 'swatch', 'aria-hidden': 'true' });
@@ -182,11 +244,13 @@ export class Toolbar {
     );
 
     this.el = h('div', { class: 'toolbar', role: 'toolbar' }, [
-      this.#pen,
+      this.#drawing,
+      ...this.#drawingTools.values(),
       this.#eraser,
       this.#eyedropper,
       this.colorButton,
       this.#widthButton,
+      this.#brushSettings,
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.#undo,
       this.#redo,
@@ -213,7 +277,26 @@ export class Toolbar {
       ]),
     ]);
 
-    on(this.#pen, 'click', () => p().setTool('pen'));
+    for (const [tool, el] of this.#drawingTools) on(el, 'click', () => p().setTool(tool));
+    on(this.#drawing, 'click', () =>
+      ctx.popups.toggle(this.drawingPopover, this.#drawing, {
+        focus: this.#drawingItems.get(this.#lastDrawingTool) ?? null,
+      }),
+    );
+    for (const [tool, el] of this.#drawingItems) {
+      on(el, 'click', () => {
+        p().setTool(tool);
+        ctx.popups.close();
+      });
+    }
+    on(this.#brushSettings, 'click', () => this.#toggleBrushSettings(this.#brushSettings));
+    on(this.#drawingBrushSettings, 'click', () => {
+      // ポップオーバーを閉じて「描画ツール」のボタンにフォーカスを戻してから開く。
+      // ブラシの設定を閉じたときに、(非表示になった)ポップオーバーの項目ではなく、
+      // 「描画ツール」のボタンにフォーカスを戻すため(画像サイズのメニュー項目と同じ)
+      ctx.popups.close();
+      this.#toggleBrushSettings(this.#drawing);
+    });
     on(this.#eraser, 'click', () => p().setTool('eraser'));
     on(this.#eyedropper, 'click', () => p().setTool('eyedropper'));
     on(this.#widthButton, 'click', () =>
@@ -267,7 +350,13 @@ export class Toolbar {
       el.setAttribute('aria-label', t(key));
       el.title = t(key);
     };
-    label(this.#pen, 'pen');
+    for (const [tool, el] of this.#drawingTools) label(el, tool);
+    label(this.#drawing, 'drawingTools');
+    this.drawingPopover.setAttribute('aria-label', t('drawingTools'));
+    for (const [tool, el] of this.#drawingItems) find(el, 'span').textContent = t(tool);
+    find(this.#drawingBrushSettings, 'span').textContent = t('brushSettings');
+    label(this.#brushSettings, 'brushSettings');
+    this.brushPopover.applyLocale();
     label(this.#eraser, 'eraser');
     label(this.#eyedropper, 'eyedropper');
     label(this.colorButton, 'color');
@@ -299,7 +388,21 @@ export class Toolbar {
   renderTool(): void {
     const p = this.ctx.paint79;
     const tool = p.getTool();
-    this.#pen.setAttribute('aria-pressed', String(tool === 'pen'));
+    for (const [name, el] of this.#drawingTools)
+      el.setAttribute('aria-pressed', String(tool === name));
+    for (const [name, el] of this.#drawingItems)
+      el.setAttribute('aria-pressed', String(tool === name));
+    if (isDrawingTool(tool)) this.#lastDrawingTool = tool;
+    this.#drawing.setAttribute('aria-pressed', String(isDrawingTool(tool)));
+    find(this.#drawing, 'path').setAttribute('d', ICONS[this.#lastDrawingTool]);
+    const brush = isBrushTool(tool);
+    this.#brushSettings.disabled = !brush;
+    this.#drawingBrushSettings.disabled = !brush;
+    // 開いている間にツールが変わった場合は、別のブラシならその設定に切り替え、ブラシ以外なら閉じる
+    if (this.ctx.popups.isOpen(this.brushPopover.el)) {
+      if (brush) this.brushPopover.show(tool);
+      else this.ctx.popups.close();
+    }
     this.#eraser.setAttribute('aria-pressed', String(tool === 'eraser'));
     this.#eyedropper.setAttribute('aria-pressed', String(tool === 'eyedropper'));
     this.#swatch.style.background = this.ctx.hex(p.getColor());
@@ -308,6 +411,23 @@ export class Toolbar {
     this.#widthOutput.textContent = width;
     // 操作中のスライダーの値を書き換えないよう、値が異なる場合だけ設定する
     if (this.#widthSlider.value !== width) this.#widthSlider.value = width;
+    // Tab で止まる項目(ブラシの設定)が無効になった場合は、別の項目に移す
+    this.updateRoving();
+  }
+
+  /** ブラシの設定のポップオーバーを開閉する。trigger は開いた項目 */
+  #toggleBrushSettings(trigger: HTMLElement): void {
+    const tool = this.ctx.paint79.getTool();
+    if (!isBrushTool(tool)) return;
+    this.brushPopover.show(tool);
+    this.ctx.popups.toggle(this.brushPopover.el, trigger, {
+      focus: this.brushPopover.firstSlider,
+    });
+  }
+
+  /** ブラシの設定の表示を、Paint79 の設定に合わせる */
+  renderBrush(): void {
+    this.brushPopover.render();
   }
 
   /** 表示倍率の表示を更新する */

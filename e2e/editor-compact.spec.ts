@@ -242,3 +242,79 @@ test.describe('切り替え時の振る舞い', () => {
     await expect(dialog(page)).toBeHidden();
   });
 });
+
+test.describe('描画ツール', () => {
+  const drawing = (page: Page) =>
+    toolbar(page).getByRole('button', { name: '描画ツール', exact: true });
+  const tools = (page: Page) => page.getByRole('dialog', { name: '描画ツール' });
+  /** ボタンのアイコンの形 */
+  const iconOf = (el: ReturnType<Page['locator']>) => el.locator('path').first().getAttribute('d');
+
+  test('ペン・ブラシの設定の代わりに、描画ツールを表示する', async ({ page }) => {
+    await expect(drawing(page)).toBeVisible();
+    for (const name of ['ペン', '鉛筆', 'Gペン', '水彩', 'ブラシの設定']) {
+      await expect(toolbar(page).getByRole('button', { name, exact: true })).toBeHidden();
+    }
+  });
+
+  test('ツールがペン・鉛筆・Gペン・水彩の間は、押された状態にする', async ({ page }) => {
+    await expect(drawing(page)).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => window.paint79.setTool('eraser'));
+    await expect(drawing(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.evaluate(() => window.paint79.setTool('watercolor'));
+    await expect(drawing(page)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('ポップオーバーでツールを選ぶと、ツールを切り替えて閉じ、そのアイコンを表示する', async ({
+    page,
+  }) => {
+    await drawing(page).click();
+    await expect(tools(page)).toBeVisible();
+    await expect(tools(page).getByRole('button', { name: 'ペン', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const gpen = tools(page).getByRole('button', { name: 'Gペン', exact: true });
+    const gpenIcon = await iconOf(gpen);
+    await gpen.click();
+    expect(await page.evaluate(() => window.paint79.getTool())).toBe('gpen');
+    await expect(tools(page)).toBeHidden();
+    expect(await iconOf(drawing(page))).toBe(gpenIcon);
+  });
+
+  test('ツールが描画ツール以外の間は、最後に選んでいた描画ツールのアイコンを表示する', async ({
+    page,
+  }) => {
+    await drawing(page).click();
+    const icons = new Map<string, string | null>();
+    for (const name of ['ペン', '水彩']) {
+      icons.set(name, await iconOf(tools(page).getByRole('button', { name, exact: true })));
+    }
+    await page.keyboard.press('Escape');
+    expect(await iconOf(drawing(page))).toBe(icons.get('ペン'));
+    await page.evaluate(() => {
+      window.paint79.setTool('watercolor');
+      window.paint79.setTool('eyedropper');
+    });
+    await expect.poll(() => iconOf(drawing(page))).toBe(icons.get('水彩'));
+  });
+
+  test('ブラシの設定は、ツールがブラシの間だけ有効で、押すとブラシの設定を開く', async ({
+    page,
+  }) => {
+    await drawing(page).click();
+    const settings = tools(page).getByRole('button', { name: 'ブラシの設定' });
+    await expect(settings).toBeDisabled();
+    await tools(page).getByRole('button', { name: '鉛筆', exact: true }).click();
+    await drawing(page).click();
+    await expect(settings).toBeEnabled();
+    await settings.click();
+    await expect(tools(page)).toBeHidden();
+    const brush = page.getByRole('dialog', { name: 'ブラシの設定' });
+    await expect(brush).toBeVisible();
+    await expect(brush.getByRole('slider', { name: '紙の凹凸' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(brush).toBeHidden();
+    await expect(drawing(page)).toBeFocused();
+  });
+});

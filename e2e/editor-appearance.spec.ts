@@ -39,7 +39,7 @@ test.describe('読み取り専用モード', () => {
     ];
     for (const el of disabled) await expect(el).toBeDisabled();
     const enabled = [
-      toolbar(page).getByRole('button', { name: 'ペン' }),
+      toolbar(page).getByRole('button', { name: 'ペン', exact: true }),
       toolbar(page).getByRole('button', { name: '消しゴム' }),
       toolbar(page).getByRole('button', { name: '線の太さ' }),
       toolbar(page).getByLabel('描画色'),
@@ -64,7 +64,7 @@ test.describe('言語', () => {
     await setupEditor(page);
     await page.evaluate(() => window.editor.setLocale('en-US'));
     const t = page.getByRole('toolbar', { name: 'Toolbar' });
-    await expect(t.getByRole('button', { name: 'Pen' })).toBeVisible();
+    await expect(t.getByRole('button', { name: 'Pen', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Drawing area' })).toBeVisible();
     const p = page.getByRole('region', { name: 'Layers' });
     await expect(p.getByRole('button', { name: 'レイヤー 1' })).toBeVisible();
@@ -237,7 +237,7 @@ test.describe('表示の独立性', () => {
     await setupEditor(page);
     await page.addStyleTag({ content: 'button { background: rgb(255, 0, 0) !important; }' });
     const bg = await toolbar(page)
-      .getByRole('button', { name: 'ペン' })
+      .getByRole('button', { name: 'ペン', exact: true })
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).not.toBe('rgb(255, 0, 0)');
   });

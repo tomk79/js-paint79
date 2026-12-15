@@ -15,6 +15,7 @@ import {
   clampView,
   clampZoom,
   decideShortcut,
+  nextDrawingTool,
   fitView,
   formatZoom,
   isHandKey,
@@ -258,6 +259,8 @@ export default class Paint79Editor {
     editor.append(this.#panel.el);
     this.#root.append(
       this.#toolbar.widthPopover,
+      this.#toolbar.drawingPopover,
+      this.#toolbar.brushPopover.el,
       this.#toolbar.zoomPopover,
       this.#toolbar.moreMenu,
       this.#palette.el,
@@ -408,6 +411,7 @@ export default class Paint79Editor {
       this.#toolbar.renderTool();
       this.#palette.renderColor();
     });
+    on('brushchange', () => this.#toolbar.renderBrush());
     on('historychange', () => this.#renderHistory());
     on('layerchange', () => this.#panel.render());
     on('readonlychange', () => this.#renderAll());
@@ -575,6 +579,7 @@ export default class Paint79Editor {
       else if (action === 'redo' && !readOnly) p.redo();
       else if (action === 'pen' || action === 'eraser' || action === 'eyedropper')
         p.setTool(action);
+      else if (action === 'drawingTool') p.setTool(nextDrawingTool(p.getTool()));
       else if (action !== 'undo' && action !== 'redo') this.#zoom(action);
       return;
     }

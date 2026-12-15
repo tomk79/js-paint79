@@ -26,7 +26,7 @@ test('toolbar ロールを持ち、ツールバーの名前が付いている', 
 });
 
 test('ペン・消しゴムでツールを切り替え、選択中のツールを押された状態にする', async ({ page }) => {
-  const pen = page.getByRole('button', { name: 'ペン' });
+  const pen = page.getByRole('button', { name: 'ペン', exact: true });
   const eraser = page.getByRole('button', { name: '消しゴム' });
   await expect(pen).toHaveAttribute('aria-pressed', 'true');
   await expect(eraser).toHaveAttribute('aria-pressed', 'false');
@@ -40,7 +40,7 @@ test('ペン・消しゴムでツールを切り替え、選択中のツール�
 });
 
 test('スポイトでツールを切り替え、押された状態にする', async ({ page }) => {
-  const pen = page.getByRole('button', { name: 'ペン' });
+  const pen = page.getByRole('button', { name: 'ペン', exact: true });
   const eyedropper = page.getByRole('button', { name: 'スポイト' });
   await expect(eyedropper).toHaveAttribute('aria-pressed', 'false');
   await eyedropper.click();

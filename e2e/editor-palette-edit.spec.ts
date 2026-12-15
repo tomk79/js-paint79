@@ -542,7 +542,7 @@ test.describe('編集画面', () => {
     await page.evaluate(() => window.editor.setLocale('en'));
     const en = page.getByRole('dialog', { name: 'Edit palette' });
     await expect(en.getByRole('button', { name: 'Save' })).toBeVisible();
-    await expect(en.getByRole('button', { name: 'Pen' })).toBeVisible();
+    await expect(en.getByRole('button', { name: 'Pen', exact: true })).toBeVisible();
     await expect(dialog).toBeHidden();
   });
 });
@@ -656,7 +656,7 @@ test.describe('編集エリアへの画像の読み込み中', () => {
 
   test('読み込みの間は、編集エリアを操作できない', async ({ page }) => {
     const dialog = await startEdit(page);
-    const pen = dialog.getByRole('button', { name: 'ペン' });
+    const pen = dialog.getByRole('button', { name: 'ペン', exact: true });
     await expect(pen.click({ trial: true, timeout: 500 })).rejects.toThrow();
     await releaseDecode(page);
     await expect(dialog.getByRole('button', { name: '保存' })).toBeEnabled();
@@ -838,7 +838,7 @@ test.describe('一式の差し替えと編集画面', () => {
       window.__pending = window.editor.setPalettes([{ name: '遅い', image: '/slow.png' }]);
     });
     await expect(name).toBeDisabled();
-    const pen = dialog.getByRole('button', { name: 'ペン' });
+    const pen = dialog.getByRole('button', { name: 'ペン', exact: true });
     await expect(pen.click({ trial: true, timeout: 500 })).rejects.toThrow();
     release();
     await page.evaluate(() => window.__pending);

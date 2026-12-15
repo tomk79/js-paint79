@@ -17,7 +17,7 @@ test.describe('選択の抑止', () => {
     await setupEditor(page);
     const targets = [
       toolbar(page),
-      toolbar(page).getByRole('button', { name: 'ペン' }),
+      toolbar(page).getByRole('button', { name: 'ペン', exact: true }),
       page.getByRole('group', { name: '描画エリア' }),
       page.locator('canvas').first(),
       panel(page),

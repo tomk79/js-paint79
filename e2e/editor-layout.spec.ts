@@ -37,7 +37,7 @@ test.describe('レイアウトの切り替え', () => {
     await expect(page.getByRole('region', { name: 'レイヤー' })).toBeHidden();
     await expect(page.getByRole('dialog', { name: 'レイヤー' })).toBeHidden();
     for (const name of [
-      'ペン',
+      '描画ツール',
       '消しゴム',
       'スポイト',
       '線の太さ',

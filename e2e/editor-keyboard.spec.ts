@@ -54,6 +54,22 @@ test.describe('ショートカット', () => {
     expect(await tool(page)).toBe('pen');
   });
 
+  test('Shift + B で、描画ツールをペン → 鉛筆 → Gペン → 水彩 → ペン の順に切り替える', async ({
+    page,
+  }) => {
+    await focusArea(page);
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Shift+B');
+      seen.push(await tool(page));
+    }
+    expect(seen).toEqual(['pencil', 'gpen', 'watercolor', 'pen']);
+    // 描画ツール以外からは、ペンにする
+    await page.keyboard.press('e');
+    await page.keyboard.press('Shift+B');
+    expect(await tool(page)).toBe('pen');
+  });
+
   test('読み取り専用モードでも、I でスポイトに切り替えられる', async ({ page }) => {
     await focusArea(page);
     await page.evaluate(() => window.paint79.setReadOnly(true));
@@ -129,10 +145,10 @@ test.describe('ツールバー', () => {
       window.paint79.addLayer();
       window.paint79.undo();
     });
-    const pen = toolbar(page).getByRole('button', { name: 'ペン' });
+    const pen = toolbar(page).getByRole('button', { name: 'ペン', exact: true });
     await pen.focus();
     await page.keyboard.press('ArrowRight');
-    await expect(toolbar(page).getByRole('button', { name: '消しゴム' })).toBeFocused();
+    await expect(toolbar(page).getByRole('button', { name: '鉛筆' })).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(pen).toBeFocused();
     await page.keyboard.press('ArrowLeft'); // 先頭から末尾へ回り込む
@@ -164,9 +180,9 @@ test.describe('ツールバー', () => {
   test('右から左の言語では、矢印の向きを反転する', async ({ page }) => {
     await page.evaluate(() => window.editor.setLocale('ar'));
     const t = page.getByRole('toolbar', { name: 'شريط الأدوات' });
-    await t.getByRole('button', { name: 'قلم' }).focus();
+    await t.getByRole('button', { name: 'قلم', exact: true }).focus();
     await page.keyboard.press('ArrowLeft');
-    await expect(t.getByRole('button', { name: 'ممحاة' })).toBeFocused();
+    await expect(t.getByRole('button', { name: 'قلم رصاص', exact: true })).toBeFocused();
   });
 });
 

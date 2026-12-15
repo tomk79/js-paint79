@@ -25,8 +25,14 @@ import {
   wheelZoomFactor,
   zoomAround,
   zoomStep,
+  nextDrawingTool,
+  brushFields,
+  sliderValue,
+  settingValue,
+  brushDefaults,
   type KeyInput,
 } from '../../src/editor/logic';
+import { defaultBrushSettings } from '../../src/brush/settings';
 
 describe('layoutMode', () => {
   test('幅 640px 以上かつ高さ 480px 以上なら標準、それ以外はコンパクト', () => {
@@ -263,8 +269,14 @@ describe('decideShortcut', () => {
     expect(decideShortcut(key('Escape'), false)).toBe('escape');
   });
 
+  test('Shift + B で描画ツールを切り替える', () => {
+    expect(decideShortcut(key('B', { shiftKey: true }), false)).toBe('drawingTool');
+    expect(decideShortcut(key('b', { shiftKey: true }), true)).toBe('drawingTool');
+  });
+
   test('上表にない修飾キーが押されている場合は扱わない', () => {
-    expect(decideShortcut(key('b', { shiftKey: true }), false)).toBeNull();
+    expect(decideShortcut(key('e', { shiftKey: true }), false)).toBeNull();
+    expect(decideShortcut(key('B', { shiftKey: true, ctrlKey: true }), false)).toBeNull();
     expect(decideShortcut(key('b', { ctrlKey: true }), false)).toBeNull();
     expect(decideShortcut(key('z', { ctrlKey: true, altKey: true }), false)).toBeNull();
     expect(decideShortcut(key('z', { ctrlKey: true, metaKey: true }), false)).toBeNull();
@@ -522,5 +534,79 @@ describe('startsPick', () => {
     const pen = { ...base, pointerType: 'pen', activeType: 'touch' };
     expect(startsPick(pen)).toBe(false);
     expect(startsPick({ ...pen, palmRejection: true, penDetected: true })).toBe(true);
+  });
+});
+
+describe('nextDrawingTool', () => {
+  test('ペン → 鉛筆 → Gペン → 水彩 → ペン の順。それ以外のツールからはペン', () => {
+    expect(nextDrawingTool('pen')).toBe('pencil');
+    expect(nextDrawingTool('pencil')).toBe('gpen');
+    expect(nextDrawingTool('gpen')).toBe('watercolor');
+    expect(nextDrawingTool('watercolor')).toBe('pen');
+    expect(nextDrawingTool('eraser')).toBe('pen');
+    expect(nextDrawingTool('eyedropper')).toBe('pen');
+  });
+});
+
+describe('ブラシの設定のスライダー', () => {
+  test('項目は、仕様の表の順に並べる', () => {
+    expect(brushFields('pencil').map((f) => f.key)).toEqual([
+      'opacity',
+      'sizePressure',
+      'opacityPressure',
+      'smoothing',
+      'grain',
+      'tilt',
+    ]);
+    expect(brushFields('gpen').map((f) => f.key)).toEqual([
+      'opacity',
+      'sizePressure',
+      'opacityPressure',
+      'smoothing',
+      'taperStart',
+      'taperEnd',
+    ]);
+    expect(brushFields('watercolor').map((f) => f.key)).toEqual([
+      'opacity',
+      'sizePressure',
+      'opacityPressure',
+      'smoothing',
+      'water',
+      'mixing',
+      'edge',
+      'granulation',
+      'tilt',
+    ]);
+  });
+
+  test('0〜1 の項目は 0〜100 の百分率、入り・抜きは 0〜200 のピクセル数', () => {
+    const [opacity] = brushFields('gpen');
+    expect(opacity).toMatchObject({
+      key: 'opacity',
+      label: 'brush.opacity',
+      min: 0,
+      max: 100,
+      unit: 'percent',
+    });
+    const taper = brushFields('gpen').find((f) => f.key === 'taperEnd')!;
+    expect(taper).toMatchObject({ label: 'brush.taperEnd', min: 0, max: 200, unit: 'pixels' });
+  });
+
+  test('スライダーの値は、範囲内で最も近い整数の刻み', () => {
+    expect(sliderValue(0.456, 'percent')).toBe(46);
+    expect(sliderValue(1, 'percent')).toBe(100);
+    expect(sliderValue(12.4, 'pixels')).toBe(12);
+    expect(sliderValue(500, 'pixels')).toBe(200);
+  });
+
+  test('スライダーで選んだ値 n は、百分率なら n / 100 として渡す', () => {
+    expect(settingValue(46, 'percent')).toBe(0.46);
+    expect(settingValue(30, 'pixels')).toBe(30);
+  });
+
+  test('「標準に戻す」の値は、ライブラリの既定値と同じ', () => {
+    for (const tool of ['pencil', 'gpen', 'watercolor'] as const) {
+      expect(brushDefaults(tool)).toEqual(defaultBrushSettings(tool));
+    }
   });
 });

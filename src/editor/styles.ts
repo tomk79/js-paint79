@@ -479,6 +479,36 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- ブラシの設定 ---- */
+
+.brush-popover {
+  display: grid;
+  gap: 8px;
+  width: 260px;
+  max-width: calc(100% - 8px);
+  /* 項目が多い水彩でも、エディタの下端で切れずにスクロールして操作できるようにする */
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.brush-popover[hidden] {
+  display: none;
+}
+
+.brush-heading {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.brush-fields {
+  display: grid;
+  gap: 4px;
+}
+
+.brush-value {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---- 画像サイズのダイアログ ---- */
 
 .dialog {
