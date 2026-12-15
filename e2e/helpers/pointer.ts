@@ -12,6 +12,12 @@ export interface PointerOptions {
   button?: number;
   /** PointerEvent.buttons(省略時は pointerdown / pointermove で 1、それ以外で 0) */
   buttons?: number;
+  /** ペンの傾き(度)。省略時は 0 */
+  tiltX?: number;
+  tiltY?: number;
+  /** ペンの高度角・方位角(ラジアン)。省略時は PointerEvent の既定値 */
+  altitudeAngle?: number;
+  azimuthAngle?: number;
 }
 
 export interface StrokeOptions extends PointerOptions {
@@ -19,6 +25,11 @@ export interface StrokeOptions extends PointerOptions {
   cancel?: boolean;
   /** pointerup / pointercancel を送出しない(描画中の状態を保つ) */
   keepDown?: boolean;
+  /**
+   * イベントの間に待つ時間(ミリ秒)。合成したイベントの timeStamp は送出した時刻になるため、
+   * 動かす速さ(ブラシの筆圧の推定)を再現するときに指定する
+   */
+  interval?: number;
 }
 
 /** [x, y] または [x, y, 筆圧] */
@@ -35,36 +46,49 @@ interface RawEvent {
   pointerId: number;
   button?: number | undefined;
   buttons?: number | undefined;
+  tiltX?: number | undefined;
+  tiltY?: number | undefined;
+  altitudeAngle?: number | undefined;
+  azimuthAngle?: number | undefined;
 }
 
 /**
  * 合成した PointerEvent を、表示用 canvas に順に送出する。
  * 座標はキャンバスのピクセル座標で、canvas の表示上の大きさ(pixelRatio、表示倍率)に合わせてクライアント座標に変換する。
  */
-async function dispatch(page: Page, events: RawEvent[]): Promise<void> {
-  await page.evaluate((events) => {
-    const canvas = window.paint79.getCanvas();
-    const rect = canvas.getBoundingClientRect();
-    const sx = rect.width / canvas.width;
-    const sy = rect.height / canvas.height;
-    for (const e of events) {
-      canvas.dispatchEvent(
-        new PointerEvent(e.type, {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-          pointerId: e.pointerId,
-          pointerType: e.pointerType,
-          isPrimary: true,
-          clientX: rect.left + e.x * sx,
-          clientY: rect.top + e.y * sy,
-          pressure: e.pressure,
-          button: e.button ?? (e.type === 'pointerdown' || e.type === 'pointerup' ? 0 : -1),
-          buttons: e.buttons ?? (e.type === 'pointerdown' || e.type === 'pointermove' ? 1 : 0),
-        }),
-      );
-    }
-  }, events);
+async function dispatch(page: Page, events: RawEvent[], interval = 0): Promise<void> {
+  await page.evaluate(
+    async ({ events, interval }) => {
+      const canvas = window.paint79.getCanvas();
+      const rect = canvas.getBoundingClientRect();
+      const sx = rect.width / canvas.width;
+      const sy = rect.height / canvas.height;
+      for (const [i, e] of events.entries()) {
+        if (interval > 0 && i > 0) await new Promise((r) => setTimeout(r, interval));
+        const tilt: Record<string, number> = {};
+        for (const key of ['tiltX', 'tiltY', 'altitudeAngle', 'azimuthAngle'] as const) {
+          if (e[key] !== undefined) tilt[key] = e[key];
+        }
+        canvas.dispatchEvent(
+          new PointerEvent(e.type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: e.pointerId,
+            pointerType: e.pointerType,
+            isPrimary: true,
+            clientX: rect.left + e.x * sx,
+            clientY: rect.top + e.y * sy,
+            pressure: e.pressure,
+            button: e.button ?? (e.type === 'pointerdown' || e.type === 'pointerup' ? 0 : -1),
+            buttons: e.buttons ?? (e.type === 'pointerdown' || e.type === 'pointermove' ? 1 : 0),
+            ...tilt,
+          }),
+        );
+      }
+    },
+    { events, interval },
+  );
 }
 
 function resolve(options: PointerOptions) {
@@ -112,6 +136,10 @@ export async function drawStroke(
     pointerType,
     pointerId,
     button: i === 0 ? options.button : undefined,
+    tiltX: options.tiltX,
+    tiltY: options.tiltY,
+    altitudeAngle: options.altitudeAngle,
+    azimuthAngle: options.azimuthAngle,
   }));
   if (!options.keepDown) {
     const last = points[points.length - 1]!;
@@ -124,5 +152,5 @@ export async function drawStroke(
       pointerId,
     });
   }
-  await dispatch(page, events);
+  await dispatch(page, events, options.interval);
 }

@@ -83,3 +83,34 @@ export function expectColor(actual: RGBA, expected: RGBA, tolerance = 8): void {
   const ok = actual.every((v, i) => Math.abs(v - expected[i]!) <= tolerance);
   expect(ok, `expected rgba(${expected.join(', ')}) but got rgba(${actual.join(', ')})`).toBe(true);
 }
+
+/**
+ * 表示用 canvas の、(x0, y0) から (x1, y1) までの直線上(縦または横)のピクセルの不透明度(0〜255)を返す。
+ * ブラシの線の太さや濃さを、線を横切る方向に測るために使う
+ */
+export async function alphaLine(
+  page: Page,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): Promise<number[]> {
+  return page.evaluate(
+    ({ x0, y0, x1, y1 }) => {
+      const canvas = window.paint79.getCanvas();
+      const ctx = canvas.getContext('2d')!;
+      const w = Math.abs(x1 - x0) + 1;
+      const h = Math.abs(y1 - y0) + 1;
+      const d = ctx.getImageData(Math.min(x0, x1), Math.min(y0, y1), w, h).data;
+      const out: number[] = [];
+      for (let i = 0; i < w * h; i++) out.push(d[i * 4 + 3]!);
+      return out;
+    },
+    { x0, y0, x1, y1 },
+  );
+}
+
+/** 不透明度が threshold を超えるピクセルの数(線の太さの目安) */
+export function countOver(alphas: readonly number[], threshold = 128): number {
+  return alphas.filter((a) => a > threshold).length;
+}

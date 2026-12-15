@@ -65,6 +65,9 @@ import {
   type ResolvedOptions,
 } from './model/options.js';
 import { assertCssColor, isCssColor } from './render/color.js';
+import { tiltOf } from './brush/input.js';
+import type { RawSample } from './brush/stroke-input.js';
+import { createBrushEngine, type BrushEngine } from './render/brush/index.js';
 import { drawDot, drawSegment, type StrokeStyle } from './render/stroke.js';
 import {
   canvasToBlob,
@@ -120,6 +123,8 @@ interface Stroke {
   style: StrokeStyle;
   lineWidth: number;
   rect: ClientRectLike;
+  /** ブラシで描く場合のエンジン。ペン・消しゴムでは null */
+  engine: BrushEngine | null;
 }
 
 /** 操作中のスポイト(押してから離すまで) */
@@ -1264,11 +1269,23 @@ export default class Paint79 {
       style: { tool: this.#opts.tool, color: this.#opts.color },
       lineWidth: this.#opts.lineWidth,
       rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+      engine: null,
     };
+    stroke.engine = createBrushEngine(this.#opts.tool, {
+      layer: layer.surface,
+      backup: stroke.backup,
+      color: this.#opts.color,
+      lineWidth: this.#opts.lineWidth,
+      settings: this.#brushes,
+    });
     const p = this.#pointOf(e, stroke);
-    stroke.points.push(p);
     this.#stroke = stroke;
-    drawDot(layer.surface, p, stroke.style);
+    if (stroke.engine) {
+      stroke.engine.add([this.#sampleOf(e, stroke)]);
+    } else {
+      stroke.points.push(p);
+      drawDot(layer.surface, p, stroke.style);
+    }
     this.#render();
     this.#emit('strokestart', {
       pointerType: stroke.pointerType,
@@ -1279,7 +1296,34 @@ export default class Paint79 {
     });
   }
 
+  /** ブラシに渡す入力の記録(docs/specs/brushes.md の「入力」) */
+  #sampleOf(e: PointerEvent, stroke: Pick<Stroke, 'rect' | 'pointerType'>): RawSample {
+    const { x, y } = toCanvasPoint(
+      e.clientX,
+      e.clientY,
+      stroke.rect,
+      this.#opts.width,
+      this.#opts.height,
+    );
+    const pen = stroke.pointerType === 'pen';
+    return {
+      x,
+      y,
+      cx: e.clientX,
+      cy: e.clientY,
+      t: e.timeStamp,
+      // 筆圧を使わない入力では、ブラシが動かす速さから推定する
+      pressure: pen && this.#opts.pressure ? e.pressure : null,
+      tilt: pen ? tiltOf(e) : null,
+    };
+  }
+
   #extendStroke(stroke: Stroke, events: PointerEvent[]): void {
+    if (stroke.engine) {
+      stroke.engine.add(events.map((ev) => this.#sampleOf(ev, stroke)));
+      this.#render();
+      return;
+    }
     for (const ev of events) {
       const p = this.#pointOf(ev, stroke);
       const last = stroke.points[stroke.points.length - 1]!;
@@ -1336,7 +1380,9 @@ export default class Paint79 {
    * up は pointerup のイベントで、その位置まで線を延ばす。取りこぼしによる確定では null。
    */
   #finishStroke(stroke: Stroke, up: PointerEvent | null): void {
-    if (up) {
+    if (stroke.engine) {
+      stroke.engine.end(up ? this.#sampleOf(up, stroke) : null);
+    } else if (up) {
       // 離した位置の筆圧は 0 になるため、位置だけを使い、太さは直前の点に合わせる
       const { x, y } = toCanvasPoint(
         up.clientX,
@@ -1356,10 +1402,9 @@ export default class Paint79 {
     this.#render();
 
     const { layer, backup } = stroke;
-    const rect = strokeBounds(stroke.points, {
-      width: this.#opts.width,
-      height: this.#opts.height,
-    });
+    const rect = stroke.engine
+      ? stroke.engine.dirtyRect()
+      : strokeBounds(stroke.points, { width: this.#opts.width, height: this.#opts.height });
     if (rect && rect.width > 0 && rect.height > 0) {
       // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える
       const before = copyRect(backup, rect);
