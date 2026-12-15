@@ -79,9 +79,12 @@
   </head>
   <body>
     <header>
-      <button id="btn-pen">ペン</button>
-      <button id="btn-eraser">消しゴム</button>
-      <button id="btn-eyedropper">スポイト</button>
+      <button id="btn-pen" data-tool="pen">ペン</button>
+      <button id="btn-pencil" data-tool="pencil">鉛筆</button>
+      <button id="btn-gpen" data-tool="gpen">Gペン</button>
+      <button id="btn-watercolor" data-tool="watercolor">水彩</button>
+      <button id="btn-eraser" data-tool="eraser">消しゴム</button>
+      <button id="btn-eyedropper" data-tool="eyedropper">スポイト</button>
       <label>色 <input id="color" type="color" value="#000000" /></label>
       <label>太さ <input id="width" type="range" min="1" max="50" value="4" /></label>
       <button id="btn-undo" disabled>元に戻す</button>
@@ -144,9 +147,9 @@
           renderLayers(layers, activeLayerId),
         );
         paint79.on('toolchange', ({ tool, color }) => {
-          $('btn-pen').style.fontWeight = tool === 'pen' ? 'bold' : '';
-          $('btn-eraser').style.fontWeight = tool === 'eraser' ? 'bold' : '';
-          $('btn-eyedropper').style.fontWeight = tool === 'eyedropper' ? 'bold' : '';
+          for (const btn of document.querySelectorAll('[data-tool]')) {
+            btn.style.fontWeight = btn.dataset.tool === tool ? 'bold' : '';
+          }
           // スポイトで拾った色を、色の入力欄に反映する
           if (/^#[0-9a-f]{6}$/i.test(color)) $('color').value = color;
         });
@@ -159,9 +162,9 @@
 
       const active = () => paint79.getActiveLayerId();
 
-      $('btn-pen').onclick = () => paint79.setTool('pen');
-      $('btn-eraser').onclick = () => paint79.setTool('eraser');
-      $('btn-eyedropper').onclick = () => paint79.setTool('eyedropper');
+      for (const btn of document.querySelectorAll('[data-tool]')) {
+        btn.onclick = () => paint79.setTool(btn.dataset.tool);
+      }
       $('color').oninput = (e) => paint79.setColor(e.target.value);
       $('width').oninput = (e) => paint79.setLineWidth(Number(e.target.value));
       $('btn-undo').onclick = () => paint79.undo();
