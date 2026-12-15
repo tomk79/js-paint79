@@ -8,6 +8,7 @@
 | --- | --- |
 | [document-model.md](document-model.md) | ドキュメント・レイヤー・完成イメージ・履歴・座標系の定義と用語 |
 | [api.md](api.md) | `Paint79` クラスの公開 API(コンストラクタ、オプション、メソッド、イベント) |
+| [brushes.md](brushes.md) | ブラシ(鉛筆・Gペン・水彩)の設定、入力の扱い、描画、水彩の乾燥 |
 | [file-format.md](file-format.md) | 保存形式 Paint79 PNG のデータ形式 |
 | [integration.md](integration.md) | Paint79 PNG を保存・表示するアプリケーションの開発者向けの要件と実装例 |
 | [psd.md](psd.md) | PSD 形式での書き出しと読み込み |

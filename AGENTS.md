@@ -61,6 +61,7 @@ src/
   Paint79.ts          公開クラス。各モジュールを組み合わせるだけの薄い層に保つ
   editor/             Paint79Editor(標準の UI)。Paint79 の公開 API だけを使う。判断ロジックは logic.ts、文言は messages.ts(DOM 非依存)
   model/              ドキュメント・レイヤー・履歴のデータモデル(DOM 非依存)
+  brush/              ブラシ(鉛筆・Gペン・水彩)の判断ロジック、紙の模様、水彩のにじみの計算(DOM 非依存)
   input/              Pointer Events の処理、筆圧、パームリジェクション
   render/             canvas への描画、レイヤー合成
   format/             PNG チャンクの読み書き、CRC-32、paNT のエンコード/デコード(DOM 非依存)
@@ -82,7 +83,7 @@ dist/                 ビルド成果物(Git で管理する。後述の「Git �
 
 テストしやすさのため、**DOM・canvas に依存するコードと、純粋なロジックを分離**してください。
 
-- `model/` と `format/` は DOM・canvas に依存させません。Node 上のユニットテストで検証できるようにします
+- `model/`、`brush/`、`format/` は DOM・canvas に依存させません。Node 上のユニットテストで検証できるようにします
 - `editor/` は、Paint79 の内部ではなく公開 API だけを使います。レイアウトの判定、ショートカットの判定等は `editor/logic.ts` に純粋関数として切り出し、ユニットテストで検証します
 - `input/` と `render/` は、判断ロジック(座標変換、筆圧から線幅の計算、合成順序の決定等)を純粋関数として切り出し、ユニットテストで検証します。canvas や DOM イベントとの接続部分は E2E テストで検証します
 

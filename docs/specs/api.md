@@ -22,10 +22,11 @@ new Paint79(container, options);
 | `width` | `number` | 親要素の幅 × `pixelRatio`(端数は切り捨て) | キャンバスの幅(ピクセル数。正の整数) |
 | `height` | `number` | 親要素の高さ × `pixelRatio`(端数は切り捨て) | キャンバスの高さ(ピクセル数。正の整数) |
 | `background` | `string \| null` | `'#ffffff'` | 背景色。`null` の場合は透明 |
-| `tool` | `'pen' \| 'eraser' \| 'eyedropper'` | `'pen'` | 初期ツール |
+| `tool` | `'pen' \| 'eraser' \| 'eyedropper' \| 'pencil' \| 'gpen' \| 'watercolor'` | `'pen'` | 初期ツール |
 | `color` | `string` | `'#000000'` | 初期の描画色(CSS カラー文字列) |
 | `lineWidth` | `number` | `4` | 初期の線の太さ(ピクセル) |
-| `pressure` | `boolean` | `true` | ペンの筆圧を線の太さに反映するか |
+| `pressure` | `boolean` | `true` | ペンの筆圧を線の太さに反映するか。`false` の場合、[ブラシ](brushes.md#筆圧) はペンの筆圧を、マウスと同じく動かす速さから推定する |
+| `brushSettings` | `Object` | (各ブラシの既定値) | ブラシの初期設定。`{ pencil?, gpen?, watercolor? }` の形で、ブラシごとに [設定](brushes.md#ブラシの設定) の一部または全部を指定する |
 | `pointerTypes` | `string[]` | `['mouse', 'touch', 'pen']` | 描画を受け付ける入力の種類 |
 | `palmRejection` | `boolean` | `false` | `true` の場合、ペン入力を検出した後はタッチ入力を無視する |
 | `historyLimit` | `number` | `50` | アンドゥ履歴の最大保持数 |
@@ -39,7 +40,7 @@ new Paint79(container, options);
 
 | メソッド | 戻り値 | 説明 |
 | --- | --- | --- |
-| `setTool(tool)` | `void` | ツールを切り替える(`'pen'`: ペン、`'eraser'`: 消しゴム、`'eyedropper'`: [スポイト](#スポイト)) |
+| `setTool(tool)` | `void` | ツールを切り替える(`'pen'`: ペン、`'eraser'`: 消しゴム、`'eyedropper'`: [スポイト](#スポイト)、`'pencil'`: 鉛筆、`'gpen'`: Gペン、`'watercolor'`: 水彩。ブラシは [ブラシ](brushes.md) を参照) |
 | `getTool()` | `string` | 現在のツールを返す |
 | `setColor(color)` | `void` | 描画色を設定する |
 | `getColor()` | `string` | 現在の描画色を返す |
@@ -47,6 +48,16 @@ new Paint79(container, options);
 | `getLineWidth()` | `number` | 現在の線の太さを返す |
 | `setReadOnly(flag)` | `void` | 読み取り専用モードを切り替える |
 | `isReadOnly()` | `boolean` | 読み取り専用モードかどうかを返す |
+
+### ブラシ
+
+| メソッド | 戻り値 | 説明 |
+| --- | --- | --- |
+| `setBrushSettings(tool, settings)` | `void` | ブラシ `tool`(`'pencil'`, `'gpen'`, `'watercolor'`)の [設定](brushes.md#ブラシの設定) を変更する。`settings` に指定した項目だけを変更する |
+| `getBrushSettings(tool)` | `Object` | ブラシ `tool` のすべての設定を、新しいオブジェクトで返す |
+
+- 設定の変更は履歴に記録しません。読み取り専用モードでも変更できます
+- 値が 1 つでも変化した場合は `brushchange` が発生します
 
 ### 言語
 
@@ -186,6 +197,7 @@ paint79.on('layerchange', (event) => {
 | `change` | `{}` | 完成イメージの内容が変化しうる操作が行われたとき(描画、消去、レイヤー操作、アンドゥ/リドゥ、読み込み等) |
 | `historychange` | `{ canUndo, canRedo }` | アンドゥ/リドゥの可否が変化したとき |
 | `toolchange` | `{ tool, color, lineWidth }` | ツール・色・線の太さが変更されたとき |
+| `brushchange` | `{ tool, settings }` | ブラシの設定が変更されたとき。`tool` は変更されたブラシ、`settings` はそのブラシの変更後のすべての設定(`getBrushSettings()` と同じ形式) |
 | `layerchange` | `{ layers, activeLayerId }` | レイヤーの構成・属性・アクティブレイヤーが変化したとき。`layers` は `getLayers()` と同じ形式 |
 | `readonlychange` | `{ readOnly }` | 読み取り専用モードが切り替わったとき |
 
@@ -194,7 +206,7 @@ paint79.on('layerchange', (event) => {
 - `on()` / `off()` に上表にないイベント名を指定した場合は `TypeError` を投げます
 - `change` は、ストロークの描画中には発生せず、ストロークを描き終えたときに 1 回発生します
 - `historychange` は、`canUndo` / `canRedo` のどちらかの値が変化したときにのみ発生します
-- `toolchange` は、値が実際に変化したときにのみ発生します。同じ値を設定しても発生しません
+- `toolchange` と `brushchange` は、値が実際に変化したときにのみ発生します。同じ値を設定しても発生しません。コンストラクタのオプションでは発生しません
 - `readonlychange` も、値が実際に変化したときにのみ発生します。コンストラクタの `readOnly` オプションでは発生しません
 
 ## 詳細な振る舞い
@@ -208,6 +220,8 @@ paint79.on('layerchange', (event) => {
   - `historyLimit`: 1 以上の整数
   - `opacity`: `0` 以上 `1` 以下
   - `tool`, `blendMode`, `pointerTypes` の要素: 上記で定義した値のいずれか
+  - `setBrushSettings()` / `getBrushSettings()` の `tool`: `'pencil'`, `'gpen'`, `'watercolor'` のいずれか。文字列でない場合は `TypeError`、それ以外の文字列の場合は `RangeError`
+  - ブラシの設定(`setBrushSettings()` の `settings`、`brushSettings` オプションの各ブラシの値): オブジェクトでない場合と、そのブラシにない項目を含む場合は `TypeError`、値が数値でない場合は `TypeError`、[範囲](brushes.md#ブラシの設定) 外の場合(`NaN` を含む)は `RangeError`。`brushSettings` オプションに `pencil`, `gpen`, `watercolor` 以外のキーがある場合も `TypeError`。例外を投げた場合、設定は変更しません
   - `color`, `background`: CSS カラーとして解釈できる文字列(`background` は `null` も可)。文字列でない場合は `TypeError`、空文字列やブラウザが CSS カラーとして解釈できない文字列の場合は `RangeError`
   - `locale`: 空でない文字列。文字列でない場合は `TypeError`、空文字列(前後の空白を除いた結果が空の場合を含む)の場合は `RangeError`。対応していない言語は例外にせず、[言語の決定](i18n.md#言語の決定) の規則で `'en'` として扱う
 - 存在しないレイヤー ID を指定した場合は `RangeError` を投げます(`getLayer()` のみ `null` を返します)
@@ -266,7 +280,7 @@ paint79.resize(1000, 800, { anchor: 'top-left' }); // 左上を基準に、余�
   - ポインターの種類が `pointerTypes` に含まれない
   - アクティブレイヤーがロックされている、または非表示である
   - `palmRejection` によって無視されるタッチ入力である
-- **筆圧**: `pressure` が `true` で、ポインターの種類が `'pen'` の場合、線の太さは `lineWidth × max(筆圧, 0.1)` になります。それ以外の場合は `lineWidth` です
+- **筆圧**: ペンと消しゴムでは、`pressure` が `true` で、ポインターの種類が `'pen'` の場合、線の太さは `lineWidth × max(筆圧, 0.1)` になります。それ以外の場合は `lineWidth` です。ブラシの筆圧は [ブラシの「筆圧」](brushes.md#筆圧) を参照してください
 - **パームリジェクション**: `palmRejection` が `true` の場合、そのインスタンスでペン入力を一度でも検出した後は、タッチ入力を無視します。タッチによるストロークの描画中にペン入力を検出した場合は、そのタッチのストロークを取り消し、ペンのストロークを開始します
 - **選択の抑止**: canvas 要素では、ブラウザによるテキストの選択(タッチの長押し等で始まるもの)と、タッチの長押しで表示されるメニュー(iOS の吹き出しメニュー等)を抑止します。ペンで描く手のひらが canvas に触れたまま止まると、ブラウザがこれを長押しとして扱って選択を始め、その後のペンの入力が描画に届かなくなるためです。この抑止は `palmRejection`、`pointerTypes`、`readOnly` の設定によらず行います。canvas 要素の外(`container` やページの他の部分)の振る舞いは変更しません
 - **ペンによるシステムのジェスチャーの抑止**: ペンで描画できる間(`pointerTypes` に `'pen'` を含み、`readOnly` が `false` であるか、ツールが [スポイト](#スポイト)(読み取り専用モードでも使える)である間)は、canvas 要素上のペンの接触(タッチイベントの `Touch.touchType` が `'stylus'` のもの)について、`touchstart` と `touchmove` の既定の動作を抑止します。iPadOS のスクリブル(手書き入力)がペンの入力を手書きとして先に受け取り、素早く書いたストロークが描画に届かなくなること、ペンのダブルタップで拡大鏡が表示されることを防ぐためです
@@ -284,7 +298,8 @@ paint79.resize(1000, 800, { anchor: 'top-left' }); // 左上を基準に、余�
   - 描画中のレイヤーを対象とする `clearLayer()`、`removeLayer()`、`duplicateLayer()`、`loadImage({ layerId })`
   - 描画中のレイヤーを上または下のレイヤーとする `mergeDown()`
 - 上記以外の操作(`addLayer()`、`moveLayer()`、`setLayerProperties()`、`setActiveLayer()`、`setBackground()`、新しいレイヤーへの `loadImage()`、描画中のレイヤー以外を対象とする操作)は、描画中のストロークに影響しません。ストロークはそのまま続き、描き終えたときに履歴に記録されます
-- ストロークの開始時のツール・描画色・線の太さは、そのストロークを描き終えるまで変わりません(描画中に `setColor()` 等を呼び出しても、次のストロークから反映されます)
+- ストロークの開始時のツール・描画色・線の太さ・ブラシの設定は、そのストロークを描き終えるまで変わりません(描画中に `setColor()` 等を呼び出しても、次のストロークから反映されます)
+- 水彩のストロークは、ポインターを離した後、乾くまで履歴に記録されません。乾燥中の振る舞いは [ブラシの「乾燥」](brushes.md#乾燥) を参照してください
 
 ### スポイト
 
@@ -309,7 +324,7 @@ paint79.resize(1000, 800, { anchor: 'top-left' }); // 左上を基準に、余�
 
 ### 保存・読み込み
 
-- **書き出す内容**: `exportPNG()`、`exportPSD()`、`toBlob()` が書き出す内容(画像、レイヤーの属性、背景色、アクティブレイヤー等)は、呼び出した時点の状態です。Promise が解決するまでの間にドキュメントを変更しても、出力には影響しません
+- **書き出す内容**: `exportPNG()`、`exportPSD()`、`toBlob()` が書き出す内容(画像、レイヤーの属性、背景色、アクティブレイヤー等)は、呼び出した時点の状態です(乾燥中の水彩のストロークは、乾かした状態です。[乾燥](brushes.md#乾燥))。Promise が解決するまでの間にドキュメントを変更しても、出力には影響しません
 - **書き出しと描画中のストローク**: `exportPNG()`、`exportPSD()`、`toBlob()`、`toDataURL()` の出力には、描画中の(まだ描き終えていない)ストロークを含めません。出力は、そのストロークを描き始める前の状態になります。描き終えていないストロークは、`pointercancel` 等で取り消される可能性があり、履歴にない内容が保存されることを防ぐためです。画面の表示には、描画中のストロークも含まれます
 - **`open()`**:
   - Paint79 PNG からレイヤーを復元した場合は、キャンバスサイズ、背景色、レイヤー、アクティブレイヤーを復元します。キャンバスサイズは、ファイルの完成イメージのピクセルサイズ(`IHDR` の幅・高さ)です。ヘッダーの `pixelRatio` が `1` でない過去のファイル([形式バージョンと互換性](file-format.md#形式バージョンと互換性))も、拡大・縮小せずに読み込みます。インスタンスの `pixelRatio` は変更しません
