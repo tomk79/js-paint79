@@ -6,7 +6,8 @@ import type { GPenSettings } from '../../brush/settings.js';
 import { StrokeInput, type RawSample } from '../../brush/stroke-input.js';
 import type { PixelRect } from '../../input/policy.js';
 import { context, createSurface, type Surface } from '../surface.js';
-import { Bounds, composeRect, type BrushEngine } from './engine.js';
+import { Bounds } from '../../brush/bounds.js';
+import { composeRect, type BrushEngine } from './engine.js';
 
 /** Gペンの筆圧の曲線 c(P) = P^1.4 の指数 */
 const GAMMA = 1.4;

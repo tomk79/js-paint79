@@ -4,6 +4,7 @@ import type { Tool } from '../../model/options.js';
 import type { Surface } from '../surface.js';
 import type { BrushEngine } from './engine.js';
 import { GPenEngine } from './gpen.js';
+import { PencilEngine } from './pencil.js';
 
 export type { BrushEngine } from './engine.js';
 
@@ -23,6 +24,8 @@ export function createBrushEngine(tool: Tool, ctx: BrushContext): BrushEngine | 
   switch (tool) {
     case 'gpen':
       return new GPenEngine({ ...base, settings: { ...ctx.settings.gpen } });
+    case 'pencil':
+      return new PencilEngine({ ...base, settings: { ...ctx.settings.pencil } });
     default:
       return null;
   }

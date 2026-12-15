@@ -114,3 +114,13 @@ export async function alphaLine(
 export function countOver(alphas: readonly number[], threshold = 128): number {
   return alphas.filter((a) => a > threshold).length;
 }
+
+/** 表示用 canvas の矩形 (x, y, width, height) の範囲の、各ピクセルの不透明度(行優先) */
+export function alphaRect(page: Page, x: number, y: number, width: number, height: number) {
+  return alphaLine(page, x, y, x + width - 1, y + height - 1);
+}
+
+/** 不透明度が threshold を超えるピクセルの割合 */
+export function ratioOver(alphas: readonly number[], threshold = 128): number {
+  return countOver(alphas, threshold) / alphas.length;
+}
