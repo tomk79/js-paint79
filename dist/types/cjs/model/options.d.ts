@@ -1,6 +1,7 @@
 import { type BlendMode } from '../format/paint79-chunk.js';
+import type { BrushSettingsMap } from '../brush/settings.js';
 import { type Locale } from './locale.js';
-export declare const TOOLS: readonly ["pen", "eraser", "eyedropper"];
+export declare const TOOLS: readonly ["pen", "eraser", "eyedropper", "pencil", "gpen", "watercolor"];
 export type Tool = (typeof TOOLS)[number];
 export declare const POINTER_TYPES: readonly ["mouse", "touch", "pen"];
 export type PointerType = (typeof POINTER_TYPES)[number];
@@ -18,8 +19,11 @@ export interface Paint79Options {
     pixelRatio?: number;
     readOnly?: boolean;
     locale?: string;
+    brushSettings?: {
+        [K in keyof BrushSettingsMap]?: Partial<BrushSettingsMap[K]>;
+    };
 }
-export type ResolvedOptions = Required<Omit<Paint79Options, 'locale'>> & {
+export type ResolvedOptions = Required<Omit<Paint79Options, 'locale' | 'brushSettings'>> & {
     locale: Locale;
 };
 export interface OptionsEnvironment {

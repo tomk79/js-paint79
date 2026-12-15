@@ -1,9 +1,11 @@
 import type { BlendMode } from './format/paint79-chunk.js';
 import type { PointerType, Tool } from './model/options.js';
 import type { LayerInfo } from './model/LayerStack.js';
+import type { BrushSettingsMap, BrushTool } from './brush/settings.js';
 export type { BlendMode } from './format/paint79-chunk.js';
 export type { Paint79Options, PointerType, Tool } from './model/options.js';
 export type { LayerInfo } from './model/LayerStack.js';
+export type { BrushSettingsMap, BrushTool, GPenSettings, PencilSettings, WatercolorSettings, } from './brush/settings.js';
 export type { ResizeAnchor, ResizeInterpolation, ResizeMode, ResizeOptions, } from './model/resize.js';
 export interface AddLayerOptions {
     name?: string;
@@ -51,6 +53,12 @@ export interface Paint79EventMap {
         color: string;
         lineWidth: number;
     };
+    brushchange: {
+        [K in BrushTool]: {
+            tool: K;
+            settings: BrushSettingsMap[K];
+        };
+    }[BrushTool];
     layerchange: {
         layers: LayerInfo[];
         activeLayerId: string;

@@ -1,5 +1,12 @@
 // Paint79 の公開クラス。各モジュールを組み合わせる薄い層に保つ。
 // 仕様: docs/specs/api.md
+import {
+  normalizeBrushSettingsOption,
+  validateBrushSettings,
+  validateBrushTool,
+  type BrushSettingsMap,
+  type BrushTool,
+} from './brush/settings.js';
 import { Emitter } from './events/Emitter.js';
 import {
   embedPaint79Data,
@@ -94,6 +101,7 @@ const EVENT_NAMES: readonly Paint79EventName[] = [
   'change',
   'historychange',
   'toolchange',
+  'brushchange',
   'layerchange',
   'readonlychange',
 ];
@@ -308,6 +316,8 @@ export default class Paint79 {
   #stroke: Stroke | null = null;
   #pick: PickOperation | null = null;
   #historyState = { canUndo: false, canRedo: false };
+  /** ブラシごとの設定(docs/specs/brushes.md の「ブラシの設定」) */
+  #brushes: BrushSettingsMap;
 
   constructor(container: HTMLElement, options?: Paint79Options) {
     if (!(container instanceof HTMLElement)) {
@@ -318,6 +328,9 @@ export default class Paint79 {
       containerHeight: container.clientHeight,
       devicePixelRatio: window.devicePixelRatio,
     });
+    this.#brushes = normalizeBrushSettingsOption(
+      (options as { brushSettings?: unknown } | undefined)?.brushSettings,
+    );
     assertCssColor(this.#opts.color, 'color');
     if (this.#opts.background !== null) assertCssColor(this.#opts.background, 'background');
     this.#history = new History(this.#opts.historyLimit);
@@ -390,6 +403,27 @@ export default class Paint79 {
   isReadOnly(): boolean {
     this.#alive();
     return this.#opts.readOnly;
+  }
+
+  // ---- ブラシ ----
+
+  setBrushSettings<T extends BrushTool>(tool: T, settings: Partial<BrushSettingsMap[T]>): void {
+    this.#alive();
+    const brush = validateBrushTool(tool);
+    const next = { ...this.#brushes[brush], ...validateBrushSettings(brush, settings) };
+    const prev = this.#brushes[brush] as unknown as Record<string, number>;
+    const changed = Object.entries(next).some(([k, v]) => prev[k] !== v);
+    if (!changed) return;
+    (this.#brushes as Record<BrushTool, unknown>)[brush] = next;
+    this.#emit('brushchange', {
+      tool: brush,
+      settings: { ...next },
+    } as Paint79EventMap['brushchange']);
+  }
+
+  getBrushSettings<T extends BrushTool>(tool: T): BrushSettingsMap[T] {
+    this.#alive();
+    return { ...this.#brushes[validateBrushTool(tool) as T] };
   }
 
   // ---- 言語 ----

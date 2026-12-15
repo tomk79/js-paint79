@@ -4,7 +4,10 @@ declare class Paint79 extends _Paint79 {}
 declare namespace Paint79 {
   export type AddLayerOptions = _types.AddLayerOptions;
   export type BlendMode = _types.BlendMode;
+  export type BrushSettingsMap = _types.BrushSettingsMap;
+  export type BrushTool = _types.BrushTool;
   export type ExportPNGOptions = _types.ExportPNGOptions;
+  export type GPenSettings = _types.GPenSettings;
   export type ImageSource = _types.ImageSource;
   export type LayerInfo = _types.LayerInfo;
   export type LayerPropsInput = _types.LayerPropsInput;
@@ -15,11 +18,13 @@ declare namespace Paint79 {
   export type Paint79EventMap = _types.Paint79EventMap;
   export type Paint79EventName = _types.Paint79EventName;
   export type Paint79Options = _types.Paint79Options;
+  export type PencilSettings = _types.PencilSettings;
   export type PointerType = _types.PointerType;
   export type ResizeAnchor = _types.ResizeAnchor;
   export type ResizeInterpolation = _types.ResizeInterpolation;
   export type ResizeMode = _types.ResizeMode;
   export type ResizeOptions = _types.ResizeOptions;
   export type Tool = _types.Tool;
+  export type WatercolorSettings = _types.WatercolorSettings;
 }
 export = Paint79;

@@ -141,6 +141,10 @@ describe('normalizeOptions', () => {
 describe('個別の検証関数', () => {
   test('validateTool', () => {
     expect(validateTool('pen')).toBe('pen');
+    // ブラシ(docs/specs/brushes.md)
+    expect(validateTool('pencil')).toBe('pencil');
+    expect(validateTool('gpen')).toBe('gpen');
+    expect(validateTool('watercolor')).toBe('watercolor');
     expect(() => validateTool('brush')).toThrow(RangeError);
     expect(() => validateTool(1)).toThrow(TypeError);
   });

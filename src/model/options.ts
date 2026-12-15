@@ -1,9 +1,10 @@
 // オプションと引数の検証(DOM 非依存)
 // 仕様: docs/specs/api.md の「オプション」「引数の検証」
 import { BLEND_MODES, type BlendMode } from '../format/paint79-chunk.js';
+import type { BrushSettingsMap } from '../brush/settings.js';
 import { validateLocale, type Locale } from './locale.js';
 
-export const TOOLS = ['pen', 'eraser', 'eyedropper'] as const;
+export const TOOLS = ['pen', 'eraser', 'eyedropper', 'pencil', 'gpen', 'watercolor'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const POINTER_TYPES = ['mouse', 'touch', 'pen'] as const;
@@ -23,9 +24,13 @@ export interface Paint79Options {
   pixelRatio?: number;
   readOnly?: boolean;
   locale?: string;
+  brushSettings?: { [K in keyof BrushSettingsMap]?: Partial<BrushSettingsMap[K]> };
 }
 
-export type ResolvedOptions = Required<Omit<Paint79Options, 'locale'>> & { locale: Locale };
+// ブラシの設定は src/brush/settings.ts で正規化し、Paint79 が別に保持する
+export type ResolvedOptions = Required<Omit<Paint79Options, 'locale' | 'brushSettings'>> & {
+  locale: Locale;
+};
 
 export interface OptionsEnvironment {
   containerWidth: number;

@@ -1,3 +1,4 @@
+import { type BrushSettingsMap, type BrushTool } from './brush/settings.js';
 import { type ResizeOptions } from './model/resize.js';
 import { type Locale } from './model/locale.js';
 import type { AddLayerOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, Tool } from './types.js';
@@ -14,6 +15,8 @@ export default class Paint79 {
     getLineWidth(): number;
     setReadOnly(flag: boolean): void;
     isReadOnly(): boolean;
+    setBrushSettings<T extends BrushTool>(tool: T, settings: Partial<BrushSettingsMap[T]>): void;
+    getBrushSettings<T extends BrushTool>(tool: T): BrushSettingsMap[T];
     setLocale(locale: string): void;
     getLocale(): Locale;
     getLayers(): LayerInfo[];
