@@ -1,7 +1,8 @@
 import { type BrushSettingsMap, type BrushTool } from './brush/settings.js';
 import { type ResizeOptions } from './model/resize.js';
 import { type Locale } from './model/locale.js';
-import type { AddLayerOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, Tool } from './types.js';
+import { type Point } from './model/selection.js';
+import type { AddLayerOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, SelectionBounds, SelectOptions, Tool } from './types.js';
 export default class Paint79 {
     #private;
     /** Paint79 のレイヤー情報を含む PNG かどうか(docs/specs/api.md の「静的メソッド」) */
@@ -50,6 +51,13 @@ export default class Paint79 {
      * ジェスチャーを扱う際に、1 本目の指で描き始めたストロークを取り消すために使う
      */
     cancelStroke(): boolean;
+    selectAll(): void;
+    deselect(): void;
+    invertSelection(): void;
+    selectRect(x: number, y: number, width: number, height: number, options?: SelectOptions): void;
+    selectLasso(points: Point[], options?: SelectOptions): void;
+    hasSelection(): boolean;
+    getSelectionBounds(): SelectionBounds | null;
     exportPNG(options?: ExportPNGOptions): Promise<Blob>;
     exportPSD(): Promise<Blob>;
     open(source: ImageSource, options?: OpenOptions): Promise<OpenResult>;

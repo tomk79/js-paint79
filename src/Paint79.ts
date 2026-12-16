@@ -26,6 +26,7 @@ import { pickedColor, pickedPixel } from './input/eyedropper.js';
 import {
   decidePointerDown,
   decidePointerMove,
+  selectionModeFromModifiers,
   shouldSuppressTouchDefault,
   strokeBounds,
   strokeWidth,
@@ -59,12 +60,28 @@ import {
   validateLayerProps,
   validateLineWidth,
   validatePixelSize,
+  validatePoints,
+  validateSelectOptions,
+  validateFiniteNumber,
   validateTool,
   type LayerProps,
   type PointerType,
   type ResolvedOptions,
 } from './model/options.js';
 import { assertCssColor, isCssColor } from './render/color.js';
+import {
+  combineMasks,
+  fullMask,
+  invertMask,
+  maskBoundsWithin,
+  polygonMask,
+  rectMask,
+  type Mask,
+  type Point,
+  type SelectionMode,
+} from './model/selection.js';
+import { NO_SELECTION, type SelectionState } from './render/selection.js';
+import { SelectionOverlay } from './render/SelectionOverlay.js';
 import { tiltOf } from './brush/input.js';
 import type { RawSample } from './brush/stroke-input.js';
 import { createBrushEngine, type BrushEngine } from './render/brush/index.js';
@@ -95,6 +112,8 @@ import type {
   Paint79EventMap,
   Paint79EventName,
   Paint79Options,
+  SelectionBounds,
+  SelectOptions,
   Tool,
 } from './types.js';
 
@@ -107,6 +126,7 @@ const EVENT_NAMES: readonly Paint79EventName[] = [
   'brushchange',
   'layerchange',
   'readonlychange',
+  'selectionchange',
 ];
 
 const SOURCE_TYPE_ERROR =
@@ -133,6 +153,36 @@ interface PickOperation {
   pointerType: PointerType;
   /** 操作を始める前の描画色(取り消したときに戻す) */
   colorBefore: string;
+}
+
+/** 操作中の選択ツール(押してから離すまで。docs/specs/selection.md の「選択ツール」) */
+interface SelectOperation {
+  kind: 'select';
+  pointerId: number;
+  pointerType: PointerType;
+  tool: 'marquee' | 'lasso';
+  /** 押した時点の修飾キーで決めた合成モード */
+  mode: SelectionMode;
+  rect: ClientRectLike;
+  /** 押した位置からの軌跡(キャンバス座標) */
+  points: Point[];
+}
+
+type RegionOperation = SelectOperation;
+
+/** ドキュメントの内容を変更しないツール(読み取り専用モードや、描画できないレイヤーでも使える) */
+function isNonEditingTool(tool: Tool): boolean {
+  return tool === 'eyedropper' || tool === 'marquee' || tool === 'lasso';
+}
+
+/** 選択ツールで作っている図形の線(SVG のパスの書式。キャンバス座標) */
+function previewPath(op: SelectOperation): string {
+  const first = op.points[0]!;
+  const last = op.points[op.points.length - 1]!;
+  if (op.tool === 'marquee') {
+    return `M${first.x} ${first.y}H${last.x}V${last.y}H${first.x}Z`;
+  }
+  return 'M' + op.points.map((p) => `${p.x} ${p.y}`).join('L');
 }
 
 /** レイヤーの構成(並び順・アクティブレイヤー・属性)のスナップショット */
@@ -320,6 +370,11 @@ export default class Paint79 {
   #penDetected = false;
   #stroke: Stroke | null = null;
   #pick: PickOperation | null = null;
+  /** 操作中の選択ツール・移動(docs/specs/selection.md の「操作中の扱い」) */
+  #region: RegionOperation | null = null;
+  /** 選択範囲と浮いた状態(docs/specs/selection.md) */
+  #sel: SelectionState = NO_SELECTION;
+  readonly #overlay: SelectionOverlay;
   /** 乾燥中のストローク(水彩)。frame は requestAnimationFrame の ID */
   #drying: { stroke: Stroke; frame: number } | null = null;
   #historyState = { canUndo: false, canRedo: false };
@@ -356,6 +411,7 @@ export default class Paint79 {
     canvas.style.setProperty('-webkit-user-select', 'none');
     canvas.style.setProperty('-webkit-touch-callout', 'none');
     this.#canvas = canvas;
+    this.#overlay = new SelectionOverlay(container.ownerDocument);
     this.#applySize();
 
     const first = this.#layers.create(this.#newSurface());
@@ -363,6 +419,8 @@ export default class Paint79 {
     this.#layers.setActive(first.id);
 
     container.appendChild(canvas);
+    // 選択範囲の枠は、canvas 要素の直後に重ねる(docs/specs/selection.md の「選択範囲の表示」)
+    container.appendChild(this.#overlay.el);
     this.#render();
     this.#bindPointerEvents();
   }
@@ -595,6 +653,7 @@ export default class Paint79 {
     this.#alive();
     this.#settleDrying();
     this.#cancelStroke();
+    this.#cancelRegion();
     return this.#history.undo();
   }
 
@@ -602,6 +661,7 @@ export default class Paint79 {
     this.#alive();
     this.#settleDrying();
     this.#cancelStroke();
+    this.#cancelRegion();
     return this.#history.redo();
   }
 
@@ -627,6 +687,7 @@ export default class Paint79 {
     this.#alive();
     this.#settleDrying();
     this.#cancelStroke();
+    this.#cancelRegion();
     const layers = [...this.#layers.layers];
     const before = layers.map((l) => cloneSurface(l.surface));
     layers.forEach((l) => clearSurface(l.surface));
@@ -657,6 +718,7 @@ export default class Paint79 {
       resizedSurface(l.surface, newSize, resolved),
     );
     this.#cancelStroke();
+    this.#cancelRegion();
     const oldSize = { width: this.#opts.width, height: this.#opts.height };
     const oldSurfaces = layers.map((l) => l.surface);
     const apply = (size: { width: number; height: number }, surfaces: Surface[]) => {
@@ -666,10 +728,12 @@ export default class Paint79 {
       this.#applySize();
     };
     apply(newSize, newSurfaces);
+    // キャンバスサイズが変わるため、選択を解除する(docs/specs/selection.md の「履歴との関係」)
     this.#commit(
       () => apply(oldSize, oldSurfaces),
       () => apply(newSize, newSurfaces),
       false,
+      { before: this.#sel, after: NO_SELECTION },
     );
   }
 
@@ -711,7 +775,64 @@ export default class Paint79 {
   cancelStroke(): boolean {
     this.#alive();
     // スポイトの操作も、ピンチ等のジェスチャーで同じように取り消せるようにする(docs/specs/api.md の「スポイト」)
-    return this.#cancelStroke() || this.#cancelPick();
+    return this.#cancelStroke() || this.#cancelPick() || this.#cancelRegion();
+  }
+
+  // ---- 選択範囲(docs/specs/selection.md) ----
+
+  selectAll(): void {
+    this.#alive();
+    this.#beforeSelectionChange();
+    this.#setSelection(fullMask(this.#size()));
+  }
+
+  deselect(): void {
+    this.#alive();
+    this.#beforeSelectionChange();
+    this.#setSelection(null);
+  }
+
+  invertSelection(): void {
+    this.#alive();
+    this.#beforeSelectionChange();
+    const mask = this.#sel.mask;
+    if (!mask) return;
+    this.#setSelection(invertMask(mask, this.#size()));
+  }
+
+  selectRect(x: number, y: number, width: number, height: number, options?: SelectOptions): void {
+    this.#alive();
+    const left = validateFiniteNumber(x, 'x');
+    const top = validateFiniteNumber(y, 'y');
+    const w = validateFiniteNumber(width, 'width');
+    const h = validateFiniteNumber(height, 'height');
+    if (w < 0 || h < 0) {
+      throw new RangeError(`width, height には 0 以上の数値を指定してください: ${w}, ${h}`);
+    }
+    const { mode } = validateSelectOptions(options);
+    this.#beforeSelectionChange();
+    const shape = rectMask({ x: left, y: top }, { x: left + w, y: top + h }, this.#size());
+    this.#setSelection(combineMasks(this.#sel.mask, shape, mode, this.#size()));
+  }
+
+  selectLasso(points: Point[], options?: SelectOptions): void {
+    this.#alive();
+    const list = validatePoints(points);
+    const { mode } = validateSelectOptions(options);
+    this.#beforeSelectionChange();
+    const shape = polygonMask(list, this.#size());
+    this.#setSelection(combineMasks(this.#sel.mask, shape, mode, this.#size()));
+  }
+
+  hasSelection(): boolean {
+    this.#alive();
+    return this.#sel.mask !== null;
+  }
+
+  getSelectionBounds(): SelectionBounds | null {
+    this.#alive();
+    const mask = this.#sel.mask;
+    return mask ? maskBoundsWithin(mask, this.#size()) : null;
   }
 
   // ---- 保存・読み込み ----
@@ -808,6 +929,7 @@ export default class Paint79 {
         this.#alive();
         this.#settleDrying();
         this.#cancelStroke();
+        this.#cancelRegion();
         // 保存時のピクセルサイズのまま読み込む(ヘッダーの pixelRatio が 1 でない過去のファイルも拡大・縮小しない)
         this.#opts.width = size.width;
         this.#opts.height = size.height;
@@ -833,6 +955,7 @@ export default class Paint79 {
     bitmap.close();
     this.#settleDrying();
     this.#cancelStroke();
+    this.#cancelRegion();
     this.#opts.width = width;
     this.#opts.height = height;
     const layer = this.#layers.create(surface, { name: newLayerName(this.#opts.locale, 1) });
@@ -921,12 +1044,14 @@ export default class Paint79 {
     this.#drying = null;
     this.#stroke = null;
     this.#pick = null;
+    this.#region = null;
     this.#unbind.forEach((fn) => fn());
     this.#unbind.length = 0;
     this.#emitter.clear();
     this.#history.onChange = null;
     this.#history.clear();
     this.#canvas.remove();
+    this.#overlay.el.remove();
     // canvas のメモリを早めに解放する
     for (const l of this.#layers.layers) {
       l.surface.width = 0;
@@ -952,6 +1077,7 @@ export default class Paint79 {
     this.#canvas.height = height;
     this.#canvas.style.width = `${width / pixelRatio}px`;
     this.#canvas.style.height = `${height / pixelRatio}px`;
+    this.#overlay.setSize(width, height, width / pixelRatio, height / pixelRatio);
   }
 
   /**
@@ -1016,19 +1142,66 @@ export default class Paint79 {
   /**
    * 実行済みの操作を履歴に記録し、変更を反映する。
    * undo / redo は、その操作の前後の状態を復元する関数。
+   * sel は、その操作の前後の選択範囲(浮いた状態を含む)で、アンドゥ・リドゥで復元する。
+   * 省略した場合は、選択範囲を変えず、浮いた状態を終える(移動以外の、履歴に記録される操作。
+   * docs/specs/selection.md の「浮いた状態」)
    */
-  #commit(undo: () => void, redo: () => void, layersChanged: boolean): void {
+  #commit(
+    undo: () => void,
+    redo: () => void,
+    layersChanged: boolean,
+    sel: { before: SelectionState; after: SelectionState } = {
+      before: this.#sel,
+      after: { mask: this.#sel.mask, floating: null },
+    },
+  ): void {
     this.#history.push({
       undo: () => {
         undo();
+        this.#applySel(sel.before);
         this.#afterChange(layersChanged);
       },
       redo: () => {
         redo();
+        this.#applySel(sel.after);
         this.#afterChange(layersChanged);
       },
     });
+    this.#applySel(sel.after);
     this.#afterChange(layersChanged);
+  }
+
+  /**
+   * 選択範囲(と浮いた状態)を置き換え、枠の表示に反映する。
+   * 選択範囲が変わった場合は selectionchange を発生させる(マスクは変更しないため、同一性で判断する)
+   */
+  #applySel(next: SelectionState): void {
+    const prev = this.#sel;
+    this.#sel = next;
+    if (prev.mask === next.mask) return;
+    this.#overlay.setMask(next.mask);
+    this.#emit('selectionchange', {
+      hasSelection: next.mask !== null,
+      bounds: next.mask ? maskBoundsWithin(next.mask, this.#size()) : null,
+    });
+  }
+
+  #size(): { width: number; height: number } {
+    return { width: this.#opts.width, height: this.#opts.height };
+  }
+
+  /**
+   * 選択範囲を変更する操作の前処理。乾燥中の水彩を乾かし、操作中の選択・移動を取り消す
+   * (docs/specs/selection.md の「操作中の扱い」)
+   */
+  #beforeSelectionChange(): void {
+    this.#settleDrying();
+    this.#cancelRegion();
+  }
+
+  /** 選択範囲を変更する(履歴には記録しない)。浮いた状態は終える */
+  #setSelection(mask: Mask | null): void {
+    this.#applySel({ mask, floating: null });
   }
 
   #structure(): Structure {
@@ -1117,6 +1290,7 @@ export default class Paint79 {
         const surfaces = decoded.layers.map((l) => rasterSurface(width, height, l));
         this.#settleDrying();
         this.#cancelStroke();
+        this.#cancelRegion();
         this.#opts.width = width;
         this.#opts.height = height;
         // PSD には背景色がないため、PSD の透明部分をそのまま再現する
@@ -1141,6 +1315,7 @@ export default class Paint79 {
     if (!composite) throw new Error('PSD に統合画像がないため、読み込めません');
     const surface = rasterSurface(width, height, { left: 0, top: 0, ...composite });
     this.#cancelStroke();
+    this.#cancelRegion();
     this.#opts.width = width;
     this.#opts.height = height;
     const layer = this.#layers.create(surface, { name: newLayerName(this.#opts.locale, 1) });
@@ -1151,6 +1326,8 @@ export default class Paint79 {
 
   #afterOpen(): void {
     this.#applySize();
+    // 選択範囲はファイルに保存しないため、読み込むと選択範囲なしになる
+    this.#applySel(NO_SELECTION);
     this.#history.clear();
     this.#render();
     this.#emitLayerChange();
@@ -1184,7 +1361,7 @@ export default class Paint79 {
         touchTypes: Array.from(touches, (t) => (t as Touch & { touchType?: string }).touchType),
         readOnly: this.#opts.readOnly,
         pointerTypes: this.#opts.pointerTypes,
-        nonEditing: this.#opts.tool === 'eyedropper',
+        nonEditing: isNonEditingTool(this.#opts.tool),
       });
       if (suppress) e.preventDefault();
     };
@@ -1199,9 +1376,9 @@ export default class Paint79 {
     // マウスは主ボタン(左ボタン)のみで描画する
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const layer = this.#layers.active;
-    const eyedropper = this.#opts.tool === 'eyedropper';
-    // 描画中のストロークと操作中のスポイトは、どちらも同時に 1 つだけ
-    const active = this.#stroke ?? this.#pick;
+    const tool = this.#opts.tool;
+    // 描画中のストローク、操作中のスポイト・選択・移動は、同時に 1 つだけ
+    const active = this.#stroke ?? this.#pick ?? this.#region;
     const decision = decidePointerDown({
       pointerType: e.pointerType,
       readOnly: this.#opts.readOnly,
@@ -1212,23 +1389,89 @@ export default class Paint79 {
       pointerId: e.pointerId,
       activeStrokePointerType: active?.pointerType ?? null,
       activeStrokePointerId: active?.pointerId ?? null,
-      nonEditing: eyedropper,
+      nonEditing: isNonEditingTool(tool),
     });
     if (decision === 'ignore') return;
     if (decision === 'restart') {
-      // pointerup を取りこぼしていたので、描画中のストローク・操作中のスポイトを確定してから判断し直す
+      // pointerup を取りこぼしていたので、描画中・操作中のものを確定してから判断し直す
       if (this.#stroke) this.#finishStroke(this.#stroke, null);
       this.#pick = null;
+      if (this.#region) this.#finishRegion(this.#region, null);
       this.#onPointerDown(e);
       return;
     }
     e.preventDefault();
     this.#settleDrying();
     if (decision === 'replace') {
-      if (!this.#cancelStroke()) this.#cancelPick();
+      if (!this.#cancelStroke() && !this.#cancelPick()) this.#cancelRegion();
     }
-    if (eyedropper) this.#startPick(e);
+    if (tool === 'eyedropper') this.#startPick(e);
+    else if (tool === 'marquee' || tool === 'lasso') this.#startSelect(e, tool);
     else this.#startStroke(e, layer);
+  }
+
+  /** 操作の間、矩形は押した時点の値を使う(表示が変わっても、押した位置を基準にする) */
+  #clientRect(): ClientRectLike {
+    const r = this.#canvas.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+
+  #canvasPoint(e: PointerEvent, rect: ClientRectLike): Point {
+    return toCanvasPoint(e.clientX, e.clientY, rect, this.#opts.width, this.#opts.height);
+  }
+
+  #startSelect(e: PointerEvent, tool: 'marquee' | 'lasso'): void {
+    this.#capturePointer(e.pointerId);
+    const rect = this.#clientRect();
+    const op: SelectOperation = {
+      kind: 'select',
+      pointerId: e.pointerId,
+      pointerType: e.pointerType as PointerType,
+      tool,
+      mode: selectionModeFromModifiers(e.shiftKey, e.altKey),
+      rect,
+      points: [this.#canvasPoint(e, rect)],
+    };
+    this.#region = op;
+    this.#overlay.setPreview(previewPath(op));
+  }
+
+  /** 操作中の選択・移動を、ポインターの移動に合わせて進める */
+  #extendRegion(op: RegionOperation, events: PointerEvent[]): void {
+    for (const ev of events) {
+      const p = this.#canvasPoint(ev, op.rect);
+      const last = op.points[op.points.length - 1]!;
+      if (p.x === last.x && p.y === last.y) continue;
+      // 矩形選択では、押した位置と現在の位置だけを使う
+      if (op.tool === 'marquee' && op.points.length > 1) op.points[1] = p;
+      else op.points.push(p);
+    }
+    this.#overlay.setPreview(previewPath(op));
+  }
+
+  /**
+   * 操作中の選択・移動を確定する。up は pointerup のイベントで、その位置まで進める。
+   * 取りこぼしによる確定では null
+   */
+  #finishRegion(op: RegionOperation, up: PointerEvent | null): void {
+    if (up) this.#extendRegion(op, [up]);
+    this.#region = null;
+    this.#overlay.setPreview(null);
+    const size = this.#size();
+    const first = op.points[0]!;
+    const last = op.points[op.points.length - 1]!;
+    const shape =
+      op.tool === 'marquee' ? rectMask(first, last, size) : polygonMask(op.points, size);
+    this.#setSelection(combineMasks(this.#sel.mask, shape, op.mode, size));
+  }
+
+  /** 操作中の選択・移動を取り消す(選択範囲も画素も変更しない)。取り消した場合 true */
+  #cancelRegion(): boolean {
+    const op = this.#region;
+    if (!op) return false;
+    this.#region = null;
+    this.#overlay.setPreview(null);
+    return true;
   }
 
   #capturePointer(pointerId: number): void {
@@ -1366,6 +1609,22 @@ export default class Paint79 {
   }
 
   #onPointerMove(e: PointerEvent): void {
+    const region = this.#region;
+    if (region && e.pointerId === region.pointerId) {
+      const action = decidePointerMove({
+        isStrokePointer: true,
+        pointerType: e.pointerType,
+        buttons: e.buttons,
+      });
+      // ボタンを離した後のホバー位置は、操作に含めない
+      if (action === 'finish') {
+        this.#finishRegion(region, null);
+        return;
+      }
+      const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      this.#extendRegion(region, coalesced.length > 0 ? coalesced : [e]);
+      return;
+    }
     const pick = this.#pick;
     if (pick && e.pointerId === pick.pointerId) {
       const action = decidePointerMove({
@@ -1396,12 +1655,14 @@ export default class Paint79 {
 
   #onPointerUp(e: PointerEvent): void {
     if (this.#pick?.pointerId === e.pointerId) this.#pick = null;
+    if (this.#region?.pointerId === e.pointerId) this.#finishRegion(this.#region, e);
     const stroke = this.#stroke;
     if (stroke && e.pointerId === stroke.pointerId) this.#finishStroke(stroke, e);
   }
 
   #onLostPointerCapture(e: PointerEvent): void {
     if (this.#pick?.pointerId === e.pointerId) this.#pick = null;
+    if (this.#region?.pointerId === e.pointerId) this.#finishRegion(this.#region, null);
     const stroke = this.#stroke;
     if (stroke && e.pointerId === stroke.pointerId) this.#finishStroke(stroke, null);
   }
@@ -1453,13 +1714,17 @@ export default class Paint79 {
       // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える
       const before = copyRect(backup, rect);
       const after = copyRect(layer.surface, rect);
+      // ストロークは選択範囲を変えない。アンドゥ・リドゥでは、記録した時点の選択範囲に戻す
+      const sel = this.#sel;
       this.#history.push({
         undo: () => {
           restoreRect(layer.surface, before, rect);
+          this.#applySel(sel);
           this.#afterChange(false);
         },
         redo: () => {
           restoreRect(layer.surface, after, rect);
+          this.#applySel(sel);
           this.#afterChange(false);
         },
       });
@@ -1498,6 +1763,7 @@ export default class Paint79 {
 
   #onPointerCancel(e: PointerEvent): void {
     if (this.#pick?.pointerId === e.pointerId) this.#cancelPick();
+    if (this.#region?.pointerId === e.pointerId) this.#cancelRegion();
     if (this.#stroke && e.pointerId === this.#stroke.pointerId) this.#cancelStroke();
   }
 
@@ -1507,6 +1773,8 @@ export default class Paint79 {
    */
   #cancelStrokeOn(...layers: Layer<Surface>[]): void {
     if (this.#stroke && layers.includes(this.#stroke.layer)) this.#cancelStroke();
+    // 選択・移動の操作は、レイヤーによらず取り消す(docs/specs/selection.md の「操作中の扱い」)
+    this.#cancelRegion();
   }
 
   /** 描画中のストロークを取り消す(履歴にもイベントにも残さない)。取り消した場合 true */

@@ -6,6 +6,7 @@ declare namespace Paint79 {
   export type BlendMode = _types.BlendMode;
   export type BrushSettingsMap = _types.BrushSettingsMap;
   export type BrushTool = _types.BrushTool;
+  export type CopyOptions = _types.CopyOptions;
   export type ExportPNGOptions = _types.ExportPNGOptions;
   export type GPenSettings = _types.GPenSettings;
   export type ImageSource = _types.ImageSource;
@@ -18,12 +19,17 @@ declare namespace Paint79 {
   export type Paint79EventMap = _types.Paint79EventMap;
   export type Paint79EventName = _types.Paint79EventName;
   export type Paint79Options = _types.Paint79Options;
+  export type PasteOptions = _types.PasteOptions;
   export type PencilSettings = _types.PencilSettings;
+  export type Point = _types.Point;
   export type PointerType = _types.PointerType;
   export type ResizeAnchor = _types.ResizeAnchor;
   export type ResizeInterpolation = _types.ResizeInterpolation;
   export type ResizeMode = _types.ResizeMode;
   export type ResizeOptions = _types.ResizeOptions;
+  export type SelectOptions = _types.SelectOptions;
+  export type SelectionBounds = _types.SelectionBounds;
+  export type SelectionMode = _types.SelectionMode;
   export type Tool = _types.Tool;
   export type WatercolorSettings = _types.WatercolorSettings;
 }

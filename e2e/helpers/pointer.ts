@@ -18,6 +18,9 @@ export interface PointerOptions {
   /** ペンの高度角・方位角(ラジアン)。省略時は PointerEvent の既定値 */
   altitudeAngle?: number;
   azimuthAngle?: number;
+  /** 修飾キー(選択ツールの合成モード、移動の複製・縦横の固定に使う) */
+  shiftKey?: boolean;
+  altKey?: boolean;
 }
 
 export interface StrokeOptions extends PointerOptions {
@@ -50,6 +53,8 @@ interface RawEvent {
   tiltY?: number | undefined;
   altitudeAngle?: number | undefined;
   azimuthAngle?: number | undefined;
+  shiftKey?: boolean | undefined;
+  altKey?: boolean | undefined;
 }
 
 /**
@@ -82,6 +87,8 @@ async function dispatch(page: Page, events: RawEvent[], interval = 0): Promise<v
             pressure: e.pressure,
             button: e.button ?? (e.type === 'pointerdown' || e.type === 'pointerup' ? 0 : -1),
             buttons: e.buttons ?? (e.type === 'pointerdown' || e.type === 'pointermove' ? 1 : 0),
+            shiftKey: e.shiftKey ?? false,
+            altKey: e.altKey ?? false,
             ...tilt,
           }),
         );
@@ -116,6 +123,8 @@ export async function sendPointer(
       pointerId,
       button: options.button,
       buttons: options.buttons,
+      shiftKey: options.shiftKey,
+      altKey: options.altKey,
     },
   ]);
 }
@@ -140,6 +149,8 @@ export async function drawStroke(
     tiltY: options.tiltY,
     altitudeAngle: options.altitudeAngle,
     azimuthAngle: options.azimuthAngle,
+    shiftKey: options.shiftKey,
+    altKey: options.altKey,
   }));
   if (!options.keepDown) {
     const last = points[points.length - 1]!;
@@ -150,6 +161,8 @@ export async function drawStroke(
       pressure: 0,
       pointerType,
       pointerId,
+      shiftKey: options.shiftKey,
+      altKey: options.altKey,
     });
   }
   await dispatch(page, events, options.interval);

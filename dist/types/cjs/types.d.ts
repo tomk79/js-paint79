@@ -1,11 +1,13 @@
 import type { BlendMode } from './format/paint79-chunk.js';
 import type { PointerType, Tool } from './model/options.js';
 import type { LayerInfo } from './model/LayerStack.js';
+import type { SelectionMode } from './model/selection.js';
 import type { BrushSettingsMap, BrushTool } from './brush/settings.js';
 export type { BlendMode } from './format/paint79-chunk.js';
 export type { Paint79Options, PointerType, Tool } from './model/options.js';
 export type { LayerInfo } from './model/LayerStack.js';
 export type { BrushSettingsMap, BrushTool, GPenSettings, PencilSettings, WatercolorSettings, } from './brush/settings.js';
+export type { Point, SelectionMode } from './model/selection.js';
 export type { ResizeAnchor, ResizeInterpolation, ResizeMode, ResizeOptions, } from './model/resize.js';
 export interface AddLayerOptions {
     name?: string;
@@ -30,6 +32,23 @@ export interface OpenResult {
 }
 export interface LoadImageOptions {
     layerId?: string;
+}
+/** 選択範囲の境界の矩形(docs/specs/api.md の getSelectionBounds()) */
+export interface SelectionBounds {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+export interface SelectOptions {
+    mode?: SelectionMode;
+}
+export interface CopyOptions {
+    merged?: boolean;
+}
+export interface PasteOptions {
+    x?: number;
+    y?: number;
 }
 export interface Paint79EventMap {
     strokestart: {
@@ -65,6 +84,10 @@ export interface Paint79EventMap {
     };
     readonlychange: {
         readOnly: boolean;
+    };
+    selectionchange: {
+        hasSelection: boolean;
+        bounds: SelectionBounds | null;
     };
 }
 export type Paint79EventName = keyof Paint79EventMap;
