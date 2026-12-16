@@ -15,6 +15,7 @@ export declare class PencilEngine implements BrushEngine {
         color: string;
         lineWidth: number;
         settings: PencilSettings;
+        clip?: Path2D | null;
     });
     add(samples: readonly RawSample[]): void;
     end(up: RawSample | null): void;

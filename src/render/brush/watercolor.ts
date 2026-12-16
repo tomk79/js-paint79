@@ -23,6 +23,7 @@ function rgbaOf(color: string): [number, number, number, number] {
 export class WatercolorEngine implements BrushEngine {
   readonly #layer: Surface;
   readonly #stroke: WatercolorStroke;
+  readonly #clip: Path2D | null;
 
   constructor(opts: {
     layer: Surface;
@@ -31,7 +32,9 @@ export class WatercolorEngine implements BrushEngine {
     lineWidth: number;
     settings: WatercolorSettings;
     pen: boolean;
+    clip?: Path2D | null;
   }) {
+    this.#clip = opts.clip ?? null;
     this.#layer = opts.layer;
     const backup = context(opts.backup);
     this.#stroke = new WatercolorStroke({
@@ -84,6 +87,23 @@ export class WatercolorEngine implements BrushEngine {
     const rect = this.#stroke.takeChanged();
     if (!rect) return;
     const img = new ImageData(this.#stroke.render(rect), rect.width, rect.height);
-    context(this.#layer).putImageData(img, rect.x, rect.y);
+    if (!this.#clip) {
+      context(this.#layer).putImageData(img, rect.x, rect.y);
+      return;
+    }
+    // putImageData は切り抜きを無視するため、一度別の canvas に置いてから、切り抜いて描く。
+    // にじみの計算は範囲の外にも及ぶが、範囲の外の画素は一度も変更しないため、ストローク前のまま残る
+    // (docs/specs/selection.md の「描画の制限」)
+    const tmp = createSurface(rect.width, rect.height);
+    context(tmp).putImageData(img, 0, 0);
+    const ctx = context(this.#layer);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clip(this.#clip);
+    ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+    ctx.drawImage(tmp, rect.x, rect.y);
+    ctx.restore();
   }
 }

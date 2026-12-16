@@ -80,7 +80,7 @@ import {
   type Point,
   type SelectionMode,
 } from './model/selection.js';
-import { NO_SELECTION, type SelectionState } from './render/selection.js';
+import { NO_SELECTION, maskPath, type SelectionState } from './render/selection.js';
 import { SelectionOverlay } from './render/SelectionOverlay.js';
 import { tiltOf } from './brush/input.js';
 import type { RawSample } from './brush/stroke-input.js';
@@ -1533,13 +1533,15 @@ export default class Paint79 {
   #startStroke(e: PointerEvent, layer: Layer<Surface>): void {
     this.#capturePointer(e.pointerId);
     const r = this.#canvas.getBoundingClientRect();
+    // 開始時点の選択範囲の内側だけに描く(docs/specs/selection.md の「描画の制限」)
+    const clip = this.#sel.mask ? maskPath(this.#sel.mask) : null;
     const stroke: Stroke = {
       pointerId: e.pointerId,
       pointerType: e.pointerType as PointerType,
       layer,
       backup: cloneSurface(layer.surface),
       points: [],
-      style: { tool: this.#opts.tool, color: this.#opts.color },
+      style: { tool: this.#opts.tool, color: this.#opts.color, clip },
       lineWidth: this.#opts.lineWidth,
       rect: { left: r.left, top: r.top, width: r.width, height: r.height },
       engine: null,
@@ -1551,6 +1553,7 @@ export default class Paint79 {
       lineWidth: this.#opts.lineWidth,
       settings: this.#brushes,
       pen: stroke.pointerType === 'pen',
+      clip,
     });
     const p = this.#pointOf(e, stroke);
     this.#stroke = stroke;

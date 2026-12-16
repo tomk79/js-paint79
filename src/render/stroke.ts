@@ -6,6 +6,8 @@ import { context, type Surface } from './surface.js';
 export interface StrokeStyle {
   tool: Tool;
   color: string;
+  /** 描画を制限する範囲(選択範囲。docs/specs/selection.md の「描画の制限」)。null なら制限しない */
+  clip?: Path2D | null;
 }
 
 function prepare(surface: Surface, style: StrokeStyle): CanvasRenderingContext2D {
@@ -13,6 +15,7 @@ function prepare(surface: Surface, style: StrokeStyle): CanvasRenderingContext2D
   ctx.save();
   // 座標と線の太さはキャンバスのピクセル単位なので、変換は行わない
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (style.clip) ctx.clip(style.clip);
   ctx.globalAlpha = 1;
   // 消しゴムは描画内容を透明に戻す(背景色で塗るのではない)
   ctx.globalCompositeOperation = style.tool === 'eraser' ? 'destination-out' : 'source-over';

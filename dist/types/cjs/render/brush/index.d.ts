@@ -13,6 +13,8 @@ export interface BrushContext {
     settings: BrushSettingsMap;
     /** ペンの入力か */
     pen: boolean;
+    /** 描画を制限する範囲(選択範囲)。null なら制限しない */
+    clip: Path2D | null;
 }
 /** ブラシのツールであればそのエンジンを、ペン・消しゴムであれば null を返す */
 export declare function createBrushEngine(tool: Tool, ctx: BrushContext): BrushEngine | null;

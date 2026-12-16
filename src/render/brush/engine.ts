@@ -21,7 +21,8 @@ export interface BrushEngine {
 
 /**
  * レイヤーの rect の範囲を、ストローク開始前の内容(backup)に戻してから、
- * ストロークの結果(buffer)を濃さ alpha で重ねる
+ * ストロークの結果(buffer)を濃さ alpha で重ねる。
+ * clip があれば、その範囲(選択範囲)の外は変更しない(docs/specs/selection.md の「描画の制限」)
  */
 export function composeRect(
   layer: Surface,
@@ -29,11 +30,14 @@ export function composeRect(
   buffer: Surface,
   rect: PixelRect,
   alpha: number,
+  clip: Path2D | null = null,
 ): void {
   const { x, y, width: w, height: h } = rect;
   const ctx = context(layer);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // 範囲の外の画素は一度も変更しないため、ストローク開始前の内容のまま残る
+  if (clip) ctx.clip(clip);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(x, y, w, h);

@@ -17,6 +17,7 @@ export declare class GPenEngine implements BrushEngine {
         color: string;
         lineWidth: number;
         settings: GPenSettings;
+        clip?: Path2D | null;
     });
     add(samples: readonly RawSample[]): void;
     end(up: RawSample | null): void;

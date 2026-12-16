@@ -49,6 +49,7 @@ export class GPenEngine implements BrushEngine {
   readonly #nodes: Node[] = [];
   readonly #bounds = new Bounds();
   readonly #maxStep: number;
+  readonly #clip: Path2D | null;
   #alpha = 0;
 
   constructor(opts: {
@@ -57,7 +58,9 @@ export class GPenEngine implements BrushEngine {
     color: string;
     lineWidth: number;
     settings: GPenSettings;
+    clip?: Path2D | null;
   }) {
+    this.#clip = opts.clip ?? null;
     this.#layer = opts.layer;
     this.#backup = opts.backup;
     this.#color = opts.color;
@@ -217,6 +220,6 @@ export class GPenEngine implements BrushEngine {
     ctx.fillStyle = this.#color;
     ctx.fillRect(x, y, w, h);
     ctx.restore();
-    composeRect(this.#layer, this.#backup, this.#colored, rect, this.#alpha);
+    composeRect(this.#layer, this.#backup, this.#colored, rect, this.#alpha, this.#clip);
   }
 }

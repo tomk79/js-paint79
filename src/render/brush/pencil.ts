@@ -28,6 +28,7 @@ export class PencilEngine implements BrushEngine {
   /** 描画色を付ける前の、濃さだけの画像 */
   readonly #mask: Surface;
   readonly #buffer: Surface;
+  readonly #clip: Path2D | null;
 
   constructor(opts: {
     layer: Surface;
@@ -35,7 +36,9 @@ export class PencilEngine implements BrushEngine {
     color: string;
     lineWidth: number;
     settings: PencilSettings;
+    clip?: Path2D | null;
   }) {
+    this.#clip = opts.clip ?? null;
     const { width, height } = opts.layer;
     this.#layer = opts.layer;
     this.#backup = opts.backup;
@@ -104,6 +107,6 @@ export class PencilEngine implements BrushEngine {
     ctx.fillStyle = this.#color;
     ctx.fillRect(x, y, w, h);
     ctx.restore();
-    composeRect(this.#layer, this.#backup, this.#buffer, rect, 1);
+    composeRect(this.#layer, this.#backup, this.#buffer, rect, 1, this.#clip);
   }
 }

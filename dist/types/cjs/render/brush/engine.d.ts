@@ -18,6 +18,7 @@ export interface BrushEngine {
 }
 /**
  * レイヤーの rect の範囲を、ストローク開始前の内容(backup)に戻してから、
- * ストロークの結果(buffer)を濃さ alpha で重ねる
+ * ストロークの結果(buffer)を濃さ alpha で重ねる。
+ * clip があれば、その範囲(選択範囲)の外は変更しない(docs/specs/selection.md の「描画の制限」)
  */
-export declare function composeRect(layer: Surface, backup: Surface, buffer: Surface, rect: PixelRect, alpha: number): void;
+export declare function composeRect(layer: Surface, backup: Surface, buffer: Surface, rect: PixelRect, alpha: number, clip?: Path2D | null): void;

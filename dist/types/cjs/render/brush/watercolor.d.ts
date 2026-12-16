@@ -13,6 +13,7 @@ export declare class WatercolorEngine implements BrushEngine {
         lineWidth: number;
         settings: WatercolorSettings;
         pen: boolean;
+        clip?: Path2D | null;
     });
     add(samples: readonly RawSample[]): void;
     end(up: RawSample | null): void;
