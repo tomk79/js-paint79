@@ -22,7 +22,7 @@ new Paint79(container, options);
 | `width` | `number` | 親要素の幅 × `pixelRatio`(端数は切り捨て) | キャンバスの幅(ピクセル数。正の整数) |
 | `height` | `number` | 親要素の高さ × `pixelRatio`(端数は切り捨て) | キャンバスの高さ(ピクセル数。正の整数) |
 | `background` | `string \| null` | `'#ffffff'` | 背景色。`null` の場合は透明 |
-| `tool` | `'pen' \| 'eraser' \| 'eyedropper' \| 'pencil' \| 'gpen' \| 'watercolor'` | `'pen'` | 初期ツール |
+| `tool` | `'pen' \| 'eraser' \| 'eyedropper' \| 'pencil' \| 'gpen' \| 'watercolor' \| 'marquee' \| 'lasso' \| 'move'` | `'pen'` | 初期ツール |
 | `color` | `string` | `'#000000'` | 初期の描画色(CSS カラー文字列) |
 | `lineWidth` | `number` | `4` | 初期の線の太さ(ピクセル) |
 | `pressure` | `boolean` | `true` | ペンの筆圧を線の太さに反映するか。`false` の場合、[ブラシ](brushes.md#筆圧) はペンの筆圧を、マウスと同じく動かす速さから推定する |
@@ -40,7 +40,7 @@ new Paint79(container, options);
 
 | メソッド | 戻り値 | 説明 |
 | --- | --- | --- |
-| `setTool(tool)` | `void` | ツールを切り替える(`'pen'`: ペン、`'eraser'`: 消しゴム、`'eyedropper'`: [スポイト](#スポイト)、`'pencil'`: 鉛筆、`'gpen'`: Gペン、`'watercolor'`: 水彩。ブラシは [ブラシ](brushes.md) を参照) |
+| `setTool(tool)` | `void` | ツールを切り替える(`'pen'`: ペン、`'eraser'`: 消しゴム、`'eyedropper'`: [スポイト](#スポイト)、`'pencil'`: 鉛筆、`'gpen'`: Gペン、`'watercolor'`: 水彩、`'marquee'`: 矩形選択、`'lasso'`: 投げ縄、`'move'`: 移動。ブラシは [ブラシ](brushes.md)、選択と移動は [選択範囲](selection.md) を参照) |
 | `getTool()` | `string` | 現在のツールを返す |
 | `setColor(color)` | `void` | 描画色を設定する |
 | `getColor()` | `string` | 現在の描画色を返す |
@@ -117,7 +117,26 @@ new Paint79(container, options);
 | `setBackground(color)` | `void` | 背景色を変更する。`null` で透明(アンドゥ可能) |
 | `getBackground()` | `string \| null` | 現在の背景色を返す |
 | `getCanvas()` | `HTMLCanvasElement` | 画面表示用の canvas 要素を返す |
-| `cancelStroke()` | `boolean` | 描画中のストローク、または操作中の [スポイト](#スポイト) を取り消す。取り消すものがあった場合 `true`(詳細は後述) |
+| `cancelStroke()` | `boolean` | 描画中のストローク、または操作中の [スポイト](#スポイト)・[選択・移動](selection.md#操作中の扱い) を取り消す。取り消すものがあった場合 `true`(詳細は後述) |
+
+### 選択範囲
+
+選択範囲、移動、コピー・ペーストの詳細は [選択範囲](selection.md) を参照してください。
+
+| メソッド | 戻り値 | 説明 |
+| --- | --- | --- |
+| `selectAll()` | `void` | キャンバス全体を選択する |
+| `deselect()` | `void` | 選択を解除する(選択範囲なしにする) |
+| `invertSelection()` | `void` | 選択範囲を反転する(キャンバスのうち、選択されていない画素を選択する)。選択範囲がない場合は何もしない |
+| `selectRect(x, y, width, height, options?)` | `void` | 左上が `(x, y)`、大きさが `width` × `height` の矩形を選択する。`options.mode` は [合成モード](selection.md#合成モード)(既定値は `'replace'`) |
+| `selectLasso(points, options?)` | `void` | 点の列 `points`(`{ x, y }` の配列)を閉じた多角形を選択する。`options.mode` は `selectRect()` と同じ |
+| `hasSelection()` | `boolean` | 選択範囲があるかどうか(キャンバスの外にはみ出している場合を含む) |
+| `getSelectionBounds()` | `{ x, y, width, height } \| null` | 選択範囲のうち、キャンバスの中にある部分を囲む最小の矩形。選択範囲がない場合と、すべてキャンバスの外にある場合は `null` |
+| `copy(options?)` | `Promise<Blob>` | 選択範囲の画像を PNG で返す。`options.merged` が `true` の場合は、アクティブレイヤーではなく完成イメージから取る |
+| `cut()` | `Promise<Blob>` | `copy()` と同じ画像を返し、アクティブレイヤーの選択範囲の中を透明にする(アンドゥ可能) |
+| `eraseSelection()` | `boolean` | アクティブレイヤーの選択範囲の中を透明にする(アンドゥ可能)。消去するものがない場合は `false` |
+| `paste(source, options?)` | `Promise<string>` | 画像を新しいレイヤーに貼り付け、そのレイヤーの ID を返す(アンドゥ可能)。`options.x`, `options.y` は貼り付ける位置(左上) |
+| `moveSelectedPixels(dx, dy)` | `void` | アクティブレイヤーの選択範囲の中の画素(選択範囲がなければレイヤー全体)と選択範囲を、`dx`, `dy` だけ動かす(アンドゥ可能) |
 
 ### 保存・読み込み
 
@@ -175,7 +194,7 @@ new Paint79(container, options);
 
 | メソッド | 戻り値 | 説明 |
 | --- | --- | --- |
-| `destroy()` | `void` | イベントリスナーを解除し、生成した canvas を DOM から取り除く |
+| `destroy()` | `void` | イベントリスナーを解除し、生成した要素(canvas、[選択範囲の表示](selection.md#選択範囲の表示))を DOM から取り除く |
 
 ## イベント
 
@@ -200,6 +219,7 @@ paint79.on('layerchange', (event) => {
 | `brushchange` | `{ tool, settings }` | ブラシの設定が変更されたとき。`tool` は変更されたブラシ、`settings` はそのブラシの変更後のすべての設定(`getBrushSettings()` と同じ形式) |
 | `layerchange` | `{ layers, activeLayerId }` | レイヤーの構成・属性・アクティブレイヤーが変化したとき。`layers` は `getLayers()` と同じ形式 |
 | `readonlychange` | `{ readOnly }` | 読み取り専用モードが切り替わったとき |
+| `selectionchange` | `{ hasSelection, bounds }` | 選択範囲が変化したとき(移動、アンドゥ・リドゥによる変化を含む)。`hasSelection` は `hasSelection()`、`bounds` は `getSelectionBounds()` と同じ値 |
 
 座標 `x`, `y` はキャンバス左上を原点とした、ピクセル単位の値です([単位と座標系](document-model.md#単位と座標系))。
 
@@ -208,6 +228,7 @@ paint79.on('layerchange', (event) => {
 - `historychange` は、`canUndo` / `canRedo` のどちらかの値が変化したときにのみ発生します
 - `toolchange` と `brushchange` は、値が実際に変化したときにのみ発生します。同じ値を設定しても発生しません。コンストラクタのオプションでは発生しません
 - `readonlychange` も、値が実際に変化したときにのみ発生します。コンストラクタの `readOnly` オプションでは発生しません
+- `selectionchange` は、選択範囲を変更する操作のたびに発生します。結果が同じ選択範囲でも発生します。ただし、選択範囲なしの状態で選択範囲なしにする操作(`deselect()` 等)では発生しません。移動の操作中は発生せず、ポインターを離したときに 1 回発生します
 
 ## 詳細な振る舞い
 
@@ -224,6 +245,13 @@ paint79.on('layerchange', (event) => {
   - ブラシの設定(`setBrushSettings()` の `settings`、`brushSettings` オプションの各ブラシの値): オブジェクトでない場合と、そのブラシにない項目を含む場合は `TypeError`、値が数値でない場合は `TypeError`、[範囲](brushes.md#ブラシの設定) 外の場合(`NaN` を含む)は `RangeError`。`brushSettings` オプションに `pencil`, `gpen`, `watercolor` 以外のキーがある場合も `TypeError`。例外を投げた場合、設定は変更しません
   - `color`, `background`: CSS カラーとして解釈できる文字列(`background` は `null` も可)。文字列でない場合は `TypeError`、空文字列やブラウザが CSS カラーとして解釈できない文字列の場合は `RangeError`
   - `locale`: 空でない文字列。文字列でない場合は `TypeError`、空文字列(前後の空白を除いた結果が空の場合を含む)の場合は `RangeError`。対応していない言語は例外にせず、[言語の決定](i18n.md#言語の決定) の規則で `'en'` として扱う
+- 選択範囲のメソッド
+  - `selectRect()` の `x`, `y`, `width`, `height`: 数値でない場合は `TypeError`、有限数でない場合と、`width`, `height` が負の場合は `RangeError`
+  - `selectLasso()` の `points`: 配列でない場合、要素が `x`, `y` を持つオブジェクトでない場合、`x`, `y` が数値でない場合は `TypeError`、有限数でない場合は `RangeError`
+  - `options`: オブジェクトでない場合(`undefined` を除く)は `TypeError`。`mode` が文字列でない場合は `TypeError`、合成モードのいずれでもない場合は `RangeError`
+  - `copy()` の `options.merged`: 真偽値でない場合は `TypeError`
+  - `paste()` の `options.x`, `options.y`: 数値でない場合は `TypeError`、整数でない場合は `RangeError`。`source` の検証は `loadImage()` と同じ
+  - `moveSelectedPixels()` の `dx`, `dy`: 数値でない場合は `TypeError`、整数でない場合は `RangeError`
 - 存在しないレイヤー ID を指定した場合は `RangeError` を投げます(`getLayer()` のみ `null` を返します)
 - `destroy()` の後にメソッドを呼び出した場合は `Error` を投げます
 
@@ -280,10 +308,11 @@ paint79.resize(1000, 800, { anchor: 'top-left' }); // 左上を基準に、余�
   - ポインターの種類が `pointerTypes` に含まれない
   - アクティブレイヤーがロックされている、または非表示である
   - `palmRejection` によって無視されるタッチ入力である
+- **選択範囲**: 選択範囲がある場合、ストロークは選択範囲の中の画素だけを変更します([描画の制限](selection.md#描画の制限))。ツールが選択ツール・移動の場合の振る舞いは [選択範囲](selection.md) を参照してください
 - **筆圧**: ペンと消しゴムでは、`pressure` が `true` で、ポインターの種類が `'pen'` の場合、線の太さは `lineWidth × max(筆圧, 0.1)` になります。それ以外の場合は `lineWidth` です。ブラシの筆圧は [ブラシの「筆圧」](brushes.md#筆圧) を参照してください
 - **パームリジェクション**: `palmRejection` が `true` の場合、そのインスタンスでペン入力を一度でも検出した後は、タッチ入力を無視します。タッチによるストロークの描画中にペン入力を検出した場合は、そのタッチのストロークを取り消し、ペンのストロークを開始します
 - **選択の抑止**: canvas 要素では、ブラウザによるテキストの選択(タッチの長押し等で始まるもの)と、タッチの長押しで表示されるメニュー(iOS の吹き出しメニュー等)を抑止します。ペンで描く手のひらが canvas に触れたまま止まると、ブラウザがこれを長押しとして扱って選択を始め、その後のペンの入力が描画に届かなくなるためです。この抑止は `palmRejection`、`pointerTypes`、`readOnly` の設定によらず行います。canvas 要素の外(`container` やページの他の部分)の振る舞いは変更しません
-- **ペンによるシステムのジェスチャーの抑止**: ペンで描画できる間(`pointerTypes` に `'pen'` を含み、`readOnly` が `false` であるか、ツールが [スポイト](#スポイト)(読み取り専用モードでも使える)である間)は、canvas 要素上のペンの接触(タッチイベントの `Touch.touchType` が `'stylus'` のもの)について、`touchstart` と `touchmove` の既定の動作を抑止します。iPadOS のスクリブル(手書き入力)がペンの入力を手書きとして先に受け取り、素早く書いたストロークが描画に届かなくなること、ペンのダブルタップで拡大鏡が表示されることを防ぐためです
+- **ペンによるシステムのジェスチャーの抑止**: ペンで描画できる間(`pointerTypes` に `'pen'` を含み、`readOnly` が `false` であるか、ツールが [スポイト](#スポイト) または [選択ツール](selection.md#選択ツール)(読み取り専用モードでも使える)である間)は、canvas 要素上のペンの接触(タッチイベントの `Touch.touchType` が `'stylus'` のもの)について、`touchstart` と `touchmove` の既定の動作を抑止します。iPadOS のスクリブル(手書き入力)がペンの入力を手書きとして先に受け取り、素早く書いたストロークが描画に届かなくなること、ペンのダブルタップで拡大鏡が表示されることを防ぐためです
   - 抑止した接触からは、`click` 等の互換のイベントが発生しません。そのため、指の接触(`touchType` が `'direct'` のもの)と、ペンで描画できない間のペンの接触では、既定の動作を抑止しません
   - アクティブレイヤーがロックされている、または非表示であるかは考慮しません
   - `touchType` を通知しないブラウザでは、何も抑止しません
