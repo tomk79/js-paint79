@@ -249,8 +249,8 @@ paint79.on('layerchange', (event) => {
   - `selectRect()` の `x`, `y`, `width`, `height`: 数値でない場合は `TypeError`、有限数でない場合と、`width`, `height` が負の場合は `RangeError`
   - `selectLasso()` の `points`: 配列でない場合、要素が `x`, `y` を持つオブジェクトでない場合、`x`, `y` が数値でない場合は `TypeError`、有限数でない場合は `RangeError`
   - `options`: オブジェクトでない場合(`undefined` を除く)は `TypeError`。`mode` が文字列でない場合は `TypeError`、合成モードのいずれでもない場合は `RangeError`
-  - `copy()` の `options.merged`: 真偽値でない場合は `TypeError`
-  - `paste()` の `options.x`, `options.y`: 数値でない場合は `TypeError`、整数でない場合は `RangeError`。`source` の検証は `loadImage()` と同じ
+  - `copy()` の `options`: オブジェクトでない場合(`undefined` を除く)は `TypeError`。`merged` が真偽値でない場合は `TypeError`
+  - `paste()` の `options`: オブジェクトでない場合(`undefined` を除く)は `TypeError`。`x`, `y` が数値でない場合は `TypeError`、整数でない場合は `RangeError`。`source` の検証は `loadImage()` と同じ
   - `moveSelectedPixels()` の `dx`, `dy`: 数値でない場合は `TypeError`、整数でない場合は `RangeError`
 - 存在しないレイヤー ID を指定した場合は `RangeError` を投げます(`getLayer()` のみ `null` を返します)
 - `destroy()` の後にメソッドを呼び出した場合は `Error` を投げます

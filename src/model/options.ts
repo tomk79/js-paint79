@@ -162,6 +162,23 @@ export function validateSelectOptions(value: unknown): { mode: SelectionMode } {
   return { mode: validateEnum(value.mode, SELECTION_MODES, 'mode') };
 }
 
+/** copy() の options。merged の既定値は false */
+export function validateCopyOptions(value: unknown): { merged: boolean } {
+  if (value === undefined) return { merged: false };
+  if (!isRecord(value)) throw typeError('options', 'オブジェクト');
+  return { merged: value.merged === undefined ? false : validateBoolean(value.merged, 'merged') };
+}
+
+/** paste() の options。x, y を省略した場合は undefined(キャンバスの中央に貼り付ける) */
+export function validatePasteOptions(value: unknown): { x?: number; y?: number } {
+  if (value === undefined) return {};
+  if (!isRecord(value)) throw typeError('options', 'オブジェクト');
+  return {
+    x: value.x === undefined ? undefined : validateInteger(value.x, 'x'),
+    y: value.y === undefined ? undefined : validateInteger(value.y, 'y'),
+  };
+}
+
 /** オプションを検証し、既定値を補う */
 export function normalizeOptions(input: unknown, env: OptionsEnvironment): ResolvedOptions {
   if (input === undefined || input === null) input = {};

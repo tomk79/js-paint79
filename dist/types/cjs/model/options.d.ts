@@ -59,6 +59,15 @@ export declare function validatePoints(value: unknown, name?: string): Point[];
 export declare function validateSelectOptions(value: unknown): {
     mode: SelectionMode;
 };
+/** copy() の options。merged の既定値は false */
+export declare function validateCopyOptions(value: unknown): {
+    merged: boolean;
+};
+/** paste() の options。x, y を省略した場合は undefined(キャンバスの中央に貼り付ける) */
+export declare function validatePasteOptions(value: unknown): {
+    x?: number;
+    y?: number;
+};
 /** オプションを検証し、既定値を補う */
 export declare function normalizeOptions(input: unknown, env: OptionsEnvironment): ResolvedOptions;
 /** レイヤーの属性を検証する。指定された既知の属性だけを返す */

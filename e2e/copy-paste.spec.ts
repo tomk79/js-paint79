@@ -127,13 +127,21 @@ test.describe('copy()', () => {
 
   test('引数の検証', async ({ page }) => {
     await setup(page, { width: 100, height: 80 });
-    const name = await page.evaluate(() =>
-      window.paint79.copy({ merged: 1 as never }).then(
-        () => 'none',
-        (e: Error) => e.name,
-      ),
-    );
-    expect(name).toBe('TypeError');
+    const names = await page.evaluate(async () => {
+      const p = window.paint79;
+      const name = (promise: Promise<unknown>) =>
+        promise.then(
+          () => 'none',
+          (e: Error) => e.name,
+        );
+      return [
+        await name(p.copy({ merged: 1 as never })),
+        // options がオブジェクトでない場合(docs/specs/api.md の「引数の検証」)
+        await name(p.copy(42 as never)),
+        await name(p.copy(null as never)),
+      ];
+    });
+    expect(names).toEqual(['TypeError', 'TypeError', 'TypeError']);
   });
 });
 
@@ -372,9 +380,13 @@ test.describe('paste()', () => {
         await name(p.paste(window.__blob, { x: 1.5 })),
         await name(p.paste(window.__blob, { y: '1' as never })),
         await name(p.paste(1 as never)),
+        await name(p.paste(window.__blob, 42 as never)),
+        await name(p.paste(window.__blob, null as never)),
       ];
     });
-    expect(names).toEqual(['RangeError', 'TypeError', 'TypeError']);
+    expect(names).toEqual(['RangeError', 'TypeError', 'TypeError', 'TypeError', 'TypeError']);
+    // 不正な options では、レイヤーを作らない
+    expect(await page.evaluate(() => window.paint79.getLayers().length)).toBe(1);
   });
 
   test('別オリジンの画像を CORS の許可なしに読み込んだ場合は Error で、状態を変更しない', async ({

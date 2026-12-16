@@ -57,6 +57,8 @@ import {
   validateBackground,
   validateBoolean,
   validateColor,
+  validateCopyOptions,
+  validatePasteOptions,
   validateIndex,
   validateLayerProps,
   validateLineWidth,
@@ -906,8 +908,7 @@ export default class Paint79 {
 
   async copy(options?: CopyOptions): Promise<Blob> {
     this.#alive();
-    const merged =
-      options?.merged === undefined ? false : validateBoolean(options.merged, 'merged');
+    const { merged } = validateCopyOptions(options);
     this.#settleDrying();
     // 描画中のストロークは含めない(書き出しと同じ。docs/specs/selection.md の「コピー・カット・消去」)
     const layers = this.#committedLayers();
@@ -942,8 +943,7 @@ export default class Paint79 {
 
   async paste(source: LoadImageSource, options?: PasteOptions): Promise<string> {
     this.#alive();
-    const x = options?.x === undefined ? undefined : validateInteger(options.x, 'x');
-    const y = options?.y === undefined ? undefined : validateInteger(options.y, 'y');
+    const { x, y } = validatePasteOptions(options);
     this.#settleDrying();
     // 操作中の選択・移動は、呼び出した時点で取り消す(docs/specs/selection.md の「操作中の扱い」)。
     // 読み込みを待つ間に離された移動が、確定して履歴に残らないようにするため
@@ -1204,11 +1204,17 @@ export default class Paint79 {
     this.#history.clear();
     this.#canvas.remove();
     this.#overlay.el.remove();
-    // canvas のメモリを早めに解放する
-    for (const l of this.#layers.layers) {
-      l.surface.width = 0;
-      l.surface.height = 0;
+    // canvas のメモリを早めに解放する。浮いた状態の画素(キャンバスと同じ大きさの base を含む)も、
+    // インスタンスが参照され続ける間に残らないよう、選択範囲ごと手放す
+    const floating = this.#sel.floating;
+    for (const s of [
+      ...this.#layers.layers.map((l) => l.surface),
+      ...(floating ? [floating.base, floating.image] : []),
+    ]) {
+      s.width = 0;
+      s.height = 0;
     }
+    this.#sel = NO_SELECTION;
     this.#destroyed = true;
   }
 
