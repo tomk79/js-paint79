@@ -99,6 +99,17 @@ export class GPenEngine implements BrushEngine {
         brushSize(this.#lineWidth, pt.p, this.#settings.sizePressure, GAMMA),
       );
     }
+    // 2 点だけの線は、入り・抜きで両端の太さが 0 になり、何も描かれない。中点を加えて太さを決める
+    // (点は MIN_STEP 以上離れているので、中点を取れる。3 点以上なら、内側の点が太さを持つ)
+    if (this.#nodes.length === 2) {
+      const [a, b] = this.#nodes as [Node, Node];
+      this.#nodes.splice(1, 0, {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        w: (a.w + b.w) / 2,
+        d: (a.d + b.d) / 2,
+      });
+    }
     // 抜きを適用して(動かさずに離した場合は円として)描き直す
     const ctx = context(this.#buffer);
     ctx.save();

@@ -14095,6 +14095,15 @@ var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 			let t = this.#s.finish(e);
 			this.#f(t.x, t.y, Tn(this.#o, t.p, this.#a.sizePressure, Jn));
 		}
+		if (this.#c.length === 2) {
+			let [e, t] = this.#c;
+			this.#c.splice(1, 0, {
+				x: (e.x + t.x) / 2,
+				y: (e.y + t.y) / 2,
+				w: (e.w + t.w) / 2,
+				d: (e.d + t.d) / 2
+			});
+		}
 		let t = In(this.#n);
 		t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.clearRect(0, 0, this.#n.width, this.#n.height), t.restore();
 		let n = kn(this.#c, this.#a.taperStart, this.#a.taperEnd, !0);

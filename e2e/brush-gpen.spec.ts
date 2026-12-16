@@ -82,6 +82,20 @@ test('入り・抜きより少し長いだけの短い線でも、中ほどを�
   expect(await widthAt(page, 51)).toBeGreaterThanOrEqual(16);
 });
 
+test('点を補う間隔より短い線でも、消えない', async ({ page }) => {
+  await setupGPen(page, { taperStart: 1, taperEnd: 1 });
+  await drawStroke(
+    page,
+    [
+      [100, 100, 1],
+      [100.5, 100, 1],
+    ],
+    PEN,
+  );
+  // 中点の太さは 20 × sin(π/8)^2 ≒ 2.9
+  expect(await widthAt(page, 100)).toBeGreaterThanOrEqual(2);
+});
+
 test('離した位置の太さは、直前の点(動かさずに筆圧だけ変えた点を含む)の筆圧で決める', async ({
   page,
 }) => {
