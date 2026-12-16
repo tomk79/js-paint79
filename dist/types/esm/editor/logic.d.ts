@@ -67,9 +67,52 @@ export interface KeyInput {
     /** フォーカスがテキストの入力欄にあるか */
     inTextField: boolean;
 }
-export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'eyedropper' | 'drawingTool' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
+export type ShortcutAction = 'undo' | 'redo' | 'pen' | 'eraser' | 'eyedropper' | 'drawingTool' | 'escape' | 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100' | 'marquee' | 'lasso' | 'move' | 'selectAll' | 'deselect' | 'invertSelection' | 'cut' | 'copy' | 'copyMerged' | 'paste' | 'pasteInPlace' | 'eraseSelection';
 /** キー入力をショートカットの操作に対応付ける(docs/specs/editor.md の「ショートカット」) */
 export declare function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction | null;
+/**
+ * 矢印キーで画素を動かす量(docs/specs/editor.md の「ショートカット」)。Shift を押すと 10 ピクセル。
+ * 矢印キーでない場合、上表にない修飾キーが押されている場合は null
+ */
+export declare function nudgeOffset(input: KeyInput): {
+    dx: number;
+    dy: number;
+} | null;
+/** 選択ツール(コンパクトレイアウトの「選択ツール」で選ぶツール)。この順に並べる */
+export declare const SELECTION_TOOLS: readonly ["marquee", "lasso", "move"];
+export type SelectionToolName = (typeof SELECTION_TOOLS)[number];
+export declare function isSelectionTool(tool: string): tool is SelectionToolName;
+/** 選択範囲のメニューの項目(docs/specs/editor.md の「選択範囲のメニュー」)。この順に並べる */
+export declare const SELECTION_MENU_ITEMS: readonly ["selectAll", "deselect", "invertSelection", "cut", "copy", "copyMerged", "paste", "pasteInPlace", "eraseSelection"];
+export type SelectionMenuItem = (typeof SELECTION_MENU_ITEMS)[number];
+export interface SelectionMenuInput {
+    hasSelection: boolean;
+    /** 選択範囲がすべてキャンバスの外にあるか(hasSelection() が true で、getSelectionBounds() が null) */
+    outside: boolean;
+    readOnly: boolean;
+    /** アクティブレイヤーがロックされておらず、表示されているか */
+    layerDrawable: boolean;
+}
+/** 選択範囲のメニューの各項目が有効か */
+export declare function selectionMenuState(c: SelectionMenuInput): Record<SelectionMenuItem, boolean>;
+/**
+ * 貼り付ける画像を探す順(docs/specs/editor.md の「クリップボード」)。
+ * - internalInPlace: エディタの中の画像を、保存した位置に貼る
+ * - internal: エディタの中の画像を貼る
+ * - system: システムのクリップボードの画像を探し、なければエディタの中の画像を貼る
+ * internal は、エディタの中のクリップボード(synced はシステムに書き込めたか)。空なら null
+ */
+export declare function pastePlan(inPlace: boolean, internal: {
+    synced: boolean;
+} | null): 'internalInPlace' | 'internal' | 'system';
+/**
+ * 貼り付ける位置。画像の中心を、描画エリアの中央に表示しているキャンバス上の点に合わせ、整数に丸める。
+ * view は CSS ピクセル、戻り値はキャンバスのピクセル
+ */
+export declare function pastePosition(view: View, area: Size, pixelRatio: number, image: Size): {
+    x: number;
+    y: number;
+};
 /** 押している間、ドラッグで表示位置を移動するキー(Space)か */
 export declare function isHandKey(input: KeyInput): boolean;
 /** レイヤーパネルの操作の有効・無効。edit は名前・表示・不透明度・合成モード・ロックの変更 */
@@ -116,7 +159,7 @@ export declare function aspectSize(changed: 'width' | 'height', value: number, c
     width: number;
     height: number;
 }): number;
-export interface PickStartInput {
+export interface OperationStartInput {
     tool: string;
     /** キャンバスを押したか(描画エリアの余白ではなく) */
     onCanvas: boolean;
@@ -126,15 +169,19 @@ export interface PickStartInput {
     palmRejection: boolean;
     /** ペン入力を検出したことがあるか(今回の入力を含む) */
     penDetected: boolean;
-    /** 記録中の操作(ストローク・スポイト)のポインターの種類。操作中でなければ null */
+    /** 記録中の操作(ストローク・スポイト・選択・移動)のポインターの種類。操作中でなければ null */
     activeType: string | null;
+    readOnly: boolean;
+    /** アクティブレイヤーがロックされておらず、表示されているか */
+    layerDrawable: boolean;
 }
 /**
- * pointerdown でスポイトの操作が始まるか。スポイトは strokestart を発生させないため、Paint79 と同じ
- * 開始の条件(docs/specs/api.md の「スポイト」)を、エディタが知っているオプションと状態から判断する。
- * 読み取り専用モードとアクティブレイヤーの状態は、スポイトの開始に影響しない
+ * pointerdown でスポイト・選択・移動の操作が始まるか。これらは strokestart を発生させないため、
+ * Paint79 と同じ開始の条件(docs/specs/api.md の「スポイト」、docs/specs/selection.md の「操作中の扱い」)を、
+ * エディタが知っているオプションと状態から判断する。読み取り専用モードとアクティブレイヤーの状態は、
+ * スポイトと選択の開始には影響せず、移動はストロークと同じく、それらの場合に始まらない
  */
-export declare function startsPick(c: PickStartInput): boolean;
+export declare function startsOperation(c: OperationStartInput): boolean;
 /** 描画ツール(Shift + B とコンパクトレイアウトの「描画ツール」で選ぶツール)。この順に切り替える */
 export declare const DRAWING_TOOLS: readonly ["pen", "pencil", "gpen", "watercolor"];
 export type DrawingTool = (typeof DRAWING_TOOLS)[number];

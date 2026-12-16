@@ -231,6 +231,15 @@ select {
   touch-action: none;
 }
 
+/* 選択ツールと移動のカーソル。:where() で詳細度を下げ、表示位置を移動する操作の手の形を優先する */
+.area:where([data-tool='marquee'], [data-tool='lasso']) canvas {
+  cursor: crosshair;
+}
+
+.area:where([data-tool='move']) canvas {
+  cursor: move;
+}
+
 .area[data-hand],
 .area[data-hand] * {
   cursor: grab;

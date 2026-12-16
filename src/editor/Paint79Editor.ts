@@ -21,8 +21,12 @@ import {
   isHandKey,
   isPixelated,
   layoutMode,
+  nudgeOffset,
   overflows,
-  startsPick,
+  pastePlan,
+  pastePosition,
+  selectionMenuState,
+  startsOperation,
   validateColorScheme,
   wheelPan,
   wheelZoomFactor,
@@ -30,6 +34,7 @@ import {
   zoomStep,
   type ColorScheme,
   type LayoutMode,
+  type SelectionMenuItem,
   type Size,
   type View,
 } from './logic.js';
@@ -95,6 +100,53 @@ function isTextField(el: EventTarget | undefined): boolean {
     return !['button', 'checkbox', 'color', 'radio', 'range', 'submit', 'reset'].includes(el.type);
   }
   return el instanceof HTMLElement && el.isContentEditable;
+}
+
+/**
+ * エディタの中のクリップボード(docs/specs/editor.md の「クリップボード」)。コピーの完了を待たずに
+ * 貼り付けられた場合も、コピーした順に扱えるよう、画像とシステムへの書き込みの結果は Promise で持つ
+ */
+interface ClipEntry {
+  /** 画像。取り出せなかった場合は null */
+  blob: Promise<Blob | null>;
+  /** コピーした位置(コピーした時点の選択範囲の境界の左上) */
+  x: number;
+  y: number;
+  /** システムのクリップボードに書き込めたか */
+  synced: Promise<boolean>;
+}
+
+/** システムのクリップボードから、最初の画像を読み取る。読めない場合は null */
+async function readSystemImage(): Promise<Blob | null> {
+  // HTTPS でないページ等では navigator.clipboard がない
+  const clipboard = navigator.clipboard as Clipboard | undefined;
+  if (!clipboard || typeof clipboard.read !== 'function') return null;
+  try {
+    for (const item of await clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'));
+      if (type) return await item.getType(type);
+    }
+  } catch {
+    // 利用者が許可しなかった場合等。エディタの中の画像に任せる
+  }
+  return null;
+}
+
+/** システムのクリップボードに PNG の画像を書き込む。書き込めたら true */
+function writeSystemImage(blob: Promise<Blob>): Promise<boolean> {
+  const clipboard = navigator.clipboard as Clipboard | undefined;
+  if (!clipboard || typeof clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
+    return Promise.resolve(false);
+  }
+  try {
+    // Safari は、利用者の操作の中で write() を呼ぶ必要があるため、画像は Promise のまま渡す
+    return clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
+      () => true,
+      () => false,
+    );
+  } catch {
+    return Promise.resolve(false);
+  }
 }
 
 /** Safari の GestureEvent のうち、使うプロパティ(TypeScript の DOM の型定義には含まれない) */
@@ -190,6 +242,13 @@ export default class Paint79Editor {
    * イベントの scale(gesturestart からの累積の倍率)。ignored のジェスチャーは、終わるまで拡縮に使わない
    */
   #gesture: { scale: number; base: number; ignored: boolean } | null = null;
+  /** エディタの中のクリップボード。コピー・カットしていなければ null */
+  #clip: ClipEntry | null = null;
+  /**
+   * Mod + V / Mod + Shift + V を受けてから、paste イベントを待っている間。paste イベントが届かない
+   * ブラウザでは、タイマーで(システムの画像なしとして)貼り付ける
+   */
+  #pendingPaste: { inPlace: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
     const nested = pendingNested;
@@ -234,6 +293,7 @@ export default class Paint79Editor {
       signal: this.#abort.signal,
       t: this.#t,
       zoom: (action: ZoomAction) => this.#zoom(action),
+      selectionAction: (item: SelectionMenuItem) => this.#selectionAction(item),
       openImageSize: (trigger: HTMLElement) => this.#openImageSize(trigger),
       hex: createHexConverter(),
       store: this.#store,
@@ -260,6 +320,8 @@ export default class Paint79Editor {
     this.#root.append(
       this.#toolbar.widthPopover,
       this.#toolbar.drawingPopover,
+      this.#toolbar.selectionToolPopover,
+      this.#toolbar.selectionMenu,
       this.#toolbar.brushPopover.el,
       this.#toolbar.zoomPopover,
       this.#toolbar.moreMenu,
@@ -384,6 +446,9 @@ export default class Paint79Editor {
     // 開いているものがあれば閉じ、エディタの外の押下の監視を解除する
     this.#popups.close({ restoreFocus: false });
     this.#resizeObserver.disconnect();
+    if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
+    this.#pendingPaste = null;
+    this.#clip = null;
     try {
       this.#paint79.destroy();
     } catch {
@@ -410,10 +475,15 @@ export default class Paint79Editor {
     on('toolchange', () => {
       this.#toolbar.renderTool();
       this.#palette.renderColor();
+      this.#renderCursor();
     });
     on('brushchange', () => this.#toolbar.renderBrush());
     on('historychange', () => this.#renderHistory());
-    on('layerchange', () => this.#panel.render());
+    on('layerchange', () => {
+      this.#panel.render();
+      this.#renderSelection();
+    });
+    on('selectionchange', () => this.#renderSelection());
     on('readonlychange', () => this.#renderAll());
     on('strokestart', () => (this.#strokeStarted = true));
     on('strokeend', () => (this.#stroke = null));
@@ -459,13 +529,16 @@ export default class Paint79Editor {
       // strokestart は、ストロークを始めた pointerdown の処理の中で発生する。スポイトは strokestart を
       // 発生させないため、Paint79 と同じ開始の条件で判断する(ペンでスポイトを操作している途中に
       // 手のひらが触れても、ピンチが始まって操作が取り消されないようにするため)
-      const pickStarted = startsPick({
+      const layer = this.#paint79.getLayer(this.#paint79.getActiveLayerId());
+      const pickStarted = startsOperation({
         tool: this.#toolAtDown,
         onCanvas,
         pointerType: e.pointerType,
         button: e.button,
         ...this.#input,
         activeType: this.#stroke?.type ?? null,
+        readOnly: this.#paint79.isReadOnly(),
+        layerDrawable: !!layer && layer.visible && !layer.locked,
       });
       if (this.#strokeStarted || pickStarted) {
         this.#stroke = { id: e.pointerId, type: e.pointerType };
@@ -502,6 +575,7 @@ export default class Paint79Editor {
       }
     });
     listen(this.#root, 'keydown', (e) => this.#onKeyDown(e));
+    listen(this.#root, 'paste', (e) => this.#onPaste(e));
     listen(this.#root, 'keyup', (e) => {
       if (e.key === ' ') this.#setHand(false);
     });
@@ -564,23 +638,54 @@ export default class Paint79Editor {
       this.#setHand(true);
       return;
     }
+    // 矢印キーは、描画エリアにフォーカスがあり、ツールが移動のときだけ扱う(ツールバー等では項目間の移動)
+    const nudge = nudgeOffset(input);
+    if (!modal && nudge && target === this.#area && this.#paint79.getTool() === 'move') {
+      e.preventDefault();
+      if (this.#canEditActiveLayer()) this.#paint79.moveSelectedPixels(nudge.dx, nudge.dy);
+      return;
+    }
     const action = decideShortcut(input, isMacPlatform());
     if (action === 'escape') {
-      if (!this.#popups.current) return;
-      e.preventDefault();
-      this.#popups.close();
+      if (this.#popups.current) {
+        e.preventDefault();
+        this.#popups.close();
+      } else if (!modal && this.#paint79.hasSelection()) {
+        // 閉じるものがない場合は、選択を解除する
+        e.preventDefault();
+        this.#paint79.deselect();
+      }
       return;
     }
     if (action !== null && !modal) {
-      e.preventDefault();
       const p = this.#paint79;
       const readOnly = p.isReadOnly();
+      if (action === 'paste' || action === 'pasteInPlace') {
+        // システムのクリップボードの画像を paste イベントで受け取るため、既定の動作を抑止しない
+        this.#expectPaste(action === 'pasteInPlace');
+        return;
+      }
+      e.preventDefault();
       if (action === 'undo' && !readOnly) p.undo();
       else if (action === 'redo' && !readOnly) p.redo();
-      else if (action === 'pen' || action === 'eraser' || action === 'eyedropper')
+      else if (
+        action === 'pen' ||
+        action === 'eraser' ||
+        action === 'eyedropper' ||
+        action === 'marquee' ||
+        action === 'lasso' ||
+        action === 'move'
+      )
         p.setTool(action);
       else if (action === 'drawingTool') p.setTool(nextDrawingTool(p.getTool()));
-      else if (action !== 'undo' && action !== 'redo') this.#zoom(action);
+      else if (
+        action === 'zoomIn' ||
+        action === 'zoomOut' ||
+        action === 'zoomFit' ||
+        action === 'zoom100'
+      )
+        this.#zoom(action);
+      else if (action !== 'undo' && action !== 'redo') this.#selectionAction(action);
       return;
     }
     // 画像サイズのダイアログと、コンパクトレイアウトで重ねて表示しているレイヤーパネルは、
@@ -936,6 +1041,8 @@ export default class Paint79Editor {
     this.#toolbar.renderTool();
     this.#panel.render();
     this.#renderHistory();
+    this.#renderSelection();
+    this.#renderCursor();
     // 読み取り専用モードになったら、変更を適用せずにダイアログを閉じる
     // (開いた項目は無効になっているため、フォーカスは戻せない)
     if (this.#paint79.isReadOnly() && this.#imageSize.isOpen) this.#closePopup();
@@ -971,6 +1078,146 @@ export default class Paint79Editor {
 
   #renderHistory(): void {
     this.#toolbar.renderHistory(this.#paint79.isReadOnly());
+  }
+
+  /** アクティブレイヤーの画素を変更できるか(読み取り専用モードでなく、ロック・非表示でない) */
+  #canEditActiveLayer(): boolean {
+    const p = this.#paint79;
+    const layer = p.getLayer(p.getActiveLayerId());
+    return !p.isReadOnly() && !!layer && layer.visible && !layer.locked;
+  }
+
+  #selectionMenuState(): Record<SelectionMenuItem, boolean> {
+    const p = this.#paint79;
+    const layer = p.getLayer(p.getActiveLayerId());
+    const hasSelection = p.hasSelection();
+    return selectionMenuState({
+      hasSelection,
+      outside: hasSelection && p.getSelectionBounds() === null,
+      readOnly: p.isReadOnly(),
+      layerDrawable: !!layer && layer.visible && !layer.locked,
+    });
+  }
+
+  #renderSelection(): void {
+    this.#toolbar.renderSelection(this.#selectionMenuState());
+  }
+
+  /** キャンバスの上のカーソル(docs/specs/editor.md の「選択範囲のメニュー」の「カーソル」) */
+  #renderCursor(): void {
+    this.#area.dataset.tool = this.#paint79.getTool();
+  }
+
+  /**
+   * 選択範囲のメニューの項目(ショートカットを含む)を実行する。項目が無効になる条件では何もしない
+   * (docs/specs/editor.md の「ショートカット」)
+   */
+  #selectionAction(item: SelectionMenuItem): void {
+    if (!this.#selectionMenuState()[item]) return;
+    const p = this.#paint79;
+    switch (item) {
+      case 'selectAll':
+        p.selectAll();
+        break;
+      case 'deselect':
+        p.deselect();
+        break;
+      case 'invertSelection':
+        p.invertSelection();
+        break;
+      case 'eraseSelection':
+        p.eraseSelection();
+        break;
+      case 'cut':
+      case 'copy':
+      case 'copyMerged':
+        this.#copy(item);
+        break;
+      case 'paste':
+      case 'pasteInPlace':
+        // メニューの操作では paste イベントがないため、システムのクリップボードを直接読む
+        void this.#paste(item === 'pasteInPlace', undefined);
+        break;
+    }
+  }
+
+  /** コピー・カットした画像を、エディタの中のクリップボードと、システムのクリップボードに入れる */
+  #copy(kind: 'cut' | 'copy' | 'copyMerged'): void {
+    const p = this.#paint79;
+    const bounds = p.getSelectionBounds();
+    const image =
+      kind === 'cut' ? p.cut() : p.copy(kind === 'copyMerged' ? { merged: true } : undefined);
+    this.#clip = {
+      blob: image.catch(() => null),
+      x: bounds?.x ?? 0,
+      y: bounds?.y ?? 0,
+      // 利用者の操作の中で書き込みを始める(Safari の制約)
+      synced: writeSystemImage(image),
+    };
+  }
+
+  /** Mod + V / Mod + Shift + V を受けた。paste イベントが届かなければ、タイマーで貼り付ける */
+  #expectPaste(inPlace: boolean): void {
+    if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
+    const timer = setTimeout(() => {
+      this.#pendingPaste = null;
+      if (this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) {
+        void this.#paste(inPlace, null);
+      }
+    }, 100);
+    this.#pendingPaste = { inPlace, timer };
+  }
+
+  #onPaste(e: ClipboardEvent): void {
+    const pending = this.#pendingPaste;
+    if (pending) clearTimeout(pending.timer);
+    this.#pendingPaste = null;
+    // テキストの入力欄への貼り付けと、モーダルなダイアログを開いている間は扱わない
+    if (isTextField(e.composedPath()[0])) return;
+    if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
+    const inPlace = pending?.inPlace ?? false;
+    if (!this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) return;
+    e.preventDefault();
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const file = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+    void this.#paste(inPlace, file?.getAsFile() ?? null);
+  }
+
+  /**
+   * 貼り付ける(docs/specs/editor.md の「クリップボード」)。system は paste イベントで受け取った
+   * システムのクリップボードの画像(なければ null)。undefined の場合は、必要になったときに読み取る
+   */
+  async #paste(inPlace: boolean, system: Blob | null | undefined): Promise<void> {
+    const clip = this.#clip;
+    const synced = clip ? await clip.synced : false;
+    const plan = pastePlan(inPlace, clip ? { synced } : null);
+    let blob: Blob | null;
+    let position: { x: number; y: number } | null = null;
+    if (plan === 'internalInPlace') {
+      blob = await clip!.blob;
+      position = { x: clip!.x, y: clip!.y };
+    } else if (plan === 'internal') {
+      blob = await clip!.blob;
+    } else {
+      blob = system === undefined ? await readSystemImage() : system;
+      if (!blob && clip) blob = await clip.blob;
+    }
+    if (!blob || this.#destroyed) return;
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(blob);
+    } catch {
+      return;
+    }
+    try {
+      if (this.#destroyed || this.#paint79.isReadOnly()) return;
+      position ??= pastePosition(this.#view, this.#areaSize, this.#pixelRatio, bitmap);
+      await this.#paint79.paste(bitmap, position);
+    } catch {
+      // デコードできない画像等。利用者への通知はしない
+    } finally {
+      bitmap.close();
+    }
   }
 
   #alive(): void {

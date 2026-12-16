@@ -168,7 +168,40 @@ export type ShortcutAction =
   | 'zoomIn'
   | 'zoomOut'
   | 'zoomFit'
-  | 'zoom100';
+  | 'zoom100'
+  | 'marquee'
+  | 'lasso'
+  | 'move'
+  | 'selectAll'
+  | 'deselect'
+  | 'invertSelection'
+  | 'cut'
+  | 'copy'
+  | 'copyMerged'
+  | 'paste'
+  | 'pasteInPlace'
+  | 'eraseSelection';
+
+/** Mod を押しているときの、選択範囲のショートカット(Shift なし・あり) */
+const MOD_LETTERS: Record<string, [ShortcutAction | null, ShortcutAction | null]> = {
+  z: ['undo', 'redo'],
+  a: ['selectAll', null],
+  d: ['deselect', null],
+  i: [null, 'invertSelection'],
+  x: ['cut', null],
+  c: ['copy', 'copyMerged'],
+  v: ['paste', 'pasteInPlace'],
+};
+
+/** 修飾キーなしの文字のショートカット */
+const PLAIN_LETTERS: Record<string, ShortcutAction> = {
+  b: 'pen',
+  e: 'eraser',
+  i: 'eyedropper',
+  m: 'marquee',
+  l: 'lasso',
+  v: 'move',
+};
 
 /**
  * ショートカットとして扱う文字。ラテン文字の配列では key の文字を使い(AZERTY 等で位置が異なるため)、
@@ -211,6 +244,9 @@ export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction 
   if (input.key === 'Escape') {
     return mod || otherMod || input.shiftKey ? null : 'escape';
   }
+  if (input.key === 'Delete' || input.key === 'Backspace') {
+    return input.ctrlKey || input.metaKey || input.shiftKey ? null : 'eraseSelection';
+  }
   if (mod && !otherMod) {
     const zoom = zoomShortcut(input);
     if (zoom) return zoom;
@@ -222,14 +258,112 @@ export function decideShortcut(input: KeyInput, isMac: boolean): ShortcutAction 
   }
   if (otherMod) return null;
   if (mod) {
-    if (letter !== 'z') return null;
-    return input.shiftKey ? 'redo' : 'undo';
+    const pair = MOD_LETTERS[letter];
+    return pair ? pair[input.shiftKey ? 1 : 0] : null;
   }
   if (input.shiftKey) return letter === 'b' ? 'drawingTool' : null;
-  if (letter === 'b') return 'pen';
-  if (letter === 'e') return 'eraser';
-  if (letter === 'i') return 'eyedropper';
-  return null;
+  return PLAIN_LETTERS[letter] ?? null;
+}
+
+/**
+ * 矢印キーで画素を動かす量(docs/specs/editor.md の「ショートカット」)。Shift を押すと 10 ピクセル。
+ * 矢印キーでない場合、上表にない修飾キーが押されている場合は null
+ */
+export function nudgeOffset(input: KeyInput): { dx: number; dy: number } | null {
+  if (input.isComposing || input.inTextField) return null;
+  if (input.ctrlKey || input.metaKey || input.altKey) return null;
+  const step = input.shiftKey ? 10 : 1;
+  switch (input.key) {
+    case 'ArrowLeft':
+      return { dx: -step, dy: 0 };
+    case 'ArrowRight':
+      return { dx: step, dy: 0 };
+    case 'ArrowUp':
+      return { dx: 0, dy: -step };
+    case 'ArrowDown':
+      return { dx: 0, dy: step };
+    default:
+      return null;
+  }
+}
+
+/** 選択ツール(コンパクトレイアウトの「選択ツール」で選ぶツール)。この順に並べる */
+export const SELECTION_TOOLS = ['marquee', 'lasso', 'move'] as const;
+export type SelectionToolName = (typeof SELECTION_TOOLS)[number];
+
+export function isSelectionTool(tool: string): tool is SelectionToolName {
+  return (SELECTION_TOOLS as readonly string[]).includes(tool);
+}
+
+/** 選択範囲のメニューの項目(docs/specs/editor.md の「選択範囲のメニュー」)。この順に並べる */
+export const SELECTION_MENU_ITEMS = [
+  'selectAll',
+  'deselect',
+  'invertSelection',
+  'cut',
+  'copy',
+  'copyMerged',
+  'paste',
+  'pasteInPlace',
+  'eraseSelection',
+] as const;
+export type SelectionMenuItem = (typeof SELECTION_MENU_ITEMS)[number];
+
+export interface SelectionMenuInput {
+  hasSelection: boolean;
+  /** 選択範囲がすべてキャンバスの外にあるか(hasSelection() が true で、getSelectionBounds() が null) */
+  outside: boolean;
+  readOnly: boolean;
+  /** アクティブレイヤーがロックされておらず、表示されているか */
+  layerDrawable: boolean;
+}
+
+/** 選択範囲のメニューの各項目が有効か */
+export function selectionMenuState(c: SelectionMenuInput): Record<SelectionMenuItem, boolean> {
+  const cut = !c.readOnly && c.layerDrawable && !c.outside;
+  return {
+    selectAll: true,
+    deselect: c.hasSelection,
+    invertSelection: c.hasSelection,
+    cut,
+    copy: !c.outside,
+    copyMerged: !c.outside,
+    paste: !c.readOnly,
+    pasteInPlace: !c.readOnly,
+    eraseSelection: cut && c.hasSelection,
+  };
+}
+
+/**
+ * 貼り付ける画像を探す順(docs/specs/editor.md の「クリップボード」)。
+ * - internalInPlace: エディタの中の画像を、保存した位置に貼る
+ * - internal: エディタの中の画像を貼る
+ * - system: システムのクリップボードの画像を探し、なければエディタの中の画像を貼る
+ * internal は、エディタの中のクリップボード(synced はシステムに書き込めたか)。空なら null
+ */
+export function pastePlan(
+  inPlace: boolean,
+  internal: { synced: boolean } | null,
+): 'internalInPlace' | 'internal' | 'system' {
+  if (internal && inPlace) return 'internalInPlace';
+  // システムのクリップボードにある画像は、このエディタでコピーしたものではないため
+  if (internal && !internal.synced) return 'internal';
+  return 'system';
+}
+
+/**
+ * 貼り付ける位置。画像の中心を、描画エリアの中央に表示しているキャンバス上の点に合わせ、整数に丸める。
+ * view は CSS ピクセル、戻り値はキャンバスのピクセル
+ */
+export function pastePosition(
+  view: View,
+  area: Size,
+  pixelRatio: number,
+  image: Size,
+): { x: number; y: number } {
+  const cx = ((area.width / 2 - view.x) / view.scale) * pixelRatio;
+  const cy = ((area.height / 2 - view.y) / view.scale) * pixelRatio;
+  return { x: Math.floor(cx - image.width / 2), y: Math.floor(cy - image.height / 2) };
 }
 
 /** 押している間、ドラッグで表示位置を移動するキー(Space)か */
@@ -355,7 +489,7 @@ export function aspectSize(
   return Math.max(1, Math.round((value * other) / base));
 }
 
-export interface PickStartInput {
+export interface OperationStartInput {
   tool: string;
   /** キャンバスを押したか(描画エリアの余白ではなく) */
   onCanvas: boolean;
@@ -365,17 +499,22 @@ export interface PickStartInput {
   palmRejection: boolean;
   /** ペン入力を検出したことがあるか(今回の入力を含む) */
   penDetected: boolean;
-  /** 記録中の操作(ストローク・スポイト)のポインターの種類。操作中でなければ null */
+  /** 記録中の操作(ストローク・スポイト・選択・移動)のポインターの種類。操作中でなければ null */
   activeType: string | null;
+  readOnly: boolean;
+  /** アクティブレイヤーがロックされておらず、表示されているか */
+  layerDrawable: boolean;
 }
 
 /**
- * pointerdown でスポイトの操作が始まるか。スポイトは strokestart を発生させないため、Paint79 と同じ
- * 開始の条件(docs/specs/api.md の「スポイト」)を、エディタが知っているオプションと状態から判断する。
- * 読み取り専用モードとアクティブレイヤーの状態は、スポイトの開始に影響しない
+ * pointerdown でスポイト・選択・移動の操作が始まるか。これらは strokestart を発生させないため、
+ * Paint79 と同じ開始の条件(docs/specs/api.md の「スポイト」、docs/specs/selection.md の「操作中の扱い」)を、
+ * エディタが知っているオプションと状態から判断する。読み取り専用モードとアクティブレイヤーの状態は、
+ * スポイトと選択の開始には影響せず、移動はストロークと同じく、それらの場合に始まらない
  */
-export function startsPick(c: PickStartInput): boolean {
-  if (c.tool !== 'eyedropper' || !c.onCanvas) return false;
+export function startsOperation(c: OperationStartInput): boolean {
+  if (!['eyedropper', 'marquee', 'lasso', 'move'].includes(c.tool) || !c.onCanvas) return false;
+  if (c.tool === 'move' && (c.readOnly || !c.layerDrawable)) return false;
   if (c.pointerType === 'mouse' && c.button !== 0) return false;
   if (!c.pointerTypes.includes(c.pointerType)) return false;
   if (c.palmRejection && c.pointerType === 'touch' && c.penDetected) return false;

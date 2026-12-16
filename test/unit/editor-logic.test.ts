@@ -3,8 +3,13 @@ import {
   aspectSize,
   parseSizeInput,
   decideShortcut,
-  startsPick,
-  type PickStartInput,
+  startsOperation,
+  type OperationStartInput,
+  selectionMenuState,
+  nudgeOffset,
+  pastePlan,
+  pastePosition,
+  isSelectionTool,
   displayLineWidth,
   fitScale,
   hexColor,
@@ -342,6 +347,44 @@ describe('decideShortcut', () => {
   });
 });
 
+describe('decideShortcut(選択範囲)', () => {
+  test('M / L / V で矩形選択・投げ縄・移動にする', () => {
+    expect(decideShortcut(key('m'), false)).toBe('marquee');
+    expect(decideShortcut(key('L'), true)).toBe('lasso');
+    expect(decideShortcut(key('v'), false)).toBe('move');
+    expect(decideShortcut(key('M', { shiftKey: true }), false)).toBeNull();
+  });
+
+  test('Mod + A / D / Shift + I で、すべてを選択・選択を解除・選択範囲を反転', () => {
+    expect(decideShortcut(key('a', { metaKey: true }), true)).toBe('selectAll');
+    expect(decideShortcut(key('d', { ctrlKey: true }), false)).toBe('deselect');
+    expect(decideShortcut(key('I', { ctrlKey: true, shiftKey: true }), false)).toBe(
+      'invertSelection',
+    );
+    expect(decideShortcut(key('i', { ctrlKey: true }), false)).toBeNull();
+    expect(decideShortcut(key('A', { ctrlKey: true, shiftKey: true }), false)).toBeNull();
+    expect(decideShortcut(key('D', { metaKey: true, shiftKey: true }), true)).toBeNull();
+  });
+
+  test('Mod + X / C / Shift + C / V / Shift + V で、カット・コピー・結合部分をコピー・ペースト', () => {
+    expect(decideShortcut(key('x', { ctrlKey: true }), false)).toBe('cut');
+    expect(decideShortcut(key('c', { metaKey: true }), true)).toBe('copy');
+    expect(decideShortcut(key('C', { metaKey: true, shiftKey: true }), true)).toBe('copyMerged');
+    expect(decideShortcut(key('v', { ctrlKey: true }), false)).toBe('paste');
+    expect(decideShortcut(key('V', { ctrlKey: true, shiftKey: true }), false)).toBe('pasteInPlace');
+    expect(decideShortcut(key('X', { ctrlKey: true, shiftKey: true }), false)).toBeNull();
+    expect(decideShortcut(key('c', { ctrlKey: true }), true)).toBeNull();
+  });
+
+  test('Delete / Backspace で消去する(修飾キーなし)', () => {
+    expect(decideShortcut(key('Delete'), false)).toBe('eraseSelection');
+    expect(decideShortcut(key('Backspace'), true)).toBe('eraseSelection');
+    expect(decideShortcut(key('Delete', { shiftKey: true }), false)).toBeNull();
+    expect(decideShortcut(key('Backspace', { metaKey: true }), true)).toBeNull();
+    expect(decideShortcut(key('Backspace', { inTextField: true }), false)).toBeNull();
+  });
+});
+
 describe('layerActions', () => {
   const layers = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
@@ -498,8 +541,8 @@ describe('画像サイズのダイアログ(docs/specs/editor.md の「画像サ
 });
 
 // docs/specs/editor.md の「スポイトの操作中」(開始の条件は docs/specs/api.md の「スポイト」)
-describe('startsPick', () => {
-  const base: PickStartInput = {
+describe('startsOperation', () => {
+  const base: OperationStartInput = {
     tool: 'eyedropper',
     onCanvas: true,
     pointerType: 'mouse',
@@ -508,32 +551,170 @@ describe('startsPick', () => {
     palmRejection: false,
     penDetected: false,
     activeType: null,
+    readOnly: false,
+    layerDrawable: true,
   };
 
   test('ツールがスポイトで、キャンバスを押した場合に操作が始まる', () => {
-    expect(startsPick(base)).toBe(true);
-    expect(startsPick({ ...base, tool: 'pen' })).toBe(false);
-    expect(startsPick({ ...base, onCanvas: false })).toBe(false);
+    expect(startsOperation(base)).toBe(true);
+    expect(startsOperation({ ...base, tool: 'pen' })).toBe(false);
+    expect(startsOperation({ ...base, onCanvas: false })).toBe(false);
   });
 
   test('マウスの主ボタン以外、pointerTypes に含まれないポインターでは始まらない', () => {
-    expect(startsPick({ ...base, button: 2 })).toBe(false);
-    expect(startsPick({ ...base, pointerType: 'pen', button: 2 })).toBe(true);
-    expect(startsPick({ ...base, pointerTypes: ['pen'] })).toBe(false);
-    expect(startsPick({ ...base, pointerType: '' })).toBe(false);
+    expect(startsOperation({ ...base, button: 2 })).toBe(false);
+    expect(startsOperation({ ...base, pointerType: 'pen', button: 2 })).toBe(true);
+    expect(startsOperation({ ...base, pointerTypes: ['pen'] })).toBe(false);
+    expect(startsOperation({ ...base, pointerType: '' })).toBe(false);
   });
 
   test('パームリジェクションで無視されるタッチでは始まらない', () => {
     const touch = { ...base, pointerType: 'touch', palmRejection: true };
-    expect(startsPick(touch)).toBe(true);
-    expect(startsPick({ ...touch, penDetected: true })).toBe(false);
+    expect(startsOperation(touch)).toBe(true);
+    expect(startsOperation({ ...touch, penDetected: true })).toBe(false);
   });
 
   test('ほかの操作中は始まらない。パームリジェクションでペンがタッチを置き換える場合だけ始まる', () => {
-    expect(startsPick({ ...base, activeType: 'mouse' })).toBe(false);
+    expect(startsOperation({ ...base, activeType: 'mouse' })).toBe(false);
     const pen = { ...base, pointerType: 'pen', activeType: 'touch' };
-    expect(startsPick(pen)).toBe(false);
-    expect(startsPick({ ...pen, palmRejection: true, penDetected: true })).toBe(true);
+    expect(startsOperation(pen)).toBe(false);
+    expect(startsOperation({ ...pen, palmRejection: true, penDetected: true })).toBe(true);
+  });
+
+  test('矩形選択・投げ縄は、読み取り専用モードや描画できないレイヤーでも始まる', () => {
+    for (const tool of ['marquee', 'lasso']) {
+      expect(startsOperation({ ...base, tool })).toBe(true);
+      expect(startsOperation({ ...base, tool, readOnly: true, layerDrawable: false })).toBe(true);
+      expect(startsOperation({ ...base, tool, button: 2 })).toBe(false);
+    }
+  });
+
+  test('移動は、読み取り専用モードでなく、レイヤーに描画できる場合だけ始まる', () => {
+    expect(startsOperation({ ...base, tool: 'move' })).toBe(true);
+    expect(startsOperation({ ...base, tool: 'move', readOnly: true })).toBe(false);
+    expect(startsOperation({ ...base, tool: 'move', layerDrawable: false })).toBe(false);
+    // スポイトは、読み取り専用モードでも始まる
+    expect(startsOperation({ ...base, readOnly: true, layerDrawable: false })).toBe(true);
+  });
+});
+
+describe('isSelectionTool', () => {
+  test('矩形選択・投げ縄・移動を選択ツールとする', () => {
+    expect(['marquee', 'lasso', 'move', 'pen', 'eyedropper'].map(isSelectionTool)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe('selectionMenuState', () => {
+  const base = { hasSelection: true, outside: false, readOnly: false, layerDrawable: true };
+
+  test('すべての条件を満たす場合は、すべて有効', () => {
+    expect(selectionMenuState(base)).toEqual({
+      selectAll: true,
+      deselect: true,
+      invertSelection: true,
+      cut: true,
+      copy: true,
+      copyMerged: true,
+      paste: true,
+      pasteInPlace: true,
+      eraseSelection: true,
+    });
+  });
+
+  test('選択範囲がない場合は、選択を解除・反転・消去を無効にする(カット・コピーはキャンバス全体)', () => {
+    expect(selectionMenuState({ ...base, hasSelection: false })).toMatchObject({
+      deselect: false,
+      invertSelection: false,
+      eraseSelection: false,
+      cut: true,
+      copy: true,
+    });
+  });
+
+  test('選択範囲がすべてキャンバスの外にある場合は、カット・コピー・消去を無効にする', () => {
+    expect(selectionMenuState({ ...base, outside: true })).toMatchObject({
+      deselect: true,
+      cut: false,
+      copy: false,
+      copyMerged: false,
+      eraseSelection: false,
+      paste: true,
+    });
+  });
+
+  test('読み取り専用モードでは、カット・ペースト・消去を無効にする', () => {
+    expect(selectionMenuState({ ...base, readOnly: true })).toEqual({
+      selectAll: true,
+      deselect: true,
+      invertSelection: true,
+      cut: false,
+      copy: true,
+      copyMerged: true,
+      paste: false,
+      pasteInPlace: false,
+      eraseSelection: false,
+    });
+  });
+
+  test('アクティブレイヤーがロック・非表示の場合は、カット・消去を無効にする', () => {
+    expect(selectionMenuState({ ...base, layerDrawable: false })).toMatchObject({
+      cut: false,
+      eraseSelection: false,
+      copy: true,
+      paste: true,
+    });
+  });
+});
+
+describe('nudgeOffset', () => {
+  test('矢印キーで 1 ピクセル、Shift を押すと 10 ピクセル動かす', () => {
+    expect(nudgeOffset(key('ArrowLeft'))).toEqual({ dx: -1, dy: 0 });
+    expect(nudgeOffset(key('ArrowRight'))).toEqual({ dx: 1, dy: 0 });
+    expect(nudgeOffset(key('ArrowUp'))).toEqual({ dx: 0, dy: -1 });
+    expect(nudgeOffset(key('ArrowDown', { shiftKey: true }))).toEqual({ dx: 0, dy: 10 });
+  });
+
+  test('ほかのキー、上表にない修飾キー、IME の変換中、テキストの入力欄では扱わない', () => {
+    expect(nudgeOffset(key('a'))).toBeNull();
+    expect(nudgeOffset(key('ArrowLeft', { ctrlKey: true }))).toBeNull();
+    expect(nudgeOffset(key('ArrowLeft', { metaKey: true }))).toBeNull();
+    expect(nudgeOffset(key('ArrowLeft', { altKey: true }))).toBeNull();
+    expect(nudgeOffset(key('ArrowLeft', { isComposing: true }))).toBeNull();
+    expect(nudgeOffset(key('ArrowLeft', { inTextField: true }))).toBeNull();
+  });
+});
+
+describe('pastePlan', () => {
+  test('同じ位置にペーストで、エディタの中の画像があれば、それを保存した位置に貼る', () => {
+    expect(pastePlan(true, { synced: true })).toBe('internalInPlace');
+    expect(pastePlan(true, { synced: false })).toBe('internalInPlace');
+  });
+
+  test('エディタの中の画像をシステムに書き込めなかった場合は、その画像を貼る', () => {
+    expect(pastePlan(false, { synced: false })).toBe('internal');
+  });
+
+  test('それ以外は、システムのクリップボードの画像を先に探す', () => {
+    expect(pastePlan(false, { synced: true })).toBe('system');
+    expect(pastePlan(false, null)).toBe('system');
+    expect(pastePlan(true, null)).toBe('system');
+  });
+});
+
+describe('pastePosition', () => {
+  test('画像の中心を、描画エリアの中央に表示しているキャンバス上の点に合わせる', () => {
+    // 描画エリア 400 x 300 の中央 (200, 150) は、キャンバスの CSS 座標 ((200 - 50) / 2, (150 - 30) / 2)
+    const view = { scale: 2, x: 50, y: 30 };
+    const area = { width: 400, height: 300 };
+    expect(pastePosition(view, area, 1, { width: 20, height: 11 })).toEqual({ x: 65, y: 54 });
+    // pixelRatio が 2 なら、キャンバスのピクセル座標は 2 倍
+    expect(pastePosition(view, area, 2, { width: 20, height: 11 })).toEqual({ x: 140, y: 114 });
   });
 });
 

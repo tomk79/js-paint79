@@ -1,5 +1,6 @@
 import type Paint79 from '../index.js';
 import { BrushSettingsPopover } from './BrushSettingsPopover.js';
+import { type SelectionMenuItem } from './logic.js';
 import type { MessageKey } from './messages.js';
 import type { PopupController } from './popup.js';
 export type ZoomAction = 'zoomIn' | 'zoomOut' | 'zoomFit' | 'zoom100';
@@ -17,6 +18,8 @@ export interface ToolbarContext {
     hex: (color: string) => string;
     /** UI の言語(ブラシの設定の値の書式に使う) */
     locale: () => string;
+    /** 選択範囲のメニューの項目を実行する(クリップボードはエディタが管理する) */
+    selectionAction: (item: SelectionMenuItem) => void;
 }
 /** 表示倍率の表示に使う値 */
 export interface ZoomState {
@@ -40,6 +43,8 @@ export declare class Toolbar {
     readonly zoomPopover: HTMLDivElement;
     readonly drawingPopover: HTMLDivElement;
     readonly brushPopover: BrushSettingsPopover;
+    readonly selectionToolPopover: HTMLDivElement;
+    readonly selectionMenu: HTMLDivElement;
     /** 描画色。押すとパレットのポップオーバーを開く(開閉はエディタが行う) */
     readonly colorButton: HTMLButtonElement;
     constructor(ctx: ToolbarContext);
@@ -51,6 +56,8 @@ export declare class Toolbar {
     /** 表示倍率の表示を更新する */
     renderZoom(state: ZoomState): void;
     renderHistory(readOnly: boolean): void;
+    /** 選択範囲のメニューの項目の有効・無効を反映する */
+    renderSelection(state: Record<SelectionMenuItem, boolean>): void;
     /** レイアウトが変わって表示される項目が変わった場合に、Tab で止まる項目を見直す */
     updateRoving(): void;
 }

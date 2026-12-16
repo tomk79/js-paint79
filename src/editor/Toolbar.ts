@@ -7,10 +7,15 @@ import {
   displayLineWidth,
   isBrushTool,
   isDrawingTool,
+  isSelectionTool,
   LINE_WIDTH_MAX,
   LINE_WIDTH_MIN,
   nextToolbarIndex,
+  SELECTION_MENU_ITEMS,
+  SELECTION_TOOLS,
   type DrawingTool,
+  type SelectionMenuItem,
+  type SelectionToolName,
 } from './logic.js';
 import type { MessageKey } from './messages.js';
 import type { PopupController } from './popup.js';
@@ -31,6 +36,8 @@ export interface ToolbarContext {
   hex: (color: string) => string;
   /** UI の言語(ブラシの設定の値の書式に使う) */
   locale: () => string;
+  /** 選択範囲のメニューの項目を実行する(クリップボードはエディタが管理する) */
+  selectionAction: (item: SelectionMenuItem) => void;
 }
 
 /** 表示倍率の表示に使う値 */
@@ -83,6 +90,20 @@ export class Toolbar {
   readonly brushPopover: BrushSettingsPopover;
   readonly #eraser: HTMLButtonElement;
   readonly #eyedropper: HTMLButtonElement;
+  /** 選択ツール(矩形選択・投げ縄・移動)のボタン。標準レイアウトで表示する */
+  readonly #selectionTools: Map<SelectionToolName, HTMLButtonElement>;
+  /** コンパクトレイアウトの「選択ツール」のボタンと、ツールを選ぶポップオーバー */
+  readonly #selectionTool: HTMLButtonElement;
+  readonly selectionToolPopover: HTMLDivElement;
+  readonly #selectionToolItems: Map<SelectionToolName, HTMLButtonElement>;
+  /** 最後に選んでいた選択ツール。ツールが選択ツール以外の間、「選択ツール」のボタンに表示する */
+  #lastSelectionTool: SelectionToolName = 'marquee';
+  /** 標準レイアウトの「選択範囲」のボタンと、そのメニュー */
+  readonly #selectionButton: HTMLButtonElement;
+  readonly selectionMenu: HTMLDivElement;
+  readonly #selectionMenuItems: Map<SelectionMenuItem, HTMLButtonElement>;
+  /** コンパクトレイアウトの「その他」メニューに置く、選択範囲のメニューの項目 */
+  readonly #moreSelectionItems: Map<SelectionMenuItem, HTMLButtonElement>;
   /** 描画色。押すとパレットのポップオーバーを開く(開閉はエディタが行う) */
   readonly colorButton: HTMLButtonElement;
   readonly #swatch: HTMLSpanElement;
@@ -146,6 +167,58 @@ export class Toolbar {
     this.brushPopover = new BrushSettingsPopover(ctx);
     this.#eraser = iconButton('eraser', ICONS.eraser);
     this.#eyedropper = iconButton('eyedropper', ICONS.eyedropper);
+    this.#selectionTools = new Map(
+      SELECTION_TOOLS.map((tool) => [tool, iconButton(`${tool} standard-only`, ICONS[tool])]),
+    );
+    this.#selectionTool = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn icon-only selection-tool compact-only',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      [icon(ICONS.marquee)],
+    );
+    this.#selectionToolItems = new Map(
+      SELECTION_TOOLS.map((tool) => [
+        tool,
+        h('button', { type: 'button', class: 'btn' }, [icon(ICONS[tool]), h('span')]),
+      ]),
+    );
+    this.selectionToolPopover = h(
+      'div',
+      { class: 'popup menu', role: 'dialog', tabindex: -1, hidden: true },
+      [...this.#selectionToolItems.values()],
+    );
+    this.#selectionButton = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn icon-only selection standard-only',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+      },
+      [icon(ICONS.selection)],
+    );
+    // 選択範囲のメニューの項目。標準レイアウトのメニューと「その他」メニューに、それぞれ作る
+    const selectionItems = () =>
+      new Map(
+        SELECTION_MENU_ITEMS.map((item) => [
+          item,
+          h('button', { type: 'button', class: 'btn', role: 'menuitem' }, [
+            icon(ICONS[item]),
+            h('span'),
+          ]),
+        ]),
+      );
+    this.#selectionMenuItems = selectionItems();
+    this.#moreSelectionItems = selectionItems();
+    this.selectionMenu = h(
+      'div',
+      { class: 'popup menu', role: 'menu', tabindex: -1, hidden: true },
+      [...this.#selectionMenuItems.values()],
+    );
     this.#swatch = h('span', { class: 'swatch', 'aria-hidden': 'true' });
     this.colorButton = h(
       'button',
@@ -219,6 +292,7 @@ export class Toolbar {
       this.#menuRedo,
       ...this.#zoomMenuItems.values(),
       this.#menuImageSize,
+      ...this.#moreSelectionItems.values(),
     ]);
     this.#zoomButton = h(
       'button',
@@ -248,6 +322,9 @@ export class Toolbar {
       ...this.#drawingTools.values(),
       this.#eraser,
       this.#eyedropper,
+      ...this.#selectionTools.values(),
+      this.#selectionTool,
+      this.#selectionButton,
       this.colorButton,
       this.#widthButton,
       this.#brushSettings,
@@ -297,6 +374,32 @@ export class Toolbar {
       ctx.popups.close();
       this.#toggleBrushSettings(this.#drawing);
     });
+    for (const [tool, el] of this.#selectionTools) on(el, 'click', () => p().setTool(tool));
+    on(this.#selectionTool, 'click', () =>
+      ctx.popups.toggle(this.selectionToolPopover, this.#selectionTool, {
+        focus: this.#selectionToolItems.get(this.#lastSelectionTool) ?? null,
+      }),
+    );
+    for (const [tool, el] of this.#selectionToolItems) {
+      on(el, 'click', () => {
+        p().setTool(tool);
+        ctx.popups.close();
+      });
+    }
+    on(this.#selectionButton, 'click', () =>
+      ctx.popups.toggle(this.selectionMenu, this.#selectionButton, {
+        focus: this.#selectionMenuItems.get('selectAll') ?? null,
+      }),
+    );
+    // メニューを閉じて(フォーカスを開いたボタンに戻して)から実行する
+    for (const items of [this.#selectionMenuItems, this.#moreSelectionItems]) {
+      for (const [item, el] of items) {
+        on(el, 'click', () => {
+          ctx.popups.close();
+          ctx.selectionAction(item);
+        });
+      }
+    }
     on(this.#eraser, 'click', () => p().setTool('eraser'));
     on(this.#eyedropper, 'click', () => p().setTool('eyedropper'));
     on(this.#widthButton, 'click', () =>
@@ -359,6 +462,15 @@ export class Toolbar {
     this.brushPopover.applyLocale();
     label(this.#eraser, 'eraser');
     label(this.#eyedropper, 'eyedropper');
+    for (const [tool, el] of this.#selectionTools) label(el, tool);
+    label(this.#selectionTool, 'selectionTools');
+    this.selectionToolPopover.setAttribute('aria-label', t('selectionTools'));
+    for (const [tool, el] of this.#selectionToolItems) find(el, 'span').textContent = t(tool);
+    label(this.#selectionButton, 'selection');
+    this.selectionMenu.setAttribute('aria-label', t('selection'));
+    for (const items of [this.#selectionMenuItems, this.#moreSelectionItems]) {
+      for (const [item, el] of items) find(el, 'span').textContent = t(item);
+    }
     label(this.colorButton, 'color');
     label(this.#widthButton, 'lineWidth');
     label(this.#undo, 'undo');
@@ -405,6 +517,13 @@ export class Toolbar {
     }
     this.#eraser.setAttribute('aria-pressed', String(tool === 'eraser'));
     this.#eyedropper.setAttribute('aria-pressed', String(tool === 'eyedropper'));
+    for (const [name, el] of this.#selectionTools)
+      el.setAttribute('aria-pressed', String(tool === name));
+    for (const [name, el] of this.#selectionToolItems)
+      el.setAttribute('aria-pressed', String(tool === name));
+    if (isSelectionTool(tool)) this.#lastSelectionTool = tool;
+    this.#selectionTool.setAttribute('aria-pressed', String(isSelectionTool(tool)));
+    find(this.#selectionTool, 'path').setAttribute('d', ICONS[this.#lastSelectionTool]);
     this.#swatch.style.background = this.ctx.hex(p.getColor());
     const width = String(displayLineWidth(p.getLineWidth()));
     this.#widthValue.textContent = width;
@@ -482,6 +601,13 @@ export class Toolbar {
     this.#menuImageSize.disabled = readOnly;
     // Tab で止まる項目が無効になった場合は、別の項目に移す
     this.updateRoving();
+  }
+
+  /** 選択範囲のメニューの項目の有効・無効を反映する */
+  renderSelection(state: Record<SelectionMenuItem, boolean>): void {
+    for (const items of [this.#selectionMenuItems, this.#moreSelectionItems]) {
+      for (const [item, el] of items) el.disabled = !state[item];
+    }
   }
 
   /** 矢印キーで移動する項目。表示されていて、有効なもの(無効な要素はフォーカスを受け取れないため) */
