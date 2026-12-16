@@ -1,7 +1,8 @@
 import { type BlendMode } from '../format/paint79-chunk.js';
 import type { BrushSettingsMap } from '../brush/settings.js';
 import { type Locale } from './locale.js';
-export declare const TOOLS: readonly ["pen", "eraser", "eyedropper", "pencil", "gpen", "watercolor"];
+import { type Point, type SelectionMode } from './selection.js';
+export declare const TOOLS: readonly ["pen", "eraser", "eyedropper", "pencil", "gpen", "watercolor", "marquee", "lasso", "move"];
 export type Tool = (typeof TOOLS)[number];
 export declare const POINTER_TYPES: readonly ["mouse", "touch", "pen"];
 export type PointerType = (typeof POINTER_TYPES)[number];
@@ -48,6 +49,16 @@ export declare const validateColor: (value: unknown) => string;
 export declare const validateLineWidth: (value: unknown) => number;
 export declare function validateBackground(value: unknown): string | null;
 export declare function validateIndex(value: unknown, max: number, name?: string): number;
+/** 有限の数値。数値でなければ TypeError、有限数でなければ RangeError */
+export declare function validateFiniteNumber(value: unknown, name: string): number;
+/** 整数。数値でなければ TypeError、整数でなければ RangeError */
+export declare function validateInteger(value: unknown, name: string): number;
+/** 投げ縄の点の列(docs/specs/api.md の selectLasso())。呼び出し側の配列の変更に影響されないよう複製する */
+export declare function validatePoints(value: unknown, name?: string): Point[];
+/** selectRect() / selectLasso() の options。mode の既定値は 'replace' */
+export declare function validateSelectOptions(value: unknown): {
+    mode: SelectionMode;
+};
 /** オプションを検証し、既定値を補う */
 export declare function normalizeOptions(input: unknown, env: OptionsEnvironment): ResolvedOptions;
 /** レイヤーの属性を検証する。指定された既知の属性だけを返す */

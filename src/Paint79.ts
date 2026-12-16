@@ -1184,7 +1184,7 @@ export default class Paint79 {
         touchTypes: Array.from(touches, (t) => (t as Touch & { touchType?: string }).touchType),
         readOnly: this.#opts.readOnly,
         pointerTypes: this.#opts.pointerTypes,
-        eyedropper: this.#opts.tool === 'eyedropper',
+        nonEditing: this.#opts.tool === 'eyedropper',
       });
       if (suppress) e.preventDefault();
     };
@@ -1212,7 +1212,7 @@ export default class Paint79 {
       pointerId: e.pointerId,
       activeStrokePointerType: active?.pointerType ?? null,
       activeStrokePointerId: active?.pointerId ?? null,
-      eyedropper,
+      nonEditing: eyedropper,
     });
     if (decision === 'ignore') return;
     if (decision === 'restart') {

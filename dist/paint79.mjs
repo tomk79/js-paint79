@@ -324,7 +324,10 @@ var re = [
 	"eyedropper",
 	"pencil",
 	"gpen",
-	"watercolor"
+	"watercolor",
+	"marquee",
+	"lasso",
+	"move"
 ], ie = [
 	"mouse",
 	"touch",
@@ -13640,7 +13643,7 @@ function Zt(e) {
 	return !e.pressureEnabled || e.pointerType !== "pen" ? e.lineWidth : e.lineWidth * Math.min(1, Math.max(e.pressure, .1));
 }
 function Qt(e) {
-	return e.activeStrokePointerId !== null && e.pointerId === e.activeStrokePointerId ? "restart" : e.readOnly && !e.eyedropper || !ie.includes(e.pointerType) || !e.pointerTypes.includes(e.pointerType) || e.palmRejection && e.pointerType === "touch" && e.penDetected || !e.layerDrawable && !e.eyedropper ? "ignore" : e.activeStrokePointerType === null ? "start" : e.palmRejection && e.activeStrokePointerType === "touch" && e.pointerType === "pen" ? "replace" : "ignore";
+	return e.activeStrokePointerId !== null && e.pointerId === e.activeStrokePointerId ? "restart" : e.readOnly && !e.nonEditing || !ie.includes(e.pointerType) || !e.pointerTypes.includes(e.pointerType) || e.palmRejection && e.pointerType === "touch" && e.penDetected || !e.layerDrawable && !e.nonEditing ? "ignore" : e.activeStrokePointerType === null ? "start" : e.palmRejection && e.activeStrokePointerType === "touch" && e.pointerType === "pen" ? "replace" : "ignore";
 }
 function $t(e, t, n, r, i) {
 	let a = n.width > 0 ? r / n.width : 1, o = n.height > 0 ? i / n.height : 1;
@@ -13672,7 +13675,7 @@ function tn(e) {
 	return e.isStrokePointer ? e.pointerType === "mouse" && e.buttons === 0 ? "finish" : "extend" : "ignore";
 }
 function nn(e) {
-	return e.readOnly && !e.eyedropper || !e.pointerTypes.includes("pen") ? !1 : e.touchTypes.includes("stylus");
+	return e.readOnly && !e.nonEditing || !e.pointerTypes.includes("pen") ? !1 : e.touchTypes.includes("stylus");
 }
 // src/model/History.ts
 var rn = class {
@@ -15443,7 +15446,7 @@ var mi = class {
 				touchTypes: Array.from(t, (e) => e.touchType),
 				readOnly: this.#t.readOnly,
 				pointerTypes: this.#t.pointerTypes,
-				eyedropper: this.#t.tool === "eyedropper"
+				nonEditing: this.#t.tool === "eyedropper"
 			}) && e.preventDefault();
 		};
 		for (let e of ["touchstart", "touchmove"]) this.#e.addEventListener(e, t, { passive: !1 }), this.#a.push(() => this.#e.removeEventListener(e, t));
@@ -15460,7 +15463,7 @@ var mi = class {
 			pointerId: e.pointerId,
 			activeStrokePointerType: r?.pointerType ?? null,
 			activeStrokePointerId: r?.pointerId ?? null,
-			eyedropper: n
+			nonEditing: n
 		});
 		i !== "ignore" && (i === "restart" ? (this.#c && this.#W(this.#c, null), this.#l = null, this.#M(e)) : (e.preventDefault(), this.#q(), i === "replace" && (this.#X() || this.#I()), n ? this.#P(e) : this.#R(e, t)));
 	}

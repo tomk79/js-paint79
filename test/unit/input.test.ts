@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import {
+  constrainMove,
   decidePointerDown,
   decidePointerMove,
   shouldSuppressTouchDefault,
   strokeBounds,
   strokeWidth,
   toCanvasPoint,
+  selectionModeFromModifiers,
   type PointerDownContext,
 } from '../../src/input/policy';
 
@@ -52,7 +54,7 @@ describe('decidePointerDown', () => {
     pointerId: 1,
     activeStrokePointerType: null,
     activeStrokePointerId: null,
-    eyedropper: false,
+    nonEditing: false,
   };
 
   test('条件を満たせばストロークを開始する', () => {
@@ -102,14 +104,14 @@ describe('decidePointerDown', () => {
   });
 
   // docs/specs/api.md の「スポイト」
-  test('スポイトは、読み取り専用モードや、描画できないアクティブレイヤーでも開始する', () => {
-    const ctx = { ...base, eyedropper: true };
+  test('スポイト・選択ツール(nonEditing)は、読み取り専用モードや、描画できないアクティブレイヤーでも開始する', () => {
+    const ctx = { ...base, nonEditing: true };
     expect(decidePointerDown({ ...ctx, readOnly: true })).toBe('start');
     expect(decidePointerDown({ ...ctx, layerDrawable: false })).toBe('start');
   });
 
-  test('スポイトも、pointerTypes・パームリジェクション・ほかの操作中の扱いはストロークと同じ', () => {
-    const ctx = { ...base, eyedropper: true };
+  test('スポイト・選択ツールも、pointerTypes・パームリジェクション・ほかの操作中の扱いはストロークと同じ', () => {
+    const ctx = { ...base, nonEditing: true };
     expect(decidePointerDown({ ...ctx, pointerTypes: ['pen'] })).toBe('ignore');
     expect(
       decidePointerDown({ ...ctx, pointerType: 'touch', palmRejection: true, penDetected: true }),
@@ -187,7 +189,7 @@ describe('decidePointerDown(pointerup の取りこぼし)', () => {
     pointerId: 1,
     activeStrokePointerType: 'mouse',
     activeStrokePointerId: 1,
-    eyedropper: false,
+    nonEditing: false,
   };
 
   test('描画中のポインターと同じ ID の pointerdown は、描画中のストロークを確定してから判断し直す', () => {
@@ -229,7 +231,7 @@ describe('decidePointerMove', () => {
 });
 
 describe('shouldSuppressTouchDefault', () => {
-  const drawable = { readOnly: false, pointerTypes: ['mouse', 'touch', 'pen'], eyedropper: false };
+  const drawable = { readOnly: false, pointerTypes: ['mouse', 'touch', 'pen'], nonEditing: false };
 
   test('ペンで描画できる間の、ペンの接触では抑止する', () => {
     expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: ['stylus'] })).toBe(true);
@@ -241,8 +243,8 @@ describe('shouldSuppressTouchDefault', () => {
     ).toBe(false);
   });
 
-  test('読み取り専用モードでも、スポイトを使える間は抑止する', () => {
-    const ctx = { ...drawable, readOnly: true, eyedropper: true, touchTypes: ['stylus'] };
+  test('読み取り専用モードでも、スポイト・選択ツールを使える間は抑止する', () => {
+    const ctx = { ...drawable, readOnly: true, nonEditing: true, touchTypes: ['stylus'] };
     expect(shouldSuppressTouchDefault(ctx)).toBe(true);
     expect(shouldSuppressTouchDefault({ ...ctx, pointerTypes: ['mouse', 'touch'] })).toBe(false);
   });
@@ -267,5 +269,29 @@ describe('shouldSuppressTouchDefault', () => {
     expect(shouldSuppressTouchDefault({ ...drawable, touchTypes: ['direct', 'stylus'] })).toBe(
       true,
     );
+  });
+});
+
+// docs/specs/selection.md の「選択ツール」
+describe('selectionModeFromModifiers', () => {
+  test('Shift は追加、Alt は削除、両方は共通部分、どちらもなければ置き換え', () => {
+    expect(selectionModeFromModifiers(false, false)).toBe('replace');
+    expect(selectionModeFromModifiers(true, false)).toBe('add');
+    expect(selectionModeFromModifiers(false, true)).toBe('subtract');
+    expect(selectionModeFromModifiers(true, true)).toBe('intersect');
+  });
+});
+
+// docs/specs/selection.md の「移動」
+describe('constrainMove', () => {
+  test('移動量を整数に四捨五入する', () => {
+    expect(constrainMove(2.4, -3.6, false)).toEqual({ dx: 2, dy: -4 });
+    expect(constrainMove(-0.4, 0.4, false)).toEqual({ dx: 0, dy: 0 });
+  });
+
+  test('Shift では、絶対値が大きい方向だけに動かす(同じ場合は横)', () => {
+    expect(constrainMove(5, -3, true)).toEqual({ dx: 5, dy: 0 });
+    expect(constrainMove(2, -7, true)).toEqual({ dx: 0, dy: -7 });
+    expect(constrainMove(4, 4, true)).toEqual({ dx: 4, dy: 0 });
   });
 });

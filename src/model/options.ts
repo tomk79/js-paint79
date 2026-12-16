@@ -3,8 +3,19 @@
 import { BLEND_MODES, type BlendMode } from '../format/paint79-chunk.js';
 import type { BrushSettingsMap } from '../brush/settings.js';
 import { validateLocale, type Locale } from './locale.js';
+import { SELECTION_MODES, type Point, type SelectionMode } from './selection.js';
 
-export const TOOLS = ['pen', 'eraser', 'eyedropper', 'pencil', 'gpen', 'watercolor'] as const;
+export const TOOLS = [
+  'pen',
+  'eraser',
+  'eyedropper',
+  'pencil',
+  'gpen',
+  'watercolor',
+  'marquee',
+  'lasso',
+  'move',
+] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const POINTER_TYPES = ['mouse', 'touch', 'pen'] as const;
@@ -111,6 +122,44 @@ export function validateIndex(value: unknown, max: number, name = 'index'): numb
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 有限の数値。数値でなければ TypeError、有限数でなければ RangeError */
+export function validateFiniteNumber(value: unknown, name: string): number {
+  if (typeof value !== 'number') throw typeError(name, '数値');
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`${name} には有限の数値を指定してください: ${value}`);
+  }
+  return value;
+}
+
+/** 整数。数値でなければ TypeError、整数でなければ RangeError */
+export function validateInteger(value: unknown, name: string): number {
+  if (typeof value !== 'number') throw typeError(name, '数値');
+  if (!Number.isInteger(value)) {
+    throw new RangeError(`${name} には整数を指定してください: ${value}`);
+  }
+  return value;
+}
+
+/** 投げ縄の点の列(docs/specs/api.md の selectLasso())。呼び出し側の配列の変更に影響されないよう複製する */
+export function validatePoints(value: unknown, name = 'points'): Point[] {
+  if (!Array.isArray(value)) throw typeError(name, '配列');
+  return value.map((p: unknown, i) => {
+    if (!isRecord(p)) throw typeError(`${name}[${i}]`, '{ x, y } のオブジェクト');
+    return {
+      x: validateFiniteNumber(p.x, `${name}[${i}].x`),
+      y: validateFiniteNumber(p.y, `${name}[${i}].y`),
+    };
+  });
+}
+
+/** selectRect() / selectLasso() の options。mode の既定値は 'replace' */
+export function validateSelectOptions(value: unknown): { mode: SelectionMode } {
+  if (value === undefined) return { mode: 'replace' };
+  if (!isRecord(value)) throw typeError('options', 'オブジェクト');
+  if (value.mode === undefined) return { mode: 'replace' };
+  return { mode: validateEnum(value.mode, SELECTION_MODES, 'mode') };
 }
 
 /** オプションを検証し、既定値を補う */

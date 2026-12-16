@@ -1,6 +1,7 @@
 // ポインター入力に関する判断ロジック(DOM 非依存)
 // 仕様: docs/specs/api.md の「ポインター操作による描画」
 import { POINTER_TYPES } from '../model/options.js';
+import type { SelectionMode } from '../model/selection.js';
 
 export interface StrokeWidthInput {
   lineWidth: number;
@@ -30,10 +31,10 @@ export interface PointerDownContext {
   /** 描画中のストロークのポインター ID。描画中でなければ null */
   activeStrokePointerId: number | null;
   /**
-   * スポイトの操作か。スポイトはドキュメントの内容を変更しないため、読み取り専用モードや、
-   * 描画できないアクティブレイヤーでも使える(docs/specs/api.md の「スポイト」)
+   * ドキュメントの内容を変更しない操作(スポイト、選択ツール)か。読み取り専用モードや、
+   * 描画できないアクティブレイヤーでも使える(docs/specs/api.md の「スポイト」、docs/specs/selection.md の「選択ツール」)
    */
-  eyedropper: boolean;
+  nonEditing: boolean;
 }
 
 /**
@@ -47,11 +48,11 @@ export function decidePointerDown(
 ): 'start' | 'ignore' | 'replace' | 'restart' {
   // 描画中のポインターと同じ ID の pointerdown は、pointerup を取りこぼしたものとみなす
   if (c.activeStrokePointerId !== null && c.pointerId === c.activeStrokePointerId) return 'restart';
-  if (c.readOnly && !c.eyedropper) return 'ignore';
+  if (c.readOnly && !c.nonEditing) return 'ignore';
   if (!(POINTER_TYPES as readonly string[]).includes(c.pointerType)) return 'ignore';
   if (!c.pointerTypes.includes(c.pointerType)) return 'ignore';
   if (c.palmRejection && c.pointerType === 'touch' && c.penDetected) return 'ignore';
-  if (!c.layerDrawable && !c.eyedropper) return 'ignore';
+  if (!c.layerDrawable && !c.nonEditing) return 'ignore';
   // 描画中のストロークと操作中のスポイトは、どちらも同時に 1 つだけ
   if (c.activeStrokePointerType !== null) {
     // 手のひらが先に触れていても、ペンで描き始められるようにする
@@ -157,8 +158,8 @@ export interface TouchDefaultContext {
   touchTypes: readonly (string | undefined)[];
   readOnly: boolean;
   pointerTypes: readonly string[];
-  /** ツールがスポイトか(スポイトは読み取り専用モードでも使える) */
-  eyedropper: boolean;
+  /** ツールがスポイト・選択ツールか(これらは読み取り専用モードでも使える) */
+  nonEditing: boolean;
 }
 
 /**
@@ -168,6 +169,28 @@ export interface TouchDefaultContext {
  * ペンの接触でだけ抑止する。抑止すると click 等が発生しなくなるため、指の接触では抑止しない
  */
 export function shouldSuppressTouchDefault(c: TouchDefaultContext): boolean {
-  if ((c.readOnly && !c.eyedropper) || !c.pointerTypes.includes('pen')) return false;
+  if ((c.readOnly && !c.nonEditing) || !c.pointerTypes.includes('pen')) return false;
   return c.touchTypes.includes('stylus');
+}
+
+/**
+ * 選択ツールの合成モードを、ポインターを押した時点の修飾キーから決める
+ * (docs/specs/selection.md の「選択ツール」)
+ */
+export function selectionModeFromModifiers(shift: boolean, alt: boolean): SelectionMode {
+  if (shift && alt) return 'intersect';
+  if (shift) return 'add';
+  if (alt) return 'subtract';
+  return 'replace';
+}
+
+/**
+ * 移動の操作で動かす量(docs/specs/selection.md の「移動」)。画素がにじまないよう整数に四捨五入し、
+ * Shift を押している間は、絶対値が大きい方向(同じ場合は横)だけに動かす
+ */
+export function constrainMove(dx: number, dy: number, shift: boolean): { dx: number; dy: number } {
+  // -0 を 0 にする(Math.round(-0.4) は -0)
+  const round = (v: number) => Math.round(v) + 0;
+  if (!shift) return { dx: round(dx), dy: round(dy) };
+  return Math.abs(dx) >= Math.abs(dy) ? { dx: round(dx), dy: 0 } : { dx: 0, dy: round(dy) };
 }

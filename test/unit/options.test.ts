@@ -4,6 +4,10 @@ import {
   validateColor,
   validateLayerProps,
   validateLineWidth,
+  validateFiniteNumber,
+  validateInteger,
+  validatePoints,
+  validateSelectOptions,
   validateTool,
 } from '../../src/model/options';
 
@@ -182,5 +186,47 @@ describe('validateLayerProps', () => {
     expect(() => validateLayerProps({ opacity: -0.1 })).toThrow(RangeError);
     expect(() => validateLayerProps({ blendMode: 'add' })).toThrow(RangeError);
     expect(() => validateLayerProps('x')).toThrow(TypeError);
+  });
+});
+
+// docs/specs/api.md の「引数の検証」の選択範囲のメソッド
+describe('選択範囲の引数の検証', () => {
+  test('選択ツールと移動を tool として受け付ける', () => {
+    expect(validateTool('marquee')).toBe('marquee');
+    expect(validateTool('lasso')).toBe('lasso');
+    expect(validateTool('move')).toBe('move');
+  });
+
+  test('validateFiniteNumber: 数値でなければ TypeError、有限数でなければ RangeError', () => {
+    expect(validateFiniteNumber(-1.5, 'x')).toBe(-1.5);
+    expect(() => validateFiniteNumber('1', 'x')).toThrow(TypeError);
+    expect(() => validateFiniteNumber(NaN, 'x')).toThrow(RangeError);
+    expect(() => validateFiniteNumber(Infinity, 'x')).toThrow(RangeError);
+  });
+
+  test('validateInteger: 数値でなければ TypeError、整数でなければ RangeError', () => {
+    expect(validateInteger(-3, 'dx')).toBe(-3);
+    expect(() => validateInteger('1', 'dx')).toThrow(TypeError);
+    expect(() => validateInteger(1.5, 'dx')).toThrow(RangeError);
+    expect(() => validateInteger(NaN, 'dx')).toThrow(RangeError);
+  });
+
+  test('validatePoints: { x, y } の配列を、新しい配列として返す', () => {
+    const points = [{ x: 1, y: 2, extra: true }];
+    expect(validatePoints(points)).toEqual([{ x: 1, y: 2 }]);
+    expect(() => validatePoints('x')).toThrow(TypeError);
+    expect(() => validatePoints([1])).toThrow(TypeError);
+    expect(() => validatePoints([{ x: 1 }])).toThrow(TypeError);
+    expect(() => validatePoints([{ x: '1', y: 2 }])).toThrow(TypeError);
+    expect(() => validatePoints([{ x: 1, y: NaN }])).toThrow(RangeError);
+  });
+
+  test('validateSelectOptions: mode の既定値は replace', () => {
+    expect(validateSelectOptions(undefined)).toEqual({ mode: 'replace' });
+    expect(validateSelectOptions({})).toEqual({ mode: 'replace' });
+    expect(validateSelectOptions({ mode: 'intersect' })).toEqual({ mode: 'intersect' });
+    expect(() => validateSelectOptions('add')).toThrow(TypeError);
+    expect(() => validateSelectOptions({ mode: 1 })).toThrow(TypeError);
+    expect(() => validateSelectOptions({ mode: 'xor' })).toThrow(RangeError);
   });
 });

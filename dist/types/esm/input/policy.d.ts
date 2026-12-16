@@ -1,3 +1,4 @@
+import type { SelectionMode } from '../model/selection.js';
 export interface StrokeWidthInput {
     lineWidth: number;
     pressureEnabled: boolean;
@@ -21,10 +22,10 @@ export interface PointerDownContext {
     /** 描画中のストロークのポインター ID。描画中でなければ null */
     activeStrokePointerId: number | null;
     /**
-     * スポイトの操作か。スポイトはドキュメントの内容を変更しないため、読み取り専用モードや、
-     * 描画できないアクティブレイヤーでも使える(docs/specs/api.md の「スポイト」)
+     * ドキュメントの内容を変更しない操作(スポイト、選択ツール)か。読み取り専用モードや、
+     * 描画できないアクティブレイヤーでも使える(docs/specs/api.md の「スポイト」、docs/specs/selection.md の「選択ツール」)
      */
-    eyedropper: boolean;
+    nonEditing: boolean;
 }
 /**
  * pointerdown を受けたときの動作を決める。
@@ -83,8 +84,8 @@ export interface TouchDefaultContext {
     touchTypes: readonly (string | undefined)[];
     readOnly: boolean;
     pointerTypes: readonly string[];
-    /** ツールがスポイトか(スポイトは読み取り専用モードでも使える) */
-    eyedropper: boolean;
+    /** ツールがスポイト・選択ツールか(これらは読み取り専用モードでも使える) */
+    nonEditing: boolean;
 }
 /**
  * canvas 上のタッチイベント(touchstart / touchmove)の既定の動作を抑止するか。
@@ -93,3 +94,16 @@ export interface TouchDefaultContext {
  * ペンの接触でだけ抑止する。抑止すると click 等が発生しなくなるため、指の接触では抑止しない
  */
 export declare function shouldSuppressTouchDefault(c: TouchDefaultContext): boolean;
+/**
+ * 選択ツールの合成モードを、ポインターを押した時点の修飾キーから決める
+ * (docs/specs/selection.md の「選択ツール」)
+ */
+export declare function selectionModeFromModifiers(shift: boolean, alt: boolean): SelectionMode;
+/**
+ * 移動の操作で動かす量(docs/specs/selection.md の「移動」)。画素がにじまないよう整数に四捨五入し、
+ * Shift を押している間は、絶対値が大きい方向(同じ場合は横)だけに動かす
+ */
+export declare function constrainMove(dx: number, dy: number, shift: boolean): {
+    dx: number;
+    dy: number;
+};
