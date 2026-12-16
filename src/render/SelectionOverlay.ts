@@ -19,43 +19,53 @@ function edgesOf(m: Mask): string {
   return d;
 }
 
+/** 破線が 1 周期(DASH × 2)流れるのにかかる時間(ミリ秒) */
+const DASH_PERIOD_MS = 600;
+
 /** 白の実線と、その上に重ねた黒の破線の組 */
 class Outline {
   readonly el: SVGGElement;
-  readonly #paths: SVGPathElement[];
+  readonly #solid: SVGPathElement;
+  readonly #dashed: SVGPathElement;
 
-  constructor(doc: Document, animate: boolean) {
-    const path = (stroke: string, dashed: boolean) => {
+  constructor(doc: Document) {
+    const path = (stroke: string) => {
       const p = doc.createElementNS(SVG_NS, 'path');
       p.setAttribute('fill', 'none');
       p.setAttribute('stroke', stroke);
       p.setAttribute('stroke-width', '1');
-      // canvas 要素が拡大・縮小されて表示されても、線の太さを 1 CSS ピクセルに保つ
+      // canvas 要素の大きさ(CSS)と画像のピクセル数が異なっても(viewBox による拡大・縮小)、
+      // 線の太さと破線の長さを CSS ピクセルで指定するため
       p.setAttribute('vector-effect', 'non-scaling-stroke');
       p.setAttribute('shape-rendering', 'crispEdges');
-      if (dashed) {
-        p.setAttribute('stroke-dasharray', `${DASH} ${DASH}`);
-        if (animate) {
-          const a = doc.createElementNS(SVG_NS, 'animate');
-          a.setAttribute('attributeName', 'stroke-dashoffset');
-          a.setAttribute('from', '0');
-          a.setAttribute('to', String(-DASH * 2));
-          a.setAttribute('dur', '0.6s');
-          a.setAttribute('repeatCount', 'indefinite');
-          p.appendChild(a);
-        }
-      }
       return p;
     };
-    this.#paths = [path('#ffffff', false), path('#000000', true)];
+    this.#solid = path('#ffffff');
+    this.#dashed = path('#000000');
+    this.#dashed.setAttribute('stroke-dasharray', `${DASH} ${DASH}`);
     this.el = doc.createElementNS(SVG_NS, 'g');
-    for (const p of this.#paths) this.el.appendChild(p);
+    this.el.appendChild(this.#solid);
+    this.el.appendChild(this.#dashed);
   }
 
   set(d: string, x = 0, y = 0): void {
-    for (const p of this.#paths) p.setAttribute('d', d);
+    this.#solid.setAttribute('d', d);
+    this.#dashed.setAttribute('d', d);
     if (x === 0 && y === 0) this.el.removeAttribute('transform');
     else this.el.setAttribute('transform', `translate(${x} ${y})`);
+  }
+
+  /**
+   * 線の太さ・破線の長さを、祖先の要素の CSS の拡大・縮小(scale 倍)で割って指定する。
+   * offset は破線の位置(画面上の CSS ピクセル)
+   */
+  setStroke(scale: number, offset: number): void {
+    const width = String(1 / scale);
+    const dash = DASH / scale;
+    this.#solid.setAttribute('stroke-width', width);
+    this.#dashed.setAttribute('stroke-width', width);
+    this.#dashed.setAttribute('stroke-dasharray', `${dash} ${dash}`);
+    this.#dashed.setAttribute('stroke-dashoffset', String(offset / scale));
   }
 }
 
@@ -63,8 +73,14 @@ export class SelectionOverlay {
   readonly el: SVGSVGElement;
   readonly #mask: Outline;
   readonly #preview: Outline;
+  readonly #win: Window | null;
+  readonly #animate: boolean;
   #hasMask = false;
   #hasPreview = false;
+  /** 表示している間に回す requestAnimationFrame の ID(回していなければ 0) */
+  #frame = 0;
+  #scale = 0;
+  #offset = NaN;
 
   constructor(doc: Document) {
     const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -76,10 +92,11 @@ export class SelectionOverlay {
     svg.style.overflow = 'visible';
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('preserveAspectRatio', 'none');
-    const reduce =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.#mask = new Outline(doc, !reduce);
-    this.#preview = new Outline(doc, !reduce);
+    this.#win = doc.defaultView;
+    const reduce = this.#win?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.#animate = !reduce;
+    this.#mask = new Outline(doc);
+    this.#preview = new Outline(doc);
     svg.appendChild(this.#mask.el);
     svg.appendChild(this.#preview.el);
     this.el = svg;
@@ -109,7 +126,39 @@ export class SelectionOverlay {
     this.#updateVisibility();
   }
 
-  #updateVisibility(): void {
-    this.el.style.visibility = this.#hasMask || this.#hasPreview ? 'visible' : 'hidden';
+  /** 表示の更新を止める(destroy() で呼ぶ) */
+  dispose(): void {
+    if (this.#frame) this.#win?.cancelAnimationFrame(this.#frame);
+    this.#frame = 0;
   }
+
+  #updateVisibility(): void {
+    const visible = this.#hasMask || this.#hasPreview;
+    this.el.style.visibility = visible ? 'visible' : 'hidden';
+    if (visible && !this.#frame && this.#win) {
+      this.#frame = this.#win.requestAnimationFrame(this.#tick);
+    }
+  }
+
+  /**
+   * 表示している間、フレームごとに、表示上の拡大率を測って線の太さ・破線の長さを補正し、破線を流す。
+   * vector-effect: non-scaling-stroke は SVG の中の拡大・縮小しか打ち消さず、祖先の HTML 要素の
+   * transform(エディタの表示倍率等)では線も太くなる。祖先の transform は変更を知る手段がないため、
+   * 毎フレーム測る(表示している間は、破線を流すために毎フレーム描き直しているため、負担は小さい)
+   */
+  #tick = (now: number): void => {
+    this.#frame = 0;
+    if (!(this.#hasMask || this.#hasPreview)) return;
+    const cssWidth = parseFloat(this.el.style.width);
+    const shown = this.el.getBoundingClientRect().width;
+    const scale = cssWidth > 0 && shown > 0 ? shown / cssWidth : 1;
+    const offset = this.#animate ? -((now / DASH_PERIOD_MS) % 1) * DASH * 2 : 0;
+    if (scale !== this.#scale || offset !== this.#offset) {
+      this.#scale = scale;
+      this.#offset = offset;
+      this.#mask.setStroke(scale, offset);
+      this.#preview.setStroke(scale, offset);
+    }
+    this.#frame = this.#win!.requestAnimationFrame(this.#tick);
+  };
 }

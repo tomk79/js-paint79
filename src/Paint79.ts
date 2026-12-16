@@ -1203,6 +1203,7 @@ export default class Paint79 {
     this.#history.onChange = null;
     this.#history.clear();
     this.#canvas.remove();
+    this.#overlay.dispose();
     this.#overlay.el.remove();
     // canvas のメモリを早めに解放する。浮いた状態の画素(キャンバスと同じ大きさの base を含む)も、
     // インスタンスが参照され続ける間に残らないよう、選択範囲ごと手放す

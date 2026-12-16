@@ -9,4 +9,6 @@ export declare class SelectionOverlay {
     setMask(m: Mask | null): void;
     /** 選択ツールで作っている図形の線(SVG のパス。キャンバス座標)を表示する。null なら消す */
     setPreview(d: string | null): void;
+    /** 表示の更新を止める(destroy() で呼ぶ) */
+    dispose(): void;
 }

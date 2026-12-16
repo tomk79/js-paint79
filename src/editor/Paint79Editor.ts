@@ -259,6 +259,11 @@ export default class Paint79Editor {
    * 同じキー入力で二重に貼り付けないため
    */
   #ignorePasteUntil = 0;
+  /**
+   * タイマーの時点で貼り付けるもの(エディタの中の画像)がなかったキー入力。paste イベントが遅れて
+   * 届いた場合(ブラウザが読み取りの許可を求める場合等)に、その画像を貼り付けるため、期限まで覚えておく
+   */
+  #latePaste: { inPlace: boolean; until: number } | null = null;
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
     const nested = pendingNested;
@@ -458,6 +463,7 @@ export default class Paint79Editor {
     this.#resizeObserver.disconnect();
     if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
     this.#pendingPaste = null;
+    this.#latePaste = null;
     this.#clip = null;
     try {
       this.#paint79.destroy();
@@ -1176,8 +1182,15 @@ export default class Paint79Editor {
   /** Mod + V / Mod + Shift + V を受けた。paste イベントが届かなければ、タイマーで貼り付ける */
   #expectPaste(inPlace: boolean): void {
     if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
+    this.#latePaste = null;
     const timer = setTimeout(() => {
       this.#pendingPaste = null;
+      // タイマーでは、エディタの中の画像だけを貼り付ける。なければ何も貼り付けないため、
+      // 遅れて届いた paste イベントを無視せず、その画像を貼り付ける
+      if (!this.#clip) {
+        this.#latePaste = { inPlace, until: performance.now() + 1000 };
+        return;
+      }
       this.#ignorePasteUntil = performance.now() + 1000;
       if (this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) {
         void this.#paste(inPlace, null);
@@ -1192,9 +1205,13 @@ export default class Paint79Editor {
     // 無関係であり、待ち合わせの状態にも触れない
     if (isTextField(e.composedPath()[0])) return;
     if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
-    const pending = this.#pendingPaste;
-    if (pending) clearTimeout(pending.timer);
+    const late =
+      this.#latePaste && performance.now() < this.#latePaste.until ? this.#latePaste : null;
+    this.#latePaste = null;
+    const waiting = this.#pendingPaste;
+    if (waiting) clearTimeout(waiting.timer);
     this.#pendingPaste = null;
+    const pending = waiting ?? late;
     // 同じキー入力をタイマーで貼り付けた後に、遅れて届いた paste イベント
     if (!pending && performance.now() < this.#ignorePasteUntil) {
       this.#ignorePasteUntil = 0;

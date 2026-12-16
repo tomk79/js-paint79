@@ -1,6 +1,6 @@
 // Paint79Editor の選択範囲の UI(docs/specs/editor.md の「ツールバー」「選択範囲のメニュー」「ショートカット」)
 import { expect, test, type Page } from '@playwright/test';
-import { COMPACT, setupEditor } from './helpers/editor';
+import { COMPACT, screenColors, setupEditor } from './helpers/editor';
 import { drawStroke, sendPointer } from './helpers/pointer';
 
 const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'ツールバー' });
@@ -381,5 +381,80 @@ test.describe('コンパクトレイアウト', () => {
     await expect(more).toBeHidden();
     expect(await hasSelection(page)).toBe(true);
     await expect(toolbar(page).getByRole('button', { name: '選択範囲' })).toBeHidden();
+  });
+});
+
+test.describe('選択範囲の枠の表示', () => {
+  /** 表示倍率(キャンバスの CSS の大きさに対する、画面上の大きさの比) */
+  const scale = (page: Page) =>
+    page.evaluate(() => {
+      const c = window.paint79.getCanvas();
+      return c.getBoundingClientRect().width / parseFloat(c.style.width);
+    });
+
+  /**
+   * 選択範囲の左の辺(キャンバスの x = 50。上下の辺から離れた y = 75 の付近)を横切って、画面に表示されている色を調べ、
+   * 白い線がおよそ何 CSS ピクセルの幅で表示されているかを返す(背景は黒)。白い線の上に黒の破線が
+   * 重なるため、縦に並んだ 24 行(破線の 3 周期分)を調べ、破線の隙間の行(白い線が見える行)の幅を返す
+   */
+  async function outlineWidth(page: Page): Promise<number> {
+    const { left, top } = await page.evaluate(() => {
+      const c = window.paint79.getCanvas();
+      const r = c.getBoundingClientRect();
+      const s = r.width / parseFloat(c.style.width);
+      return { left: r.left + 50 * s - 8, top: r.top + 75 * s - 12 };
+    });
+    const points: (readonly [number, number])[] = [];
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 17; x++) points.push([x, y]);
+    const colors = await screenColors(page, left, top, points);
+    let widest = 0;
+    for (let y = 0; y < 24; y++) {
+      const row = colors.slice(y * 17, (y + 1) * 17);
+      // 線が画素の境界をまたぐと、隣り合う 2 つの画素に半分ずつの明るさで表示されるため、
+      // 明るさの合計で幅を測る
+      widest = Math.max(
+        widest,
+        row.reduce((sum, [r]) => sum + r! / 255, 0),
+      );
+    }
+    return widest;
+  }
+
+  /**
+   * 枠が 1 CSS ピクセルの線で表示されるのを待つ(アンチエイリアスの分の誤差を許す)。
+   * 表示倍率の変化は、次のフレームで線の太さに反映されるため、待ってから調べる
+   */
+  async function expectHairline(page: Page) {
+    await expect
+      .poll(async () => {
+        const width = await outlineWidth(page);
+        return width > 0.6 && width < 1.5 ? 'hairline' : width;
+      })
+      .toBe('hairline');
+  }
+
+  test('表示倍率によらず、枠の線の太さは 1 CSS ピクセル(docs/specs/selection.md)', async ({
+    page,
+  }) => {
+    // 破線を動かさない(調べる行の間で、破線の位置が変わらないようにする)
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setupEditor(page, { width: 200, height: 150, background: '#000000' });
+    await page.evaluate(() => window.paint79.selectRect(50, 10, 100, 130));
+    await focusArea(page);
+    await page.keyboard.press('ControlOrMeta+1');
+    expect(await scale(page)).toBeCloseTo(1, 3);
+    await expectHairline(page);
+    // 拡大
+    for (let i = 0; i < 8 && (await scale(page)) < 4; i++) {
+      await page.keyboard.press('ControlOrMeta+=');
+    }
+    expect(await scale(page)).toBeGreaterThanOrEqual(4);
+    await expectHairline(page);
+    // 縮小しても、線は消えずに 1 CSS ピクセルで表示する
+    await page.keyboard.press('ControlOrMeta+1');
+    await page.keyboard.press('ControlOrMeta+-');
+    await page.keyboard.press('ControlOrMeta+-');
+    expect(await scale(page)).toBeLessThan(0.6);
+    await expectHairline(page);
   });
 });

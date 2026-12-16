@@ -108,6 +108,43 @@ async function focusArea(page: Page) {
   await expect(area(page)).toBeFocused();
 }
 
+/** paste イベントを伴わない Mod + V を、描画エリアに送る(エディタがタイマーで貼り付ける経路) */
+async function pressPasteWithoutEvent(page: Page) {
+  await page.evaluate(() => {
+    const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+    const target = window.paint79.getCanvas().closest('[aria-label="描画エリア"]')!;
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'v',
+        code: 'KeyV',
+        ctrlKey: !mac,
+        metaKey: mac,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+  });
+}
+
+/** 画像を持つ paste イベントを、描画エリアに送る */
+async function dispatchImagePaste(page: Page, w: number, h: number, color: string) {
+  await page.evaluate(
+    async ({ w, h, color }) => {
+      const blob = await window.__image(w, h, color);
+      const file = new File([blob], 'image.png', { type: 'image/png' });
+      const e = new Event('paste', { bubbles: true, cancelable: true, composed: true });
+      // DataTransfer の構築に対応しないエンジンがあるため、同じ形のオブジェクトで代用する
+      Object.defineProperty(e, 'clipboardData', {
+        value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }] },
+      });
+      const target = window.paint79.getCanvas().closest('[aria-label="描画エリア"]')!;
+      target.dispatchEvent(e);
+    },
+    { w, h, color },
+  );
+}
+
 /** 新しいレイヤーができるまで待つ(貼り付けは非同期) */
 async function waitLayers(page: Page, count: number) {
   await expect.poll(() => layerCount(page)).toBe(count);
@@ -253,22 +290,7 @@ test.describe('システムのクリップボードに書き込める場合', ()
     await menuItem(page, 'コピー');
     await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
     await focusArea(page);
-    // paste イベントを伴わない Mod + V(タイマーで貼り付ける経路)
-    await page.evaluate(() => {
-      const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-      const target = window.paint79.getCanvas().closest('[aria-label="描画エリア"]')!;
-      target.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'v',
-          code: 'KeyV',
-          ctrlKey: !mac,
-          metaKey: mac,
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }),
-      );
-    });
+    await pressPasteWithoutEvent(page);
     await waitLayers(page, 2);
     // 続けて、レイヤー名の入力欄に貼り付ける
     const panel = page.getByRole('region', { name: 'レイヤー' });
@@ -281,6 +303,34 @@ test.describe('システムのクリップボードに書き込める場合', ()
       return e.defaultPrevented;
     });
     expect(prevented).toBe(false);
+  });
+
+  test('タイマーで貼り付けるものがなかった場合は、遅れて届いた paste イベントの画像を貼り付ける', async ({
+    page,
+  }) => {
+    // エディタの中にコピーした画像がない状態で、paste イベントが遅れて届く
+    // (ブラウザがクリップボードの読み取りの許可を求める場合等)
+    await focusArea(page);
+    await pressPasteWithoutEvent(page);
+    await page.waitForTimeout(300);
+    expect(await layerCount(page)).toBe(1);
+    await dispatchImagePaste(page, 6, 6, '#0000ff');
+    await waitLayers(page, 2);
+    const b = await page.evaluate(() => window.paint79.getSelectionBounds());
+    expect({ width: b!.width, height: b!.height }).toEqual({ width: 6, height: 6 });
+  });
+
+  test('タイマーで貼り付けた後に遅れて届いた paste イベントでは、2 回目を貼り付けない', async ({
+    page,
+  }) => {
+    await menuItem(page, 'コピー');
+    await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
+    await focusArea(page);
+    await pressPasteWithoutEvent(page);
+    await waitLayers(page, 2);
+    await dispatchImagePaste(page, 6, 6, '#0000ff');
+    await page.waitForTimeout(300);
+    expect(await layerCount(page)).toBe(2);
   });
 });
 
