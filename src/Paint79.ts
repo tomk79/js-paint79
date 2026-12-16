@@ -1296,8 +1296,13 @@ export default class Paint79 {
   }
 
   /** 内容の変更を画面とイベントに反映する */
-  #afterChange(layersChanged: boolean): void {
+  /**
+   * 変更を反映する。sel を渡した場合は、選択範囲も置き換える。描画してから selectionchange を
+   * 発生させる(リスナーの中で書き出した画像に、変更が含まれるようにするため)
+   */
+  #afterChange(layersChanged: boolean, sel?: SelectionState): void {
     this.#render();
+    if (sel) this.#applySel(sel);
     if (layersChanged) this.#emitLayerChange();
     this.#emit('change', {});
   }
@@ -1321,17 +1326,14 @@ export default class Paint79 {
     this.#history.push({
       undo: () => {
         undo();
-        this.#applySel(sel.before);
-        this.#afterChange(layersChanged);
+        this.#afterChange(layersChanged, sel.before);
       },
       redo: () => {
         redo();
-        this.#applySel(sel.after);
-        this.#afterChange(layersChanged);
+        this.#afterChange(layersChanged, sel.after);
       },
     });
-    this.#applySel(sel.after);
-    this.#afterChange(layersChanged);
+    this.#afterChange(layersChanged, sel.after);
   }
 
   /**
@@ -1516,10 +1518,10 @@ export default class Paint79 {
 
   #afterOpen(): void {
     this.#applySize();
-    // 選択範囲はファイルに保存しないため、読み込むと選択範囲なしになる
-    this.#applySel(NO_SELECTION);
     this.#history.clear();
     this.#render();
+    // 選択範囲はファイルに保存しないため、読み込むと選択範囲なしになる(描画してから通知する)
+    this.#applySel(NO_SELECTION);
     this.#emitLayerChange();
     this.#emit('change', {});
   }
@@ -2021,13 +2023,11 @@ export default class Paint79 {
       this.#history.push({
         undo: () => {
           restoreRect(layer.surface, before, rect);
-          this.#applySel(undoSel);
-          this.#afterChange(false);
+          this.#afterChange(false, undoSel);
         },
         redo: () => {
           restoreRect(layer.surface, after, rect);
-          this.#applySel(sel);
-          this.#afterChange(false);
+          this.#afterChange(false, sel);
         },
       });
     }

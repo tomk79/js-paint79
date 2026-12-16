@@ -360,6 +360,33 @@ test.describe('システムのクリップボードに書き込める場合', ()
     expect({ width: b!.width, height: b!.height }).toEqual({ width: 4, height: 4 });
   });
 
+  test('paste イベントが届かない場合も、続けて押したペーストをそれぞれ貼り付ける', async ({
+    page,
+  }) => {
+    await menuItem(page, 'コピー');
+    await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
+    await focusArea(page);
+    // 100 ミリ秒以内に 2 回(キーを押し続けた場合の繰り返しを含む)
+    await pressPasteWithoutEvent(page);
+    await pressPasteWithoutEvent(page);
+    await waitLayers(page, 3);
+    await page.waitForTimeout(300);
+    expect(await layerCount(page)).toBe(3);
+  });
+
+  test('続けて押したペーストのそれぞれに paste イベントが届いた場合は、それぞれ 1 回ずつ貼り付ける', async ({
+    page,
+  }) => {
+    await focusArea(page);
+    await pressPasteWithoutEvent(page);
+    await pressPasteWithoutEvent(page);
+    await dispatchImagePaste(page, 6, 6, '#0000ff');
+    await dispatchImagePaste(page, 6, 6, '#0000ff');
+    await waitLayers(page, 3);
+    await page.waitForTimeout(300);
+    expect(await layerCount(page)).toBe(3);
+  });
+
   test('タイマーで貼り付けた後に遅れて届いた paste イベントでは、2 回目を貼り付けない', async ({
     page,
   }) => {

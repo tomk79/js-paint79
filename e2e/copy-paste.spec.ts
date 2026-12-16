@@ -17,6 +17,8 @@ import { bounds } from './helpers/region';
 declare global {
   interface Window {
     __blob: Blob;
+    /** selectionchange のたびに toDataURL() で書き出した画像 */
+    __shots: string[];
   }
 }
 
@@ -423,5 +425,48 @@ test.describe('浮いた状態の終了(レビューで見つかった抜け)', 
       p.moveSelectedPixels(20, 0);
     });
     expectColor(await pixel(page, 15, 5), TRANSPARENT, 0);
+  });
+});
+
+test.describe('selectionchange のリスナーでの書き出し', () => {
+  /** selectionchange のたびに、完成イメージを書き出して保存する */
+  async function recordShots(page: Page) {
+    await page.evaluate(() => {
+      window.__shots = [];
+      window.paint79.on('selectionchange', () => {
+        window.__shots.push(window.paint79.toDataURL());
+      });
+    });
+  }
+  const shotPixel = (page: Page, i: number, x: number, y: number) =>
+    blobPixel(page, `fetch(window.__shots[${i}]).then((r) => r.blob())`, x, y);
+
+  test('paste() とアンドゥでは、変更後の画像を書き出す', async ({ page }) => {
+    await setup(page, { width: 40, height: 30, background: null });
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 4;
+      c.height = 4;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 4, 4);
+      window.__blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!)));
+    });
+    await recordShots(page);
+    await page.evaluate(() => window.paint79.paste(window.__blob, { x: 2, y: 2 }));
+    await page.evaluate(() => window.paint79.undo());
+    expect(await page.evaluate(() => window.__shots.length)).toBe(2);
+    expectColor(await shotPixel(page, 0, 3, 3), RED, 0);
+    expectColor(await shotPixel(page, 1, 3, 3), TRANSPARENT, 0);
+  });
+
+  test('resize() では、変更後の画像を書き出す', async ({ page }) => {
+    await setup(page, { width: 40, height: 30, background: null });
+    await fillRect(page, 0, 0, 40, 30, '#ff0000');
+    await page.evaluate(() => window.paint79.selectRect(5, 5, 10, 10));
+    await recordShots(page);
+    await page.evaluate(() => window.paint79.resize(20, 16));
+    expect(await page.evaluate(() => window.__shots.length)).toBe(1);
+    expectColor(await shotPixel(page, 0, 10, 8), RED, 0);
   });
 });

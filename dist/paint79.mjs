@@ -15891,8 +15891,8 @@ var oa = class {
 			lineWidth: this.#t.lineWidth
 		}));
 	}
-	#E(e) {
-		this.#x(), e && this.#C(), this.#S("change", {});
+	#E(e, t) {
+		this.#x(), t && this.#O(t), e && this.#C(), this.#S("change", {});
 	}
 	#D(e, t, n, r = {
 		before: this.#d,
@@ -15903,12 +15903,12 @@ var oa = class {
 	}) {
 		this.#r.push({
 			undo: () => {
-				e(), this.#O(r.before), this.#E(n);
+				e(), this.#E(n, r.before);
 			},
 			redo: () => {
-				t(), this.#O(r.after), this.#E(n);
+				t(), this.#E(n, r.after);
 			}
-		}), this.#O(r.after), this.#E(n);
+		}), this.#E(n, r.after);
 	}
 	#O(e) {
 		let t = this.#d;
@@ -16033,7 +16033,7 @@ var oa = class {
 		};
 	}
 	#z() {
-		this.#v(), this.#O(er), this.#r.clear(), this.#x(), this.#C(), this.#S("change", {});
+		this.#v(), this.#r.clear(), this.#x(), this.#O(er), this.#C(), this.#S("change", {});
 	}
 	#B() {
 		let e = (e, t) => {
@@ -16362,10 +16362,10 @@ var oa = class {
 			};
 			this.#d = s, this.#r.push({
 				undo: () => {
-					Jn(t.surface, i, r), this.#O(o), this.#E(!1);
+					Jn(t.surface, i, r), this.#E(!1, o);
 				},
 				redo: () => {
-					Jn(t.surface, a, r), this.#O(s), this.#E(!1);
+					Jn(t.surface, a, r), this.#E(!1, s);
 				}
 			});
 		}

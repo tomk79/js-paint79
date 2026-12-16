@@ -258,15 +258,16 @@ export default class Paint79Editor {
   /** エディタの中のクリップボード。コピー・カットしていなければ null */
   #clip: ClipEntry | null = null;
   /**
-   * Mod + V / Mod + Shift + V を受けてから、paste イベントを待っている間。paste イベントが届かない
-   * ブラウザでは、タイマーで(システムの画像なしとして)貼り付ける
+   * Mod + V / Mod + Shift + V を受けてから、paste イベントを待っているキー入力(古い順)。paste イベントが
+   * 届かないブラウザでは、タイマーで貼り付ける。続けて押した場合(キーの繰り返しを含む)も、それぞれ扱う
    */
-  #pendingPaste: { inPlace: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  #pendingPastes: { inPlace: boolean; timer: ReturnType<typeof setTimeout> }[] = [];
   /**
-   * paste イベントが届かず、タイマーで貼り付けているキー入力。遅れて paste イベントが届いた場合に、
-   * 同じキー入力で二重に貼り付けないため、貼り付けを終えてから until(performance.now() の値)まで覚えておく
+   * paste イベントが届かず、タイマーで貼り付けているキー入力(古い順)。遅れて paste イベントが届いた
+   * 場合に、同じキー入力で二重に貼り付けないため、貼り付けを終えてから until(performance.now() の値)
+   * まで覚えておく
    */
-  #fallbackPaste: { inPlace: boolean; guard: PasteGuard; until: number } | null = null;
+  #fallbackPastes: { inPlace: boolean; guard: PasteGuard; until: number }[] = [];
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
     const nested = pendingNested;
@@ -464,10 +465,10 @@ export default class Paint79Editor {
     // 開いているものがあれば閉じ、エディタの外の押下の監視を解除する
     this.#popups.close({ restoreFocus: false });
     this.#resizeObserver.disconnect();
-    if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
-    this.#pendingPaste = null;
-    if (this.#fallbackPaste) this.#fallbackPaste.guard.cancelled = true;
-    this.#fallbackPaste = null;
+    for (const p of this.#pendingPastes) clearTimeout(p.timer);
+    this.#pendingPastes = [];
+    for (const f of this.#fallbackPastes) f.guard.cancelled = true;
+    this.#fallbackPastes = [];
     this.#clip = null;
     try {
       this.#paint79.destroy();
@@ -1185,20 +1186,32 @@ export default class Paint79Editor {
 
   /** Mod + V / Mod + Shift + V を受けた。paste イベントが届かなければ、タイマーで貼り付ける */
   #expectPaste(inPlace: boolean): void {
-    if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
-    this.#fallbackPaste = null;
-    const timer = setTimeout(() => {
-      this.#pendingPaste = null;
-      if (!this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) return;
-      // メニューと同じく、必要ならシステムのクリップボードを read() で読み取り、貼り付ける画像の
-      // 優先順位を保つ
-      const fallback = { inPlace, guard: { cancelled: false, committed: false }, until: Infinity };
-      this.#fallbackPaste = fallback;
-      void this.#paste(inPlace, undefined, fallback.guard).finally(() => {
-        fallback.until = performance.now() + 1000;
-      });
-    }, 100);
-    this.#pendingPaste = { inPlace, timer };
+    this.#dropExpiredFallbacks();
+    const pending = {
+      inPlace,
+      timer: setTimeout(() => {
+        this.#pendingPastes = this.#pendingPastes.filter((p) => p !== pending);
+        if (!this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) return;
+        // メニューと同じく、必要ならシステムのクリップボードを read() で読み取り、貼り付ける画像の
+        // 優先順位を保つ
+        const fallback = {
+          inPlace,
+          guard: { cancelled: false, committed: false },
+          until: Infinity,
+        };
+        this.#fallbackPastes.push(fallback);
+        void this.#paste(inPlace, undefined, fallback.guard).finally(() => {
+          fallback.until = performance.now() + 1000;
+        });
+      }, 100),
+    };
+    this.#pendingPastes.push(pending);
+  }
+
+  /** 遅れた paste イベントを待つ期限を過ぎた、タイマーの貼り付けを忘れる */
+  #dropExpiredFallbacks(): void {
+    const now = performance.now();
+    this.#fallbackPastes = this.#fallbackPastes.filter((f) => now < f.until);
   }
 
   #onPaste(e: ClipboardEvent): void {
@@ -1207,13 +1220,13 @@ export default class Paint79Editor {
     // 無関係であり、待ち合わせの状態にも触れない
     if (isTextField(e.composedPath()[0])) return;
     if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
-    const pending = this.#pendingPaste;
+    // 古いキー入力から順に、paste イベントを対応させる
+    const pending = this.#pendingPastes.shift();
     if (pending) clearTimeout(pending.timer);
-    this.#pendingPaste = null;
-    const fallback = this.#fallbackPaste;
-    this.#fallbackPaste = null;
+    this.#dropExpiredFallbacks();
+    const fallback = pending ? undefined : this.#fallbackPastes.shift();
     let inPlace = pending?.inPlace ?? false;
-    if (!pending && fallback && performance.now() < fallback.until) {
+    if (fallback) {
       // タイマーで扱っているキー入力の paste イベントが、遅れて届いた。タイマーで貼り付けていれば
       // 二重に貼り付けない。まだなら、タイマーの貼り付けをやめ、この paste イベントの画像(システムの
       // クリップボード)を使う。タイマーで貼り付けるものがなかった場合も、この画像を使う

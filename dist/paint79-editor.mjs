@@ -4433,8 +4433,8 @@ var kt = class n {
 	#F = null;
 	#I = null;
 	#L = null;
-	#R = null;
-	#z = null;
+	#R = [];
+	#z = [];
 	constructor(t, n) {
 		let r = Q;
 		if (Q = null, !(t instanceof HTMLElement)) throw TypeError("container には HTMLElement を指定してください");
@@ -4472,13 +4472,13 @@ var kt = class n {
 			locale: () => this.#y,
 			colorScheme: () => this.#b,
 			pixelRatio: () => this.#S,
-			createNested: (e, t) => this.#De(e, t),
-			setInert: (e) => this.#Oe(e),
+			createNested: (e, t) => this.#Oe(e, t),
+			setInert: (e) => this.#ke(e),
 			closed: (e) => {
 				e !== null && this.#m.select(e), this.#c.colorButton.focus();
 			}
 		};
-		this.#c = new St(p), this.#l = new at(p), this.#u = new it(p), this.#h = r ? null : new pt(p), this.#m = new _t(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.drawingPopover, this.#c.selectionToolPopover, this.#c.selectionMenu, this.#c.brushPopover.el, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#Ee(), t.appendChild(this.#e);
+		this.#c = new St(p), this.#l = new at(p), this.#u = new it(p), this.#h = r ? null : new pt(p), this.#m = new _t(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.drawingPopover, this.#c.selectionToolPopover, this.#c.selectionMenu, this.#c.brushPopover.el, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#De(), t.appendChild(this.#e);
 		let m = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
 		this.#S = s.pixelRatio === void 0 ? m > 0 ? m : 1 : s.pixelRatio;
 		let h = (e, t) => e > 0 ? Math.max(1, Math.floor(e * this.#S)) : t;
@@ -4492,38 +4492,42 @@ var kt = class n {
 		} catch (e) {
 			throw this.#e.remove(), e;
 		}
-		c && this.#f.load(c).catch(() => {}), s.pointerTypes !== void 0 && (this.#C.pointerTypes = [...s.pointerTypes]), this.#C.palmRejection = s.palmRejection ?? !1, this.#Te(), this.#V(), this.#de(), this.#te(), this.#ie(), this.#i = new ResizeObserver(() => {
+		c && this.#f.load(c).catch(() => {}), s.pointerTypes !== void 0 && (this.#C.pointerTypes = [...s.pointerTypes]), this.#C.palmRejection = s.palmRejection ?? !1, this.#Ee(), this.#V(), this.#de(), this.#te(), this.#ie(), this.#i = new ResizeObserver(() => {
 			this.#te(), this.#ie(), this.#s.reposition();
 		}), this.#i.observe(this.#t), this.#i.observe(this.#n);
 	}
 	getPaint79() {
-		return this.#we(), this.#o;
+		return this.#Te(), this.#o;
 	}
 	setLocale(e) {
-		this.#we(), this.#y = i(e), this.#o.setLocale(this.#y), this.#Te();
+		this.#Te(), this.#y = i(e), this.#o.setLocale(this.#y), this.#Ee();
 	}
 	getLocale() {
-		return this.#we(), this.#y;
+		return this.#Te(), this.#y;
 	}
 	setColorScheme(e) {
-		this.#we(), this.#b = S(e, "scheme"), this.#Ee();
+		this.#Te(), this.#b = S(e, "scheme"), this.#De();
 	}
 	getColorScheme() {
-		return this.#we(), this.#b;
+		return this.#Te(), this.#b;
 	}
 	setPalettes(e) {
-		return this.#we(), this.#f.load(et(e));
+		return this.#Te(), this.#f.load(et(e));
 	}
 	on(e, t) {
-		this.#we(), this.#d.on(e, t);
+		this.#Te(), this.#d.on(e, t);
 	}
 	off(e, t) {
-		if (this.#we(), typeof t != "function") throw TypeError("listener には関数を指定してください");
+		if (this.#Te(), typeof t != "function") throw TypeError("listener には関数を指定してください");
 		this.#d.off(e, t);
 	}
 	destroy() {
 		if (!this.#x) {
-			this.#x = !0, this.#_.forEach((e) => e()), this.#_.length = 0, this.#v.abort(), this.#d.clear(), this.#h?.destroy(), this.#p && this.#f.destroy(), this.#s.close({ restoreFocus: !1 }), this.#i.disconnect(), this.#R && clearTimeout(this.#R.timer), this.#R = null, this.#z && (this.#z.guard.cancelled = !0), this.#z = null, this.#L = null;
+			this.#x = !0, this.#_.forEach((e) => e()), this.#_.length = 0, this.#v.abort(), this.#d.clear(), this.#h?.destroy(), this.#p && this.#f.destroy(), this.#s.close({ restoreFocus: !1 }), this.#i.disconnect();
+			for (let e of this.#R) clearTimeout(e.timer);
+			this.#R = [];
+			for (let e of this.#z) e.guard.cancelled = !0;
+			this.#z = [], this.#L = null;
 			try {
 				this.#o.destroy();
 			} catch {}
@@ -4587,7 +4591,7 @@ var kt = class n {
 		});
 		n(this.#n, "pointermove", (e) => {
 			this.#k?.id === e.pointerId && e.pointerType === "mouse" && e.buttons === 0 && (this.#k = null);
-		}), n(this.#t, "keydown", (e) => this.#H(e)), n(this.#t, "paste", (e) => this.#Se(e)), n(this.#t, "keyup", (e) => {
+		}), n(this.#t, "keydown", (e) => this.#H(e)), n(this.#t, "paste", (e) => this.#Ce(e)), n(this.#t, "keyup", (e) => {
 			e.key === " " && this.#W(!1);
 		}), n(this.#n, "focusout", () => this.#W(!1));
 		let r = this.#e.ownerDocument.defaultView;
@@ -4922,7 +4926,7 @@ var kt = class n {
 				this.#be(e);
 				break;
 			case "paste":
-			case "pasteInPlace": this.#Ce(e === "pasteInPlace", void 0);
+			case "pasteInPlace": this.#we(e === "pasteInPlace", void 0);
 		}
 	}
 	#be(e) {
@@ -4937,34 +4941,36 @@ var kt = class n {
 		}), this.#L = a;
 	}
 	#xe(e) {
-		this.#R && clearTimeout(this.#R.timer), this.#z = null;
-		let t = setTimeout(() => {
-			if (this.#R = null, !this.#ge()[e ? "pasteInPlace" : "paste"]) return;
-			let t = {
-				inPlace: e,
-				guard: {
-					cancelled: !1,
-					committed: !1
-				},
-				until: Infinity
-			};
-			this.#z = t, this.#Ce(e, void 0, t.guard).finally(() => {
-				t.until = performance.now() + 1e3;
-			});
-		}, 100);
-		this.#R = {
+		this.#Se();
+		let t = {
 			inPlace: e,
-			timer: t
+			timer: setTimeout(() => {
+				if (this.#R = this.#R.filter((e) => e !== t), !this.#ge()[e ? "pasteInPlace" : "paste"]) return;
+				let n = {
+					inPlace: e,
+					guard: {
+						cancelled: !1,
+						committed: !1
+					},
+					until: Infinity
+				};
+				this.#z.push(n), this.#we(e, void 0, n.guard).finally(() => {
+					n.until = performance.now() + 1e3;
+				});
+			}, 100)
 		};
+		this.#R.push(t);
 	}
-	#Se(e) {
+	#Se() {
+		let e = performance.now();
+		this.#z = this.#z.filter((t) => e < t.until);
+	}
+	#Ce(e) {
 		if ($(e.composedPath()[0]) || this.#u.isOpen || this.#h?.isOpen) return;
-		let t = this.#R;
-		t && clearTimeout(t.timer), this.#R = null;
-		let n = this.#z;
-		this.#z = null;
-		let r = t?.inPlace ?? !1;
-		if (!t && n && performance.now() < n.until) {
+		let t = this.#R.shift();
+		t && clearTimeout(t.timer), this.#Se();
+		let n = t ? void 0 : this.#z.shift(), r = t?.inPlace ?? !1;
+		if (n) {
 			if (n.guard.committed) {
 				e.preventDefault();
 				return;
@@ -4974,9 +4980,9 @@ var kt = class n {
 		if (!this.#ge()[r ? "pasteInPlace" : "paste"]) return;
 		e.preventDefault();
 		let i = Array.from(e.clipboardData?.items ?? []).find((e) => e.kind === "file" && e.type.startsWith("image/"));
-		this.#Ce(r, i?.getAsFile() ?? null);
+		this.#we(r, i?.getAsFile() ?? null);
 	}
-	async #Ce(e, t, n) {
+	async #we(e, t, n) {
 		let r = this.#L, i = r ? r.syncedValue ?? await r.synced : !1, a = fe(e, r ? { synced: i } : null), o, s = null;
 		if (a === "internalInPlace" ? (o = await r.blob, s = {
 			x: r.x,
@@ -4995,17 +5001,17 @@ var kt = class n {
 			c.close();
 		}
 	}
-	#we() {
+	#Te() {
 		if (this.#x) throw Error("この Paint79Editor インスタンスは destroy() 済みです");
 	}
-	#Te() {
+	#Ee() {
 		let e = this.#y;
 		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", st(e, "drawingArea")), this.#c.applyLocale(), this.#ue(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
 	}
-	#Ee() {
+	#De() {
 		this.#t.dataset.scheme = this.#b, this.#h?.applyColorScheme();
 	}
-	#De(e, t) {
+	#Oe(e, t) {
 		Q = { store: this.#f };
 		try {
 			return new n(e, {
@@ -5020,7 +5026,7 @@ var kt = class n {
 			Q = null;
 		}
 	}
-	#Oe(e) {
+	#ke(e) {
 		this.#s.close({ restoreFocus: !1 }), this.#g.inert = e;
 	}
 };
