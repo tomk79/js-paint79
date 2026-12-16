@@ -76,6 +76,8 @@ export class PaletteEditDialog {
   #nested: NestedEditor | null = null;
   /** 画像を変更した(編集エリアの change)。標準に戻した場合も含む */
   #imageChanged = false;
+  /** 編集エリアに、乾燥中の水彩のストロークがある(strokeend の後、change の前) */
+  #drying = false;
   /** 標準に戻した後、画像を変更していない */
   #pristineStandard = false;
   /** open() で読み込んでいる間は、change を変更として扱わない */
@@ -203,6 +205,7 @@ export class PaletteEditDialog {
       name: isNew ? t('paletteCopyName', { name: displayName }) : displayName,
     };
     this.#imageChanged = false;
+    this.#drying = false;
     this.#pristineStandard = false;
     this.#busy = false;
     this.#saving = false;
@@ -228,14 +231,19 @@ export class PaletteEditDialog {
     p.setLineWidth(outer.getLineWidth());
     p.setTool('pen');
     const onChange = () => {
+      this.#drying = false;
       if (this.#loadingImage) return;
       this.#imageChanged = true;
       this.#pristineStandard = false;
     };
+    // 水彩の change は乾いたときに発生する。ペンのストロークでは、strokeend の直後に発生する
+    const onStrokeEnd = () => (this.#drying = true);
     p.on('change', onChange);
+    p.on('strokeend', onStrokeEnd);
     this.#unlistenNested = () => {
       try {
         p.off('change', onChange);
+        p.off('strokeend', onStrokeEnd);
       } catch {
         // 編集エリアのエディタが破棄済みの場合は、解除するものがない
       }
@@ -253,6 +261,7 @@ export class PaletteEditDialog {
       this.#hideConfirm();
       return;
     }
+    this.#settleDrying();
     if (this.#dirty()) {
       this.#ask({ key: 'confirmDiscard' }, 'discard', () => this.#close(null), 'keepEditing');
     } else {
@@ -355,6 +364,22 @@ export class PaletteEditDialog {
     }
   }
 
+  /**
+   * 乾燥中の水彩のストロークを乾かす。変更の有無は change で判断するため、乾く前に保存・キャンセルすると、
+   * そのストロークが変更として扱われない。書き出しは乾燥中のストロークを一気に乾かし、その時点で change を
+   * 発生させる(docs/specs/brushes.md の「乾燥」)。結果は使わない
+   */
+  #settleDrying(): void {
+    if (!this.#drying || !this.#nested) return;
+    this.#drying = false;
+    this.#nested
+      .getPaint79()
+      .exportPNG()
+      .catch(() => {
+        // 乾かすためだけに呼ぶため、書き出しの失敗は扱わない
+      });
+  }
+
   #dirty(): boolean {
     const target = this.#target;
     if (!target) return false;
@@ -376,6 +401,7 @@ export class PaletteEditDialog {
     const name = target.standard ? null : this.#nameValue();
     this.#limitError = null;
     this.#renderError();
+    this.#settleDrying();
     if (target.id !== null && !this.#dirty()) {
       this.#close(target.id);
       return;

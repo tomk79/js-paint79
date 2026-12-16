@@ -73,4 +73,19 @@ describe('PencilCoverage', () => {
     expect(c.at(100 + 25, 100)).toBe(0);
     expect(c.at(100 + 12, 100)).toBeGreaterThan(0);
   });
+  it('太さ 1 の線も、ピクセルの境目に沿って描いた場合に消えず、隣り合う 2 行に分けて塗る', () => {
+    const line = (y: number) => {
+      const c = new PencilCoverage(100, 100, 0);
+      for (let x = 20; x <= 80; x += 0.5) c.dab({ x, y, p: 1, tilt: 0, angle: 0 }, 1, 1);
+      return c;
+    };
+    // 境目(y = 50)に沿った線は、上下の 2 行に半分ずつ
+    const edge = line(50);
+    expect(edge.at(50, 49)).toBeGreaterThan(0.3);
+    expect(edge.at(50, 50)).toBeGreaterThan(0.3);
+    expect(edge.at(50, 49) + edge.at(50, 50)).toBeLessThan(1.1);
+    // ピクセルの中心(y = 50.5)に沿った線は、その行を濃く塗る
+    const center = line(50.5);
+    expect(center.at(50, 50)).toBeGreaterThan(0.6);
+  });
 });

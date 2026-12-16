@@ -417,7 +417,19 @@ export class WatercolorStroke {
   #ensure(x0: number, y0: number, x1: number, y1: number): Region {
     const { width: W, height: H } = this.#o;
     const old = this.#reg;
-    if (old && x0 >= old.x && y0 >= old.y && x1 <= old.x + old.width && y1 <= old.y + old.height) {
+    // キャンバスの外は計算しないため、キャンバスの範囲で切り取ってから判定する(切り取らないと、
+    // ブラシ先がキャンバスの端からはみ出すたびに、同じ大きさの領域を作り直してしまう)
+    const cx0 = Math.max(0, x0);
+    const cy0 = Math.max(0, y0);
+    const cx1 = Math.min(W, x1);
+    const cy1 = Math.min(H, y1);
+    if (
+      old &&
+      cx0 >= old.x &&
+      cy0 >= old.y &&
+      cx1 <= old.x + old.width &&
+      cy1 <= old.y + old.height
+    ) {
       return old;
     }
     let nx0 = Math.max(0, Math.floor(x0 - MARGIN));

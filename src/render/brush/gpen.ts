@@ -13,6 +13,11 @@ import { composeRect, type BrushEngine } from './engine.js';
 const GAMMA = 1.4;
 /** これより近い点は加えない。ほぼ同じ位置の点で、輪郭の計算が不安定にならないようにするため */
 const MIN_STEP = 0.25;
+/**
+ * 点の間隔の上限。入り・抜きは点ごとに太さを変えるため、点がまばらだと、中ほどの太さが端の細さに
+ * 引きずられる(2 点だけの線は、両端の太さが 0 になり、何も描かれない)。間を補った点で太さを決める
+ */
+const MAX_STEP = 2;
 
 interface Node {
   x: number;
@@ -68,7 +73,8 @@ export class GPenEngine implements BrushEngine {
         alphaChanged = true;
       }
       const w = brushSize(this.#lineWidth, pt.p, this.#settings.sizePressure, GAMMA);
-      if (this.#addNode(pt.x, pt.y, w)) this.#drawLast(dirty);
+      const added = this.#addNode(pt.x, pt.y, w);
+      if (added > 0) this.#drawRange(this.#nodes.length - added, dirty);
     }
     // 濃さの最大値が変わった場合は、これまでに描いた全体を重ね直す
     this.#compose(alphaChanged ? this.#bounds : dirty);
@@ -97,30 +103,38 @@ export class GPenEngine implements BrushEngine {
     return this.#bounds.rect(this.#layer.width, this.#layer.height);
   }
 
-  #addNode(x: number, y: number, w: number): boolean {
+  /** 点を加える。前の点から MAX_STEP を超えて離れている場合は、間を補う。加えた点の数を返す */
+  #addNode(x: number, y: number, w: number): number {
     const last = this.#nodes[this.#nodes.length - 1];
-    if (last) {
-      const step = Math.hypot(x - last.x, y - last.y);
-      if (step < MIN_STEP) return false;
-      this.#nodes.push({ x, y, w, d: last.d + step });
-    } else {
-      this.#nodes.push({ x, y, w, d: 0 });
-    }
     this.#bounds.include(x, y, w / 2);
-    return true;
+    if (!last) {
+      this.#nodes.push({ x, y, w, d: 0 });
+      return 1;
+    }
+    const step = Math.hypot(x - last.x, y - last.y);
+    if (step < MIN_STEP) return 0;
+    const count = Math.ceil(step / MAX_STEP);
+    for (let k = 1; k <= count; k++) {
+      const t = k / count;
+      this.#nodes.push({
+        x: last.x + (x - last.x) * t,
+        y: last.y + (y - last.y) * t,
+        w: last.w + (w - last.w) * t,
+        d: last.d + step * t,
+      });
+    }
+    return count;
   }
 
-  /** 最後に加えた点の円と、直前の点とをつなぐ図形を描く(入りだけを適用する) */
-  #drawLast(dirty: Bounds): void {
-    const i = this.#nodes.length - 1;
-    const radii = this.#nodes.slice(Math.max(0, i - 1)).map((n) => {
-      return (n.w / 2) * taperFactor(n.d, this.#settings.taperStart);
+  /** from 番目以降の点の円と、それぞれ直前の点とをつなぐ図形を、まとめて描く(入りだけを適用する) */
+  #drawRange(from: number, dirty: Bounds): void {
+    const offset = Math.max(0, from - 1);
+    const nodes = this.#nodes.slice(offset);
+    const radii = nodes.map((n) => (n.w / 2) * taperFactor(n.d, this.#settings.taperStart));
+    this.#fill((ctx) => {
+      for (let k = from - offset; k < radii.length; k++) this.#appendShape(ctx, radii, k, offset);
     });
-    this.#fill((ctx) => this.#appendShape(ctx, radii, radii.length - 1, i - (radii.length - 1)));
-    const n = this.#nodes[i]!;
-    dirty.include(n.x, n.y, n.w / 2);
-    const prev = this.#nodes[i - 1];
-    if (prev) dirty.include(prev.x, prev.y, prev.w / 2);
+    for (const n of nodes) dirty.include(n.x, n.y, n.w / 2);
   }
 
   /**

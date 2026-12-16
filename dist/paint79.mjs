@@ -14059,7 +14059,7 @@ function qn(e, t, n, r, i) {
 	l.save(), l.setTransform(1, 0, 0, 1, 0, 0), l.globalAlpha = 1, l.globalCompositeOperation = "source-over", l.clearRect(a, o, s, c), l.drawImage(t, a, o, s, c, a, o, s, c), l.globalAlpha = i, l.drawImage(n, a, o, s, c, a, o, s, c), l.restore();
 }
 // src/render/brush/gpen.ts
-var Jn = 1.4, Yn = .25, Xn = class {
+var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 	#e;
 	#t;
 	#n;
@@ -14081,8 +14081,8 @@ var Jn = 1.4, Yn = .25, Xn = class {
 		for (let r of e) {
 			let e = this.#o.push(r), i = En(this.#i.opacity, this.#i.opacityPressure, e.p);
 			i > this.#l && (this.#l = i, n = !0);
-			let a = Tn(this.#a, e.p, this.#i.sizePressure, Jn);
-			this.#u(e.x, e.y, a) && this.#d(t);
+			let a = Tn(this.#a, e.p, this.#i.sizePressure, Jn), o = this.#u(e.x, e.y, a);
+			o > 0 && this.#d(this.#s.length - o, t);
 		}
 		this.#m(n ? this.#c : t);
 	}
@@ -14103,30 +14103,32 @@ var Jn = 1.4, Yn = .25, Xn = class {
 	}
 	#u(e, t, n) {
 		let r = this.#s[this.#s.length - 1];
-		if (r) {
-			let i = Math.hypot(e - r.x, t - r.y);
-			if (i < Yn) return !1;
-			this.#s.push({
-				x: e,
-				y: t,
-				w: n,
-				d: r.d + i
-			});
-		} else this.#s.push({
+		if (this.#c.include(e, t, n / 2), !r) return this.#s.push({
 			x: e,
 			y: t,
 			w: n,
 			d: 0
-		});
-		return this.#c.include(e, t, n / 2), !0;
+		}), 1;
+		let i = Math.hypot(e - r.x, t - r.y);
+		if (i < Yn) return 0;
+		let a = Math.ceil(i / Xn);
+		for (let o = 1; o <= a; o++) {
+			let s = o / a;
+			this.#s.push({
+				x: r.x + (e - r.x) * s,
+				y: r.y + (t - r.y) * s,
+				w: r.w + (n - r.w) * s,
+				d: r.d + i * s
+			});
+		}
+		return a;
 	}
-	#d(e) {
-		let t = this.#s.length - 1, n = this.#s.slice(Math.max(0, t - 1)).map((e) => e.w / 2 * On(e.d, this.#i.taperStart));
-		this.#p((e) => this.#f(e, n, n.length - 1, t - (n.length - 1)));
-		let r = this.#s[t];
-		e.include(r.x, r.y, r.w / 2);
-		let i = this.#s[t - 1];
-		i && e.include(i.x, i.y, i.w / 2);
+	#d(e, t) {
+		let n = Math.max(0, e - 1), r = this.#s.slice(n), i = r.map((e) => e.w / 2 * On(e.d, this.#i.taperStart));
+		this.#p((t) => {
+			for (let r = e - n; r < i.length; r++) this.#f(t, i, r, n);
+		});
+		for (let e of r) t.include(e.x, e.y, e.w / 2);
 	}
 	#f(e, t, n, r = 0) {
 		let i = this.#s[n + r], a = t[n];
@@ -14148,7 +14150,7 @@ var Jn = 1.4, Yn = .25, Xn = class {
 	}
 };
 // src/brush/noise.ts
-function Zn(e) {
+function Qn(e) {
 	let t = e | 0;
 	return () => {
 		t = t + 1831565813 | 0;
@@ -14156,9 +14158,9 @@ function Zn(e) {
 		return e = e + Math.imul(e ^ e >>> 7, 61 | e) ^ e, ((e ^ e >>> 14) >>> 0) / 4294967296;
 	};
 }
-var Qn = 256, $n = 1.5;
-Qn * $n;
-var er = {
+var $n = 256, er = 1.5;
+$n * er;
+var tr = {
 	fine: {
 		seed: 7901,
 		octaves: [
@@ -14210,50 +14212,50 @@ var er = {
 		]
 	}
 };
-function tr(e, t) {
-	let n = new Float32Array(Qn * Qn), r = Zn(e);
+function nr(e, t) {
+	let n = new Float32Array($n * $n), r = Qn(e);
 	for (let { period: e, amp: i } of t) {
-		let t = Qn / e, a = new Float32Array(t * t);
+		let t = $n / e, a = new Float32Array(t * t);
 		for (let e = 0; e < a.length; e++) a[e] = r();
-		for (let r = 0; r < Qn; r++) {
+		for (let r = 0; r < $n; r++) {
 			let o = r / e, s = Math.floor(o), c = o - s, l = c * c * (3 - 2 * c), u = s % t * t, d = (s + 1) % t * t;
-			for (let o = 0; o < Qn; o++) {
+			for (let o = 0; o < $n; o++) {
 				let s = o / e, c = Math.floor(s), f = s - c, p = f * f * (3 - 2 * f), m = c % t, h = (c + 1) % t, g = a[u + m] + (a[u + h] - a[u + m]) * p, _ = a[d + m] + (a[d + h] - a[d + m]) * p;
-				n[r * Qn + o] += (g + (_ - g) * l) * i;
+				n[r * $n + o] += (g + (_ - g) * l) * i;
 			}
 		}
 	}
 	return n;
 }
-function nr(e) {
+function rr(e) {
 	let t = Array.from(e.keys()).sort((t, n) => e[t] - e[n] || t - n), n = new Float32Array(e.length);
 	return t.forEach((e, r) => n[e] = r / (t.length - 1)), n;
 }
-function rr(e) {
+function ir(e) {
 	let t = /* @__PURE__ */ new Float32Array(147456);
 	for (let n = 0; n < 384; n++) {
-		let r = n / $n, i = Math.floor(r), a = r - i, o = i % Qn * Qn, s = (i + 1) % Qn * Qn;
+		let r = n / er, i = Math.floor(r), a = r - i, o = i % $n * $n, s = (i + 1) % $n * $n;
 		for (let r = 0; r < 384; r++) {
-			let i = r / $n, c = Math.floor(i), l = i - c, u = c % Qn, d = (c + 1) % Qn, f = e[o + u] + (e[o + d] - e[o + u]) * l, p = e[s + u] + (e[s + d] - e[s + u]) * l;
+			let i = r / er, c = Math.floor(i), l = i - c, u = c % $n, d = (c + 1) % $n, f = e[o + u] + (e[o + d] - e[o + u]) * l, p = e[s + u] + (e[s + d] - e[s + u]) * l;
 			t[n * 384 + r] = f + (p - f) * a;
 		}
 	}
 	return t;
 }
-var ir = {};
-function ar(e) {
-	let t = ir[e];
+var ar = {};
+function or(e) {
+	let t = ar[e];
 	if (!t) {
-		let { seed: n, octaves: r } = er[e];
-		t = nr(rr(tr(n, r))), ir[e] = t;
+		let { seed: n, octaves: r } = tr[e];
+		t = rr(ir(nr(n, r))), ar[e] = t;
 	}
 	return t;
 }
 // src/brush/pencil.ts
-function or(e, t) {
+function sr(e, t) {
 	return Math.min(1, Math.max(.05, .25 + .75 * e ** .8 - .4 * t));
 }
-function sr(e, t) {
+function cr(e, t) {
 	let n = e / 2;
 	return {
 		rx: n * (1 + 3 * t * t),
@@ -14261,20 +14263,20 @@ function sr(e, t) {
 		density: 1 - .45 * t
 	};
 }
-var cr = .5, lr = .08;
-function ur(e, t, n) {
+var lr = .5, ur = .08;
+function dr(e, t, n) {
 	let r = Math.min(1, Math.max(0, (n - e) / (t - e)));
 	return r * r * (3 - 2 * r);
 }
-function dr(e, t) {
-	return Math.max(.5, sr(e, t).rx * .3);
+function fr(e, t) {
+	return Math.max(.5, cr(e, t).rx * .3);
 }
-var fr = class {
+var pr = class {
 	#e;
 	#t;
 	#n;
 	#r;
-	#i = ar("fine");
+	#i = or("fine");
 	#a = new Kn();
 	bounds = new Kn();
 	constructor(e, t, n) {
@@ -14291,34 +14293,39 @@ var fr = class {
 		return this.#a = new Kn(), e;
 	}
 	dab(e, t, n) {
-		let { rx: r, ry: i, density: a } = sr(t, e.tilt), o = Math.max(.5, r), s = Math.max(.5, i), c = n * a, l = or(e.p, e.tilt), u = 1 - l - lr, d = 1 - l + lr, f = this.#n, p = 1 - .07999999999999996 ** (dr(t, e.tilt) / Math.max(1, s * 2)), m = Math.cos(e.angle), h = Math.sin(e.angle), g = Math.max(o, s) + 1, _ = Math.max(0, Math.floor(e.x - g)), v = Math.max(0, Math.floor(e.y - g)), y = Math.min(this.#e - 1, Math.ceil(e.x + g)), b = Math.min(this.#t - 1, Math.ceil(e.y + g)), x = this.#r, S = this.#i;
-		for (let t = v; t <= b; t++) {
+		let { rx: r, ry: i, density: a } = cr(t, e.tilt), o = Math.max(.5, r), s = Math.max(.5, i), c = n * a, l = sr(e.p, e.tilt), u = 1 - l - ur, d = 1 - l + ur, f = this.#n, p = 1 - .07999999999999996 ** (fr(t, e.tilt) / Math.max(1, s * 2)), m = Math.cos(e.angle), h = Math.sin(e.angle), g = Math.max(o, s) + 1, _ = Math.min(o, s) < 1, v = Math.max(0, Math.floor(e.x - g)), y = Math.max(0, Math.floor(e.y - g)), b = Math.min(this.#e - 1, Math.ceil(e.x + g)), x = Math.min(this.#t - 1, Math.ceil(e.y + g)), S = this.#r, C = this.#i;
+		for (let t = y; t <= x; t++) {
 			let n = t + .5 - e.y, r = t % 384 * 384;
-			for (let i = _; i <= y; i++) {
-				let a = i + .5 - e.x, l = (a * m + n * h) / o, g = (-a * h + n * m) / s, _ = l * l + g * g;
-				if (_ >= 1) continue;
-				let v = 1 - ur(cr, 1, Math.sqrt(_)), y = ur(u, d, S[r + i % 384]), b = c * (1 - f + f * y), C = t * this.#e + i, w = x[C];
-				w < b && (x[C] = w + (b - w) * v * p);
+			for (let i = v; i <= b; i++) {
+				let a = i + .5 - e.x, l = (a * m + n * h) / o, g = (-a * h + n * m) / s, v = l * l + g * g;
+				if (v >= 1 && !_) continue;
+				let y = Math.sqrt(v), b = y < 1 ? 1 - dr(lr, 1, y) : 0, x = b, w = 1;
+				if (_) {
+					let e = Math.hypot(a, n), t = y > 0 ? e / y : Math.min(o, s), r = Math.min(1, Math.max(0, .5 - (e - t))), i = Math.min(1, Math.max(0, 1.5 - t));
+					if (x = b + (+(r > 0) - b) * i, w = 1 + (r - 1) * i, x <= 0) continue;
+				}
+				let T = dr(u, d, C[r + i % 384]), E = c * w * (1 - f + f * T), D = t * this.#e + i, O = S[D];
+				O < E && (S[D] = O + (E - O) * x * p);
 			}
 		}
 		this.#a.include(e.x, e.y, g), this.bounds.include(e.x, e.y, g);
 	}
-}, pr = .25;
-function mr(e, t, n) {
+}, mr = .25;
+function hr(e, t, n) {
 	let r = (t - e) % (2 * Math.PI);
 	return r > Math.PI && (r -= 2 * Math.PI), r < -Math.PI && (r += 2 * Math.PI), e + r * n;
 }
-function hr(e, t, n) {
+function gr(e, t, n) {
 	return {
 		x: e.x + (t.x - e.x) * n,
 		y: e.y + (t.y - e.y) * n,
 		p: e.p + (t.p - e.p) * n,
 		tilt: e.tilt + (t.tilt - e.tilt) * n,
-		angle: mr(e.angle, t.angle, n),
+		angle: hr(e.angle, t.angle, n),
 		t: e.t + (t.t - e.t) * n
 	};
 }
-var gr = class {
+var _r = class {
 	spacing;
 	#e = null;
 	#t = null;
@@ -14336,17 +14343,17 @@ var gr = class {
 		if (r === 0) return;
 		let i = 0;
 		for (;;) {
-			let a = Math.max(pr, this.spacing(this.#t)) - this.#n;
+			let a = Math.max(mr, this.spacing(this.#t)) - this.#n;
 			if (i + a > r + 1e-9) {
 				this.#n += r - i;
 				return;
 			}
 			i += a;
-			let o = hr(n, e, Math.min(1, i / r));
+			let o = gr(n, e, Math.min(1, i / r));
 			this.#t = o, this.#n = 0, t(o);
 		}
 	}
-}, _r = 1, vr = class {
+}, vr = 1, yr = class {
 	#e;
 	#t;
 	#n;
@@ -14362,7 +14369,7 @@ var gr = class {
 		this.#e = e.layer, this.#t = e.backup, this.#n = e.color, this.#i = e.lineWidth, this.#r = e.settings, this.#a = new Pn({
 			smoothing: e.settings.smoothing,
 			tilt: e.settings.tilt
-		}), this.#o = new gr((e) => dr(this.#u(e), e.tilt)), this.#s = new fr(t, n, e.settings.grain), this.#c = Ln(t, n), this.#l = Ln(t, n);
+		}), this.#o = new _r((e) => fr(this.#u(e), e.tilt)), this.#s = new pr(t, n, e.settings.grain), this.#c = Ln(t, n), this.#l = Ln(t, n);
 	}
 	add(e) {
 		for (let t of e) this.#d(this.#a.push(t));
@@ -14375,7 +14382,7 @@ var gr = class {
 		return this.#s.bounds.rect(this.#e.width, this.#e.height);
 	}
 	#u(e) {
-		return Tn(this.#i, e.p, this.#r.sizePressure, _r);
+		return Tn(this.#i, e.p, this.#r.sizePressure, vr);
 	}
 	#d(e) {
 		this.#o.push(e, (e) => {
@@ -14395,46 +14402,46 @@ var gr = class {
 		let l = In(this.#l);
 		l.save(), l.setTransform(1, 0, 0, 1, 0, 0), l.globalAlpha = 1, l.beginPath(), l.rect(t, n, r, i), l.clip(), l.globalCompositeOperation = "copy", l.drawImage(this.#c, t, n, r, i, t, n, r, i), l.globalCompositeOperation = "source-in", l.fillStyle = this.#n, l.fillRect(t, n, r, i), l.restore(), qn(this.#e, this.#t, this.#l, e, 1);
 	}
-}, yr = 2e-4, br = /* @__PURE__ */ new Float32Array(256);
+}, br = 2e-4, xr = /* @__PURE__ */ new Float32Array(256);
 for (let e = 0; e < 256; e++) {
 	let t = e / 255;
-	br[e] = t <= .04045 ? t / 12.92 : ((t + .055) / 1.055) ** 2.4;
+	xr[e] = t <= .04045 ? t / 12.92 : ((t + .055) / 1.055) ** 2.4;
 }
-var xr = /* @__PURE__ */ new Float32Array(256);
-for (let e = 0; e < 256; e++) xr[e] = Sr(br[e]);
-function Sr(e) {
-	let t = Math.max(yr, Math.min(1, e));
+var Sr = /* @__PURE__ */ new Float32Array(256);
+for (let e = 0; e < 256; e++) Sr[e] = Cr(xr[e]);
+function Cr(e) {
+	let t = Math.max(br, Math.min(1, e));
 	return (1 - t) * (1 - t) / (2 * t);
 }
-function Cr(e) {
+function wr(e) {
 	return 1 + e - Math.sqrt(e * e + 2 * e);
 }
-var wr = 4096, Tr = /* @__PURE__ */ new Uint8ClampedArray(4097);
-for (let e = 0; e <= wr; e++) {
-	let t = e / wr, n = t <= .0031308 ? t * 12.92 : 1.055 * t ** (1 / 2.4) - .055;
-	Tr[e] = Math.round(n * 255);
+var Tr = 4096, Er = /* @__PURE__ */ new Uint8ClampedArray(4097);
+for (let e = 0; e <= Tr; e++) {
+	let t = e / Tr, n = t <= .0031308 ? t * 12.92 : 1.055 * t ** (1 / 2.4) - .055;
+	Er[e] = Math.round(n * 255);
 }
-function Er(e) {
-	let t = Cr(e), n = Tr[t <= 0 ? 0 : t >= 1 ? wr : t * wr + .5 | 0];
-	return n < 255 && Math.abs(xr[n + 1] - e) < Math.abs(xr[n] - e) ? n++ : n > 0 && Math.abs(xr[n - 1] - e) < Math.abs(xr[n] - e) && n--, n;
+function Dr(e) {
+	let t = wr(e), n = Er[t <= 0 ? 0 : t >= 1 ? Tr : t * Tr + .5 | 0];
+	return n < 255 && Math.abs(Sr[n + 1] - e) < Math.abs(Sr[n] - e) ? n++ : n > 0 && Math.abs(Sr[n - 1] - e) < Math.abs(Sr[n] - e) && n--, n;
 }
-function Dr(e, t, n) {
+function Or(e, t, n) {
 	let r = Math.max(1, e / 2);
 	return {
 		rx: r * (n ? 1 + 1.8 * t : 1.15),
 		ry: r * (1 + .3 * t)
 	};
 }
-var Or = 1, kr = 1500, Ar = 2;
-function jr(e) {
-	return Math.ceil(e * kr / 16);
+var kr = 1, Ar = 1500, jr = 2;
+function Mr(e) {
+	return Math.ceil(e * Ar / 16);
 }
-var $ = 16, Mr = 160, Nr = 1e-4, Pr = 1e-5, Fr = .24, Ir = 2, Lr = .15, Rr = 1.6, zr = .006, Br = 3, Vr = .03, Hr = .08, Ur = .12, Wr = .24;
-function Gr(e, t, n) {
+var $ = 16, Nr = 160, Pr = 1e-4, Fr = 1e-5, Ir = .24, Lr = 2, Rr = .15, zr = 1.6, Br = .006, Vr = 3, Hr = .03, Ur = .08, Wr = .12, Gr = .24;
+function Kr(e, t, n) {
 	let r = Math.min(1, Math.max(0, (n - e) / (t - e)));
 	return r * r * (3 - 2 * r);
 }
-var Kr = class {
+var qr = class {
 	x;
 	y;
 	width;
@@ -14474,7 +14481,7 @@ var Kr = class {
 		this.w2 = s(), this.pa2 = s(), this.pr2 = s(), this.pg2 = s(), this.pb2 = s();
 		for (let e = 0; e < o; e++) {
 			let t = i[e * 4 + 3] / 255;
-			t !== 0 && (this.da[e] = t, this.base[e] = t, this.dr[e] = xr[i[e * 4]] * t, this.dg[e] = xr[i[e * 4 + 1]] * t, this.db[e] = xr[i[e * 4 + 2]] * t);
+			t !== 0 && (this.da[e] = t, this.base[e] = t, this.dr[e] = Sr[i[e * 4]] * t, this.dg[e] = Sr[i[e * 4 + 1]] * t, this.db[e] = Sr[i[e * 4 + 2]] * t);
 		}
 	}
 	copyFrom(e) {
@@ -14497,11 +14504,11 @@ var Kr = class {
 			for (let t of r) this[t].set(e[t].subarray(a, a + e.width), o);
 		}
 	}
-}, qr = class {
+}, Jr = class {
 	#e;
 	#t;
 	#n;
-	#r = ar("coarse");
+	#r = or("coarse");
 	#i = null;
 	#a;
 	#o = /* @__PURE__ */ new Set();
@@ -14519,11 +14526,11 @@ var Kr = class {
 		this.#t = new Pn({
 			smoothing: t.smoothing,
 			tilt: t.tilt
-		}), this.#n = new gr((e) => Math.max(.75, this.#m(e).ry * .12)), this.#a = [
-			xr[n[0]],
-			xr[n[1]],
-			xr[n[2]]
-		], this.#f = jr(t.water);
+		}), this.#n = new _r((e) => Math.max(.75, this.#m(e).ry * .12)), this.#a = [
+			Sr[n[0]],
+			Sr[n[1]],
+			Sr[n[2]]
+		], this.#f = Mr(t.water);
 	}
 	get drying() {
 		return this.#u !== null && !this.#p;
@@ -14554,7 +14561,7 @@ var Kr = class {
 			let r = e.x + n % e.tw * $, i = e.y + Math.floor(n / e.tw) * $;
 			t.include(r + $ / 2, i + $ / 2, $ / 2);
 		}
-		return this.#o.clear(), Jr(t, e);
+		return this.#o.clear(), Yr(t, e);
 	}
 	render(e) {
 		let t = new Uint8ClampedArray(e.width * e.height * 4), n = this.#i;
@@ -14572,50 +14579,50 @@ var Kr = class {
 					continue;
 				}
 				let l = n.pa[c] + n.da[c];
-				l * 255 < .5 || (t[s] = Er((n.pr[c] + n.dr[c]) / l), t[s + 1] = Er((n.pg[c] + n.dg[c]) / l), t[s + 2] = Er((n.pb[c] + n.db[c]) / l), t[s + 3] = Math.round(Math.min(1, l) * 255));
+				l * 255 < .5 || (t[s] = Dr((n.pr[c] + n.dr[c]) / l), t[s + 1] = Dr((n.pg[c] + n.dg[c]) / l), t[s + 2] = Dr((n.pb[c] + n.db[c]) / l), t[s + 3] = Math.round(Math.min(1, l) * 255));
 			}
 		}
 		return t;
 	}
 	#m(e) {
-		return Dr(Tn(this.#e.lineWidth, e.p, this.#e.settings.sizePressure, Or), e.tilt, this.#e.pen);
+		return Or(Tn(this.#e.lineWidth, e.p, this.#e.settings.sizePressure, kr), e.tilt, this.#e.pen);
 	}
 	#h(e) {
 		this.#n.push(e, (e) => {
 			this.#c === null && (this.#c = e.t);
 			let t = Math.floor((e.t - this.#c) / 16) - this.#l;
-			for (let e = 0; e < Math.min(t, Ar); e++) this.#v();
+			for (let e = 0; e < Math.min(t, jr); e++) this.#v();
 			t > 0 && (this.#l += t), this.#_(e);
 		});
 	}
 	#g(e, t, n, r) {
-		let { width: i, height: a } = this.#e, o = this.#i;
-		if (o && e >= o.x && t >= o.y && n <= o.x + o.width && r <= o.y + o.height) return o;
-		let s = Math.max(0, Math.floor(e - Mr)), c = Math.max(0, Math.floor(t - Mr)), l = Math.min(i, Math.ceil(n + Mr)), u = Math.min(a, Math.ceil(r + Mr));
-		o && (s = Math.min(s, o.x), c = Math.min(c, o.y), l = Math.max(l, o.x + o.width), u = Math.max(u, o.y + o.height));
-		let d = l - s, f = u - c, p = new Kr(s, c, d, f, this.#e.read(s, c, d, f), this.#r);
+		let { width: i, height: a } = this.#e, o = this.#i, s = Math.max(0, e), c = Math.max(0, t), l = Math.min(i, n), u = Math.min(a, r);
+		if (o && s >= o.x && c >= o.y && l <= o.x + o.width && u <= o.y + o.height) return o;
+		let d = Math.max(0, Math.floor(e - Nr)), f = Math.max(0, Math.floor(t - Nr)), p = Math.min(i, Math.ceil(n + Nr)), m = Math.min(a, Math.ceil(r + Nr));
+		o && (d = Math.min(d, o.x), f = Math.min(f, o.y), p = Math.max(p, o.x + o.width), m = Math.max(m, o.y + o.height));
+		let h = p - d, g = m - f, _ = new qr(d, f, h, g, this.#e.read(d, f, h, g), this.#r);
 		if (o) {
-			p.copyFrom(o);
+			_.copyFrom(o);
 			let e = (e) => {
 				let t = /* @__PURE__ */ new Set();
 				for (let n of e) {
-					let e = n % o.tw * $ + o.x - p.x, r = Math.floor(n / o.tw) * $ + o.y - p.y;
-					for (let n = Math.floor(r / $); n <= Math.floor((r + $ - 1) / $); n++) for (let r = Math.floor(e / $); r <= Math.floor((e + $ - 1) / $); r++) r < p.tw && n < p.th && t.add(n * p.tw + r);
+					let e = n % o.tw * $ + o.x - _.x, r = Math.floor(n / o.tw) * $ + o.y - _.y;
+					for (let n = Math.floor(r / $); n <= Math.floor((r + $ - 1) / $); n++) for (let r = Math.floor(e / $); r <= Math.floor((e + $ - 1) / $); r++) r < _.tw && n < _.th && t.add(n * _.tw + r);
 				}
 				return t;
 			};
 			this.#s = e(this.#s), this.#o = e(this.#o);
 		}
-		return this.#i = p, p;
+		return this.#i = _, _;
 	}
 	#_(e) {
-		let t = this.#e.settings, { rx: n, ry: r } = this.#m(e), i = Math.max(n, r) + 1, a = this.#g(e.x - i, e.y - i, e.x + i, e.y + i), o = Math.cos(e.angle), s = Math.sin(e.angle), c = 1 - .09999999999999998 ** (Math.max(.75, r * .12) / Math.max(1, r * 2)), l = t.water * (.4 + .6 * e.p), u = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255), d = Math.min(.9, t.mixing * Hr * c), f = t.granulation, p = Math.max(a.x, Math.floor(e.x - i)), m = Math.max(a.y, Math.floor(e.y - i)), h = Math.min(a.x + a.width - 1, Math.ceil(e.x + i)), g = Math.min(a.y + a.height - 1, Math.ceil(e.y + i)), _ = this.#a, v = a.h, y = 0, b = 0, x = 0, S = 0, C = 0;
+		let t = this.#e.settings, { rx: n, ry: r } = this.#m(e), i = Math.max(n, r) + 1, a = this.#g(e.x - i, e.y - i, e.x + i, e.y + i), o = Math.cos(e.angle), s = Math.sin(e.angle), c = 1 - .09999999999999998 ** (Math.max(.75, r * .12) / Math.max(1, r * 2)), l = t.water * (.4 + .6 * e.p), u = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255), d = Math.min(.9, t.mixing * Ur * c), f = t.granulation, p = Math.max(a.x, Math.floor(e.x - i)), m = Math.max(a.y, Math.floor(e.y - i)), h = Math.min(a.x + a.width - 1, Math.ceil(e.x + i)), g = Math.min(a.y + a.height - 1, Math.ceil(e.y + i)), _ = this.#a, v = a.h, y = 0, b = 0, x = 0, S = 0, C = 0;
 		for (let t = m; t <= g; t++) {
 			let i = t + .5 - e.y;
 			for (let c = p; c <= h; c++) {
 				let p = c + .5 - e.x, m = (p * o + i * s) / n, h = (-p * s + i * o) / r, g = m * m + h * h;
 				if (g >= 1) continue;
-				let w = (t - a.y) * a.width + (c - a.x), T = v[w], E = (1 - Gr(.9, 1, Math.sqrt(g))) * (1 + .6 * f * (.5 - T));
+				let w = (t - a.y) * a.width + (c - a.x), T = v[w], E = (1 - Kr(.9, 1, Math.sqrt(g))) * (1 + .6 * f * (.5 - T));
 				if (E <= 0) continue;
 				a.touched[w] = 1, C += E;
 				let D = a.da[w];
@@ -14628,12 +14635,12 @@ var Kr = class {
 					let e = O - k;
 					a.placed[w] = O, a.pa[w] += e, a.pr[w] += _[0] * e, a.pg[w] += _[1] * e, a.pb[w] += _[2] * e;
 				}
-				let A = l * Rr;
+				let A = l * zr;
 				a.w[w] < A && (a.w[w] = A);
 			}
 		}
 		if (y > 0 && C > 0) {
-			let e = Math.min(1, t.mixing * Ur * (y / C) * c);
+			let e = Math.min(1, t.mixing * Wr * (y / C) * c);
 			_[0] += (b / y - _[0]) * e, _[1] += (x / y - _[1]) * e, _[2] += (S / y - _[2]) * e;
 		}
 		for (let e = Math.floor((m - a.y) / $); e <= Math.floor((g - a.y) / $); e++) for (let t = Math.floor((p - a.x) / $); t <= Math.floor((h - a.x) / $); t++) {
@@ -14645,7 +14652,7 @@ var Kr = class {
 	#v() {
 		let e = this.#i;
 		if (!e || this.#s.size === 0) return;
-		let t = this.#e.settings, n = Fr, r = Lr, i = this.#u !== null, a = i ? Br * t.edge : 0, o = t.granulation, s = i ? 1 + t.edge : 1, { width: c, height: l, w: u, pa: d, pr: f, pg: p, pb: m, w2: h, pa2: g, pr2: _, pg2: v, pb2: y } = e, { da: b, dr: x, dg: S, db: C, touched: w, h: T } = e, E = /* @__PURE__ */ new Set();
+		let t = this.#e.settings, n = Ir, r = Rr, i = this.#u !== null, a = i ? Vr * t.edge : 0, o = t.granulation, s = i ? 1 + t.edge : 1, { width: c, height: l, w: u, pa: d, pr: f, pg: p, pb: m, w2: h, pa2: g, pr2: _, pg2: v, pb2: y } = e, { da: b, dr: x, dg: S, db: C, touched: w, h: T } = e, E = /* @__PURE__ */ new Set();
 		for (let t of this.#s) {
 			let n = t % e.tw, r = Math.floor(t / e.tw);
 			for (let t = -1; t <= 1; t++) for (let i = -1; i <= 1; i++) {
@@ -14654,7 +14661,7 @@ var Kr = class {
 			}
 		}
 		let D = [...E].sort((e, t) => e - t), O = r * .4;
-		for (let t = 0; t < Ir; t++) {
+		for (let t = 0; t < Lr; t++) {
 			if (t > 0) for (let t of D) {
 				let n = t % e.tw * $, r = Math.floor(t / e.tw) * $, i = Math.min(c, n + $), a = Math.min(l, r + $);
 				for (let e = r; e < a; e++) {
@@ -14666,24 +14673,24 @@ var Kr = class {
 				let i = t % e.tw * $, a = Math.floor(t / e.tw) * $, o = Math.min(c, i + $), b = Math.min(l, a + $);
 				for (let e = a; e < b; e++) for (let t = i; t < o; t++) {
 					let i = e * c + t, a = u[i], o = t > 0 ? u[i - 1] : -1, b = t < c - 1 ? u[i + 1] : -1, x = e > 0 ? u[i - c] : -1, S = e < l - 1 ? u[i + c] : -1, C = Math.max(Math.abs(o - a), Math.abs(b - a), Math.abs(x - a), Math.abs(S - a));
-					if (a < Nr ? Math.max(o, b, x, S) < O : C < Pr && o >= 0 && b >= 0 && x >= 0 && S >= 0) {
+					if (a < Pr ? Math.max(o, b, x, S) < O : C < Fr && o >= 0 && b >= 0 && x >= 0 && S >= 0) {
 						h[i] = a, g[i] = d[i], _[i] = f[i], v[i] = p[i], y[i] = m[i];
 						continue;
 					}
-					let w = T[i], E = a < Nr ? r * (.4 + 1.2 * w) : 0, D = d[i], k = f[i], A = p[i], j = m[i], M = a, N = D, ee = k, P = A, F = j, te = 0;
+					let w = T[i], E = a < Pr ? r * (.4 + 1.2 * w) : 0, D = d[i], k = f[i], A = p[i], j = m[i], M = a, N = D, ee = k, P = A, F = j, te = 0;
 					for (let e = 0; e < 4; e++) {
 						let t = e === 0 ? o : e === 1 ? b : e === 2 ? x : S;
 						if (t < 0 || t === a) continue;
 						let l = e === 0 ? i - 1 : e === 1 ? i + 1 : e === 2 ? i - c : i + c;
 						if (t > a) {
 							if (t < E) continue;
-							let e = n * (t - a) * (1 - .5 * w), r = Math.min(Wr, e / t * s);
+							let e = n * (t - a) * (1 - .5 * w), r = Math.min(Gr, e / t * s);
 							M += e, N += d[l] * r, ee += f[l] * r, P += p[l] * r, F += m[l] * r;
 						} else {
 							let e = T[l];
-							if (t < Nr && a < r * (.4 + 1.2 * e)) continue;
+							if (t < Pr && a < r * (.4 + 1.2 * e)) continue;
 							let i = n * (a - t) * (1 - .5 * e);
-							M -= i, te += Math.min(Wr, i / a * s);
+							M -= i, te += Math.min(Gr, i / a * s);
 						}
 					}
 					h[i] = M, g[i] = N - D * te, _[i] = ee - k * te, v[i] = P - A * te, y[i] = F - j * te;
@@ -14695,18 +14702,18 @@ var Kr = class {
 			let n = t % e.tw * $, r = Math.floor(t / e.tw) * $, i = Math.min(c, n + $), s = Math.min(l, r + $), E = !1;
 			for (let e = r; e < s; e++) for (let t = n; t < i; t++) {
 				let n = e * c + t, r = h[n];
-				if (r > Nr) {
+				if (r > Pr) {
 					w[n] = 1;
 					let i = 0;
-					t > 0 && h[n - 1] < Nr && i++, t < c - 1 && h[n + 1] < Nr && i++, e > 0 && h[n - c] < Nr && i++, e < l - 1 && h[n + c] < Nr && i++, r = Math.max(0, r - zr * (1 + a * i / 4));
+					t > 0 && h[n - 1] < Pr && i++, t < c - 1 && h[n + 1] < Pr && i++, e > 0 && h[n - c] < Pr && i++, e < l - 1 && h[n + c] < Pr && i++, r = Math.max(0, r - Br * (1 + a * i / 4));
 				}
 				u[n] = r;
 				let i = g[n], s = _[n], D = v[n], O = y[n];
-				if (i > Nr) {
-					let e = Math.min(1, r / .5), t = Vr * (1 + 2 * o * (1 - T[n])) * (1 - .85 * e);
+				if (i > Pr) {
+					let e = Math.min(1, r / .5), t = Hr * (1 + 2 * o * (1 - T[n])) * (1 - .85 * e);
 					r < .01 && (t = 1), t = Math.min(1, t), b[n] += i * t, x[n] += s * t, S[n] += D * t, C[n] += O * t, i *= 1 - t, s *= 1 - t, D *= 1 - t, O *= 1 - t;
 				} else i = s = D = O = 0;
-				d[n] = i, f[n] = s, p[n] = D, m[n] = O, (r > Nr || i > Nr) && (E = !0);
+				d[n] = i, f[n] = s, p[n] = D, m[n] = O, (r > Pr || i > Pr) && (E = !0);
 			}
 			E && k.add(t), this.#o.add(t);
 		}
@@ -14729,7 +14736,7 @@ var Kr = class {
 		for (let t = 0; t < e.tw * e.th; t++) this.#o.add(t);
 	}
 };
-function Jr(e, t) {
+function Yr(e, t) {
 	let n = Math.max(t.x, Math.floor(e.minX)), r = Math.max(t.y, Math.floor(e.minY)), i = Math.min(t.x + t.width, Math.ceil(e.maxX)), a = Math.min(t.y + t.height, Math.ceil(e.maxY));
 	return i <= n || a <= r ? null : {
 		x: n,
@@ -14739,8 +14746,8 @@ function Jr(e, t) {
 	};
 }
 // src/render/brush/watercolor.ts
-var Yr = 8;
-function Xr(e) {
+var Xr = 8;
+function Zr(e) {
 	let t = In(Ln(1, 1));
 	t.fillStyle = e, t.fillRect(0, 0, 1, 1);
 	let n = t.getImageData(0, 0, 1, 1).data;
@@ -14751,17 +14758,17 @@ function Xr(e) {
 		n[3]
 	];
 }
-var Zr = class {
+var Qr = class {
 	#e;
 	#t;
 	constructor(e) {
 		this.#e = e.layer;
 		let t = In(e.backup);
-		this.#t = new qr({
+		this.#t = new Jr({
 			width: e.layer.width,
 			height: e.layer.height,
 			read: (e, n, r, i) => t.getImageData(e, n, r, i).data,
-			color: Xr(e.color),
+			color: Zr(e.color),
 			lineWidth: e.lineWidth,
 			pen: e.pen,
 			settings: e.settings
@@ -14781,7 +14788,7 @@ var Zr = class {
 	}
 	advance(e) {
 		let t = performance.now(), n = 1;
-		for (; n > 0 && performance.now() - t < Yr;) n = this.#t.advance(e, 1);
+		for (; n > 0 && performance.now() - t < Xr;) n = this.#t.advance(e, 1);
 		this.#n();
 	}
 	dryAll() {
@@ -14795,7 +14802,7 @@ var Zr = class {
 	}
 };
 // src/render/brush/index.ts
-function Qr(e, t) {
+function $r(e, t) {
 	let n = {
 		layer: t.layer,
 		backup: t.backup,
@@ -14803,15 +14810,15 @@ function Qr(e, t) {
 		lineWidth: t.lineWidth
 	};
 	switch (e) {
-		case "gpen": return new Xn({
+		case "gpen": return new Zn({
 			...n,
 			settings: { ...t.settings.gpen }
 		});
-		case "pencil": return new vr({
+		case "pencil": return new yr({
 			...n,
 			settings: { ...t.settings.pencil }
 		});
-		case "watercolor": return new Zr({
+		case "watercolor": return new Qr({
 			...n,
 			settings: { ...t.settings.watercolor },
 			pen: t.pen
@@ -14820,20 +14827,20 @@ function Qr(e, t) {
 	}
 }
 // src/render/stroke.ts
-function $r(e, t) {
+function ei(e, t) {
 	let n = In(e);
 	return n.save(), n.setTransform(1, 0, 0, 1, 0, 0), n.globalAlpha = 1, n.globalCompositeOperation = t.tool === "eraser" ? "destination-out" : "source-over", n.strokeStyle = t.color, n.fillStyle = t.color, n.lineCap = "round", n.lineJoin = "round", n;
 }
-function ei(e, t, n) {
-	let r = $r(e, n);
+function ti(e, t, n) {
+	let r = ei(e, n);
 	r.beginPath(), r.arc(t.x, t.y, t.width / 2, 0, Math.PI * 2), r.fill(), r.restore();
 }
-function ti(e, t, n, r) {
-	let i = $r(e, r);
+function ni(e, t, n, r) {
+	let i = ei(e, r);
 	i.lineWidth = (t.width + n.width) / 2, i.beginPath(), i.moveTo(t.x, t.y), i.lineTo(n.x, n.y), i.stroke(), i.restore();
 }
 // src/Paint79.ts
-var ni = [
+var ri = [
 	"strokestart",
 	"strokeend",
 	"change",
@@ -14842,8 +14849,8 @@ var ni = [
 	"brushchange",
 	"layerchange",
 	"readonlychange"
-], ri = "source には Blob、ArrayBuffer、Uint8Array、URL 文字列のいずれかを指定してください";
-function ii(e) {
+], ii = "source には Blob、ArrayBuffer、Uint8Array、URL 文字列のいずれかを指定してください";
+function ai(e) {
 	return {
 		name: e.name,
 		visible: e.visible,
@@ -14852,7 +14859,7 @@ function ii(e) {
 		blendMode: e.blendMode
 	};
 }
-async function ai(e) {
+async function oi(e) {
 	if (e instanceof Uint8Array) return e;
 	if (e instanceof ArrayBuffer) return new Uint8Array(e);
 	if (e instanceof Blob) return new Uint8Array(await e.arrayBuffer());
@@ -14861,9 +14868,9 @@ async function ai(e) {
 		if (!t.ok) throw Error(`画像を取得できません(HTTP ${t.status}): ${e}`);
 		return new Uint8Array(await t.arrayBuffer());
 	}
-	throw TypeError(ri);
+	throw TypeError(ii);
 }
-async function oi(e, t = !1) {
+async function si(e, t = !1) {
 	try {
 		let n = new Blob([e]);
 		return await (t ? createImageBitmap(n, { colorSpaceConversion: "none" }) : createImageBitmap(n));
@@ -14871,7 +14878,7 @@ async function oi(e, t = !1) {
 		throw Error("画像をデコードできません", { cause: e });
 	}
 }
-async function si(e) {
+async function ci(e) {
 	if (typeof ImageBitmap < "u" && e instanceof ImageBitmap) return e;
 	if (e instanceof HTMLImageElement) {
 		if (!e.complete || e.naturalWidth === 0) try {
@@ -14881,9 +14888,9 @@ async function si(e) {
 		}
 		return e;
 	}
-	return oi(await ai(e));
+	return si(await oi(e));
 }
-function ci(e) {
+function li(e) {
 	let t = In(Ln(1, 1));
 	t.drawImage(e, 0, 0);
 	try {
@@ -14892,12 +14899,12 @@ function ci(e) {
 		return !0;
 	}
 }
-function li(e, t, n, r) {
-	return ui(t, n, (i) => {
+function ui(e, t, n, r) {
+	return di(t, n, (i) => {
 		r ? i.drawImage(e, 0, 0, t, n) : i.drawImage(e, 0, 0);
 	});
 }
-function ui(e, t, n) {
+function di(e, t, n) {
 	let r = Ln(e, t);
 	try {
 		let i = In(r);
@@ -14909,24 +14916,24 @@ function ui(e, t, n) {
 	if (r.width !== e || r.height !== t) throw Error(`この大きさの画像は読み込めません: ${e} x ${t}`);
 	return r;
 }
-function di(e, t, n) {
-	return ui(e, t, (e) => {
+function fi(e, t, n) {
+	return di(e, t, (e) => {
 		if (n.width === 0 || n.height === 0) return;
 		let t = new ImageData(n.rgba, n.width, n.height);
 		e.putImageData(t, n.left, n.top);
 	});
 }
-function fi(e, t, n) {
+function pi(e, t, n) {
 	let { width: r, height: i } = t;
 	try {
 		if (n.mode === "canvas") {
 			let a = un(e, t, n.anchor);
-			return ui(r, i, (t) => t.drawImage(e, a.x, a.y));
+			return di(r, i, (t) => t.drawImage(e, a.x, a.y));
 		}
-		return n.interpolation === "nearest" ? ui(r, i, (t) => {
+		return n.interpolation === "nearest" ? di(r, i, (t) => {
 			let n = In(e).getImageData(0, 0, e.width, e.height).data, a = fn(n, e.width, e.height, r, i);
 			t.putImageData(new ImageData(a, r, i), 0, 0);
-		}) : ui(r, i, (t) => {
+		}) : di(r, i, (t) => {
 			t.imageSmoothingEnabled = !0, t.imageSmoothingQuality = "high", t.drawImage(e, 0, 0, r, i);
 		});
 	} catch (e) {
@@ -14934,15 +14941,15 @@ function fi(e, t, n) {
 	}
 }
 // src/index.ts
-var pi = class {
+var mi = class {
 	static async hasData(e) {
-		return C(await ai(e));
+		return C(await oi(e));
 	}
 	#e;
 	#t;
 	#n = new pn();
 	#r;
-	#i = new _e(ni);
+	#i = new _e(ri);
 	#a = [];
 	#o = !1;
 	#s = !1;
@@ -15036,7 +15043,7 @@ var pi = class {
 		let t = this.#n.require(e);
 		this.#Y(t);
 		let n = this.#T(), r = this.#n.create(Rn(t.surface), {
-			...ii(t),
+			...ai(t),
 			name: te(this.#t.locale, t.name)
 		});
 		return this.#n.insert(r, this.#n.indexOf(e) + 1), this.#D(n), r.id;
@@ -15116,7 +15123,7 @@ var pi = class {
 		let a = {
 			width: e,
 			height: t
-		}, o = this.#g().map((e) => fi(e.surface, a, r));
+		}, o = this.#g().map((e) => pi(e.surface, a, r));
 		this.#X();
 		let s = {
 			width: this.#t.width,
@@ -15158,7 +15165,7 @@ var pi = class {
 			activeLayerId: this.#n.activeId
 		}, i = n.map((e) => ({
 			id: e.id,
-			...ii(e)
+			...ai(e)
 		})), a = Gn(this.#_(n), "image/png");
 		if (!t) return a;
 		let o = n.map((e) => Gn(e.surface, "image/png")), s = async (e) => new Uint8Array(await (await e).arrayBuffer()), [c, ...l] = await Promise.all([s(a), ...o.map(s)]), u = S(c, {
@@ -15175,7 +15182,7 @@ var pi = class {
 		let { width: e, height: t } = this.#t;
 		Wt(e, t);
 		let n = (e) => In(e).getImageData(0, 0, e.width, e.height).data, r = this.#g(), i = r.map((e) => ({
-			...ii(e),
+			...ai(e),
 			rgba: n(e.surface)
 		})), a = this.#t.background;
 		if (a !== null) {
@@ -15201,21 +15208,21 @@ var pi = class {
 	}
 	async open(e, t) {
 		this.#p(), this.#q();
-		let n = t?.ignoreMismatch !== void 0 && L(t.ignoreMismatch, "ignoreMismatch"), r = await ai(e);
+		let n = t?.ignoreMismatch !== void 0 && L(t.ignoreMismatch, "ignoreMismatch"), r = await oi(e);
 		if (et(r)) return this.#k(r);
 		let i = j(r, { ignoreMismatch: n }), a;
 		if (i.status === "restored") {
 			let { data: e, size: t } = i, n = await this.#O(e, t);
 			if (n) {
 				this.#p(), this.#q(), this.#X(), this.#t.width = t.width, this.#t.height = t.height, this.#t.background = e.background !== null && gn(e.background) ? e.background : null;
-				let r = e.layers.map((e, t) => this.#n.create(n[t], ii(e), e.id));
+				let r = e.layers.map((e, t) => this.#n.create(n[t], ai(e), e.id));
 				return this.#n.replaceAll(r, e.activeLayerId), this.#A(), { restored: !0 };
 			}
 			a = "corrupted";
 		} else a = i.status;
-		let o = await oi(r);
+		let o = await si(r);
 		this.#p();
-		let { width: s, height: c } = o, l = li(o, s, c, !1);
+		let { width: s, height: c } = o, l = ui(o, s, c, !1);
 		o.close(), this.#q(), this.#X(), this.#t.width = s, this.#t.height = c;
 		let u = this.#n.create(l, { name: F(this.#t.locale, 1) });
 		return this.#n.replaceAll([u], u.id), this.#A(), {
@@ -15231,8 +15238,8 @@ var pi = class {
 	}
 	async loadImage(e, t) {
 		this.#p(), this.#q();
-		let n = t?.layerId === void 0 ? null : this.#n.require(t.layerId).id, r = await si(e);
-		if (this.#p(), this.#q(), ci(r)) throw Error("別オリジンの画像を CORS の許可なしに読み込んだ場合など、ピクセルを読み出せない画像は描画できません");
+		let n = t?.layerId === void 0 ? null : this.#n.require(t.layerId).id, r = await ci(e);
+		if (this.#p(), this.#q(), li(r)) throw Error("別オリジンの画像を CORS の許可なしに読み込んだ場合など、ピクセルを読み出せない画像は描画できません");
 		let i = (e) => {
 			let t = In(e);
 			t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.drawImage(r, 0, 0), t.restore();
@@ -15325,7 +15332,7 @@ var pi = class {
 		return {
 			order: e,
 			activeId: this.#n.activeId,
-			props: e.map((e) => [e, ii(e)])
+			props: e.map((e) => [e, ai(e)])
 		};
 	}
 	#E(e) {
@@ -15345,11 +15352,11 @@ var pi = class {
 		for (let r of e.layers) {
 			let e;
 			try {
-				e = await oi(r.image, !0);
+				e = await si(r.image, !0);
 			} catch {
 				return null;
 			}
-			n.push(li(e, t.width, t.height, !1)), e.close();
+			n.push(ui(e, t.width, t.height, !1)), e.close();
 		}
 		return n;
 	}
@@ -15376,9 +15383,9 @@ var pi = class {
 				i = "corrupted";
 			}
 			if (t) {
-				let e = t.layers.map((e) => di(n, r, e));
+				let e = t.layers.map((e) => fi(n, r, e));
 				this.#q(), this.#X(), this.#t.width = n, this.#t.height = r, this.#t.background = null;
-				let i = t.layers.map((t, n) => this.#n.create(e[n], ii(t))), a = i[t.activeIndex ?? i.length - 1];
+				let i = t.layers.map((t, n) => this.#n.create(e[n], ai(t))), a = i[t.activeIndex ?? i.length - 1];
 				return this.#n.replaceAll(i, a.id), this.#A(), { restored: !0 };
 			}
 		}
@@ -15389,7 +15396,7 @@ var pi = class {
 			throw Error("PSD を読み込めません", { cause: e });
 		}
 		if (!a) throw Error("PSD に統合画像がないため、読み込めません");
-		let o = di(n, r, {
+		let o = fi(n, r, {
 			left: 0,
 			top: 0,
 			...a
@@ -15493,7 +15500,7 @@ var pi = class {
 			},
 			engine: null
 		};
-		r.engine = Qr(this.#t.tool, {
+		r.engine = $r(this.#t.tool, {
 			layer: t.surface,
 			backup: r.backup,
 			color: this.#t.color,
@@ -15502,7 +15509,7 @@ var pi = class {
 			pen: r.pointerType === "pen"
 		});
 		let i = this.#L(e, r);
-		this.#c = r, r.engine ? r.engine.add([this.#z(e, r)]) : (r.points.push(i), ei(t.surface, i, r.style)), this.#v(), this.#y("strokestart", {
+		this.#c = r, r.engine ? r.engine.add([this.#z(e, r)]) : (r.points.push(i), ti(t.surface, i, r.style)), this.#v(), this.#y("strokestart", {
 			pointerType: r.pointerType,
 			layerId: t.id,
 			x: i.x,
@@ -15527,7 +15534,7 @@ var pi = class {
 		else {
 			for (let n of t) {
 				let t = this.#L(n, e), r = e.points[e.points.length - 1];
-				(t.x !== r.x || t.y !== r.y) && (ti(e.layer.surface, r, t, e.style), e.points.push(t));
+				(t.x !== r.x || t.y !== r.y) && (ni(e.layer.surface, r, t, e.style), e.points.push(t));
 			}
 			this.#v();
 		}
@@ -15575,7 +15582,7 @@ var pi = class {
 					y: r,
 					width: i.width
 				};
-				ti(e.layer.surface, i, t, e.style), e.points.push(t);
+				ni(e.layer.surface, i, t, e.style), e.points.push(t);
 			}
 		}
 		this.#c = null, this.#v(), e.engine?.isDrying?.() ? (this.#u = {
@@ -15627,6 +15634,6 @@ var pi = class {
 		return e ? (this.#c = null, Vn(e.layer.surface, e.backup), this.#v(), !0) : !1;
 	}
 };
-export { pi as default };
+export { mi as default };
 
 //# sourceMappingURL=paint79.mjs.map

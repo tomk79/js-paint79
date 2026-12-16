@@ -67,6 +67,16 @@ async function drawAcross(page: Page, dialog: Locator) {
   await page.mouse.up();
 }
 
+/** 編集エリアのツールを水彩にする(編集エリアのレイアウトによって、ボタンの場所が異なる) */
+async function useWatercolor(dialog: Locator) {
+  const button = dialog.getByRole('button', { name: '水彩', exact: true });
+  if (!(await button.isVisible())) {
+    await dialog.getByRole('button', { name: '描画ツール', exact: true }).click();
+  }
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
 /** data URL の画像の大きさ */
 async function dataUrlSize(page: Page, url: string) {
   return page.evaluate(async (url) => {
@@ -243,6 +253,20 @@ test.describe('編集画面', () => {
     expect(await getColor(page)).toBe('#00ff00');
     await clickImage(page, (await openPalette(page)).getByRole('img', { name: '赤青' }), 2, 0);
     expect(await getColor(page)).toBe('#ff0000');
+  });
+
+  test('乾く前の水彩のストロークも、変更として保存する', async ({ page }) => {
+    await page.evaluate(() => window.paint79.setColor('#00ff00'));
+    const dialog = await openEdit(page, '赤青');
+    await useWatercolor(dialog);
+    await drawAcross(page, dialog);
+    // 乾く(既定で 900 ミリ秒)のを待たずに保存する
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
+    const [set] = await paletteEvents(page);
+    const image = set!.palettes[1]!.image as string;
+    expect(await dataUrlPixel(page, image, 5, 5)).not.toEqual([255, 0, 0, 255]);
   });
 
   test('変更がないまま保存した場合は、palettechange を発生させずに閉じる', async ({ page }) => {
@@ -447,6 +471,14 @@ test.describe('編集画面', () => {
 
   test('描いた後のキャンセルも、破棄の確認を表示する', async ({ page }) => {
     const dialog = await openEdit(page, '赤青');
+    await drawAcross(page, dialog);
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(dialog.getByText('変更を破棄しますか？')).toBeVisible();
+  });
+
+  test('乾く前の水彩のストロークの後のキャンセルも、破棄の確認を表示する', async ({ page }) => {
+    const dialog = await openEdit(page, '赤青');
+    await useWatercolor(dialog);
     await drawAcross(page, dialog);
     await dialog.getByRole('button', { name: 'キャンセル' }).click();
     await expect(dialog.getByText('変更を破棄しますか？')).toBeVisible();

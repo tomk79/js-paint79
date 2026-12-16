@@ -50,6 +50,25 @@ test('書き始め(入り)と書き終わり(抜き)は、中ほどより細い'
   expect(end).toBeLessThan(10);
 });
 
+test('点がまばらな線(2 点だけ)でも、中ほどは入り・抜きの影響を受けない太さで描く', async ({
+  page,
+}) => {
+  await setupGPen(page);
+  await drawStroke(
+    page,
+    [
+      [20, 100, 1],
+      [280, 100, 1],
+    ],
+    PEN,
+  );
+  const middle = await widthAt(page, 150);
+  expect(middle).toBeGreaterThanOrEqual(18);
+  expect(middle).toBeLessThanOrEqual(22);
+  expect(await widthAt(page, 22)).toBeLessThan(10);
+  expect(await widthAt(page, 278)).toBeLessThan(10);
+});
+
 test('抜きは、ポインターを離したときに適用する', async ({ page }) => {
   await setupGPen(page);
   const pts = line(20, 280, 100, 1);

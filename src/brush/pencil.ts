@@ -25,6 +25,8 @@ export function pencilTip(size: number, t: number): PencilTip {
 
 /** 端に向かって薄くなり始める位置(ブラシ先の半径に対する割合) */
 const SOFT_EDGE = 0.5;
+/** これ以下の半径のブラシ先は、ピクセルの面積のうち覆う割合で塗る(アンチエイリアス) */
+const AA_RADIUS = 0.5;
 /** 色が乗るかどうかが切り替わる、紙の高さの幅。境目をなめらかにするため */
 const TOOTH_SOFTNESS = 0.08;
 /** ブラシ先の直径を 1 回なぞったときに、上限に近づく割合 */
@@ -107,6 +109,10 @@ export class PencilCoverage {
     const cos = Math.cos(pt.angle);
     const sin = Math.sin(pt.angle);
     const R = Math.max(rx, ry) + 1;
+    // 細いブラシ先は、ピクセルの中心で楕円の内外を判定すると、ピクセルの境目に沿った線が消える
+    // (半径 0.5 の円には、どのピクセルの中心も入らない)。ピクセルの面積のうち楕円が覆う割合を、
+    // 濃さの上限と塗る速さに使う。太いブラシ先では使わない(縁は SOFT_EDGE でぼかしているため)
+    const thin = Math.min(rx, ry) < AA_RADIUS + 0.5;
     const x0 = Math.max(0, Math.floor(pt.x - R));
     const y0 = Math.max(0, Math.floor(pt.y - R));
     const x1 = Math.min(this.#w - 1, Math.ceil(pt.x + R));
@@ -121,11 +127,26 @@ export class PencilCoverage {
         const u = (dx * cos + dy * sin) / rx;
         const v = (-dx * sin + dy * cos) / ry;
         const dd = u * u + v * v;
-        if (dd >= 1) continue;
-        const shape = 1 - smoothstep(SOFT_EDGE, 1, Math.sqrt(dd));
+        if (dd >= 1 && !thin) continue;
+        const q = Math.sqrt(dd);
+        const soft = q < 1 ? 1 - smoothstep(SOFT_EDGE, 1, q) : 0;
+        let shape = soft;
+        let coverage = 1;
+        if (thin) {
+          // 中心からこのピクセルへの向きの、楕円の半径。縁からの距離で、ピクセルを覆う割合を近似する
+          const dist = Math.hypot(dx, dy);
+          const rdir = q > 0 ? dist / q : Math.min(rx, ry);
+          const aa = Math.min(1, Math.max(0, 0.5 - (dist - rdir)));
+          // 半径が AA_RADIUS 以下では面積の割合だけを使い、AA_RADIUS + 1 にかけて元の計算へ移す
+          const weight = Math.min(1, Math.max(0, AA_RADIUS + 1 - rdir));
+          // 覆う割合は濃さの上限にだけ使う(塗る速さにも使うと、1 回なぞったときに上限まで届かない)
+          shape = soft + ((aa > 0 ? 1 : 0) - soft) * weight;
+          coverage = 1 + (aa - 1) * weight;
+          if (shape <= 0) continue;
+        }
         const tooth = smoothstep(lo, hi, paper[prow + (x % PAPER_PERIOD)]!);
         // 紙の凹みには、何度なぞっても (1 − grain) 倍までしか乗らない
-        const pcap = cap * (1 - grain + grain * tooth);
+        const pcap = cap * coverage * (1 - grain + grain * tooth);
         const i = y * this.#w + x;
         const cur = a[i]!;
         if (cur < pcap) a[i] = cur + (pcap - cur) * shape * k;
