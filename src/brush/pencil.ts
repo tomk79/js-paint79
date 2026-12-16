@@ -96,6 +96,8 @@ export class PencilCoverage {
 
   /** 太さ size、濃さ opacity のブラシ先を打つ */
   dab(pt: PencilDab, size: number, opacity: number): void {
+    // 太さ 0 は描かない(下で半径に下限を設けるのは、0 より大きい細いブラシ先を消さないため)
+    if (!(size > 0)) return;
     const { rx: rx0, ry: ry0, density } = pencilTip(size, pt.tilt);
     const rx = Math.max(0.5, rx0);
     const ry = Math.max(0.5, ry0);

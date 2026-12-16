@@ -472,6 +472,8 @@ export class WatercolorStroke {
 
   #dab(p: BrushPoint): void {
     const s = this.#o.settings;
+    // 太さ 0 は描かない(watercolorTip が半径に下限を設けるのは、0 より大きい細い筆を消さないため)
+    if (!(brushSize(this.#o.lineWidth, p.p, s.sizePressure, GAMMA) > 0)) return;
     const { rx, ry } = this.#tip(p);
     const R = Math.max(rx, ry) + 1;
     const reg = this.#ensure(p.x - R, p.y - R, p.x + R, p.y + R);

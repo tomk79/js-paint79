@@ -14296,6 +14296,7 @@ var pr = class {
 		return this.#a = new Kn(), e;
 	}
 	dab(e, t, n) {
+		if (!(t > 0)) return;
 		let { rx: r, ry: i, density: a } = cr(t, e.tilt), o = Math.max(.5, r), s = Math.max(.5, i), c = n * a, l = sr(e.p, e.tilt), u = 1 - l - ur, d = 1 - l + ur, f = this.#n, p = 1 - .07999999999999996 ** (fr(t, e.tilt) / Math.max(1, s * 2)), m = Math.cos(e.angle), h = Math.sin(e.angle), g = Math.max(o, s) + 1, _ = Math.min(o, s) < 1, v = Math.max(0, Math.floor(e.x - g)), y = Math.max(0, Math.floor(e.y - g)), b = Math.min(this.#e - 1, Math.ceil(e.x + g)), x = Math.min(this.#t - 1, Math.ceil(e.y + g)), S = this.#r, C = this.#i;
 		for (let t = y; t <= x; t++) {
 			let n = t + .5 - e.y, r = t % 384 * 384;
@@ -14619,7 +14620,9 @@ var qr = class {
 		return this.#i = _, _;
 	}
 	#_(e) {
-		let t = this.#e.settings, { rx: n, ry: r } = this.#m(e), i = Math.max(n, r) + 1, a = this.#g(e.x - i, e.y - i, e.x + i, e.y + i), o = Math.cos(e.angle), s = Math.sin(e.angle), c = 1 - .09999999999999998 ** (Math.max(.75, r * .12) / Math.max(1, r * 2)), l = t.water * (.4 + .6 * e.p), u = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255), d = Math.min(.9, t.mixing * Ur * c), f = t.granulation, p = Math.max(a.x, Math.floor(e.x - i)), m = Math.max(a.y, Math.floor(e.y - i)), h = Math.min(a.x + a.width - 1, Math.ceil(e.x + i)), g = Math.min(a.y + a.height - 1, Math.ceil(e.y + i)), _ = this.#a, v = a.h, y = 0, b = 0, x = 0, S = 0, C = 0;
+		let t = this.#e.settings;
+		if (!(Tn(this.#e.lineWidth, e.p, t.sizePressure, kr) > 0)) return;
+		let { rx: n, ry: r } = this.#m(e), i = Math.max(n, r) + 1, a = this.#g(e.x - i, e.y - i, e.x + i, e.y + i), o = Math.cos(e.angle), s = Math.sin(e.angle), c = 1 - .09999999999999998 ** (Math.max(.75, r * .12) / Math.max(1, r * 2)), l = t.water * (.4 + .6 * e.p), u = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255), d = Math.min(.9, t.mixing * Ur * c), f = t.granulation, p = Math.max(a.x, Math.floor(e.x - i)), m = Math.max(a.y, Math.floor(e.y - i)), h = Math.min(a.x + a.width - 1, Math.ceil(e.x + i)), g = Math.min(a.y + a.height - 1, Math.ceil(e.y + i)), _ = this.#a, v = a.h, y = 0, b = 0, x = 0, S = 0, C = 0;
 		for (let t = m; t <= g; t++) {
 			let i = t + .5 - e.y;
 			for (let c = p; c <= h; c++) {

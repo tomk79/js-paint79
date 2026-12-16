@@ -73,6 +73,12 @@ describe('PencilCoverage', () => {
     expect(c.at(100 + 25, 100)).toBe(0);
     expect(c.at(100 + 12, 100)).toBeGreaterThan(0);
   });
+  it('太さ 0 のブラシ先は、何も描かない', () => {
+    const c = new PencilCoverage(100, 100, 0);
+    c.dab({ x: 50, y: 50, p: 1, tilt: 0, angle: 0 }, 0, 1);
+    for (const a of alphasIn(c, 50, 50, 4)) expect(a).toBe(0);
+  });
+
   it('太さ 1 の線も、ピクセルの境目に沿って描いた場合に消えず、隣り合う 2 行に分けて塗る', () => {
     const line = (y: number) => {
       const c = new PencilCoverage(100, 100, 0);

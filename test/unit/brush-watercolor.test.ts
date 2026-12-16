@@ -111,6 +111,24 @@ function spread(s: WatercolorStroke, x: number): number {
 }
 
 describe('WatercolorStroke', () => {
+  it('筆圧から求めた太さが 0 の点では、何も描かない', () => {
+    const s = stroke({ settings: { water: 0, sizePressure: 1 } });
+    const tap: RawSample = {
+      x: 150,
+      y: 100,
+      cx: 150,
+      cy: 100,
+      t: 0,
+      pressure: 0,
+      tilt: { altitude: Math.PI / 2, azimuth: 0 },
+    };
+    s.add([tap]);
+    s.end(tap, 0);
+    for (let y = 95; y <= 105; y++) {
+      for (let x = 145; x <= 155; x++) expect(pixelOf(s, x, y)[3]).toBe(0);
+    }
+  });
+
   it('water が 0 なら広がらず、離したときに乾く', () => {
     const s = paint(stroke({ settings: { water: 0 } }));
     expect(s.drying).toBe(false);
