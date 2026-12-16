@@ -325,6 +325,7 @@ paint79.resize(1000, 800, { anchor: 'top-left' }); // 左上を基準に、余�
 - ストロークの描画中に、そのストロークに影響する次の API が呼び出された場合も、描画中のストロークは同様に取り消されます。操作はストロークを取り消した状態に対して適用されます
   - `undo()`、`redo()`、`open()`、`resize()`、`clear()`
   - 描画中のレイヤーを対象とする `clearLayer()`、`removeLayer()`、`duplicateLayer()`、`loadImage({ layerId })`
+  - 描画中のレイヤーがアクティブレイヤーのときの `cut()`、`eraseSelection()`、`moveSelectedPixels()`([選択範囲](selection.md))
   - 描画中のレイヤーを上または下のレイヤーとする `mergeDown()`
 - 上記以外の操作(`addLayer()`、`moveLayer()`、`setLayerProperties()`、`setActiveLayer()`、`setBackground()`、新しいレイヤーへの `loadImage()`、描画中のレイヤー以外を対象とする操作)は、描画中のストロークに影響しません。ストロークはそのまま続き、描き終えたときに履歴に記録されます
 - ストロークの開始時のツール・描画色・線の太さ・ブラシの設定は、そのストロークを描き終えるまで変わりません(描画中に `setColor()` 等を呼び出しても、次のストロークから反映されます)

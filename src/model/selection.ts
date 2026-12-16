@@ -103,6 +103,11 @@ export function rectMask(a: Point, b: Point, canvas: CanvasSize): Mask | null {
   return { x: x0, y: y0, width, height, data: new Uint8Array(width * height).fill(1) };
 }
 
+/** 矩形の選択範囲。キャンバスの範囲に切り詰めない(ペーストした画像の矩形。docs/specs/selection.md の「ペースト」) */
+export function boxMask(rect: { x: number; y: number; width: number; height: number }): Mask {
+  return { ...rect, data: new Uint8Array(rect.width * rect.height).fill(1) };
+}
+
 /** キャンバス全体の選択範囲 */
 export function fullMask(canvas: CanvasSize): Mask {
   return rectMask({ x: 0, y: 0 }, { x: canvas.width, y: canvas.height }, canvas)!;

@@ -63,6 +63,7 @@ import {
   validatePoints,
   validateSelectOptions,
   validateFiniteNumber,
+  validateInteger,
   validateTool,
   type LayerProps,
   type PointerType,
@@ -70,6 +71,7 @@ import {
 } from './model/options.js';
 import { assertCssColor, isCssColor } from './render/color.js';
 import {
+  boxMask,
   combineMasks,
   fullMask,
   invertMask,
@@ -80,7 +82,15 @@ import {
   type Point,
   type SelectionMode,
 } from './model/selection.js';
-import { NO_SELECTION, maskPath, type SelectionState } from './render/selection.js';
+import {
+  cropMasked,
+  eraseMasked,
+  NO_SELECTION,
+  maskPath,
+  placeFloating,
+  type Floating,
+  type SelectionState,
+} from './render/selection.js';
 import { SelectionOverlay } from './render/SelectionOverlay.js';
 import { tiltOf } from './brush/input.js';
 import type { RawSample } from './brush/stroke-input.js';
@@ -101,6 +111,7 @@ import {
 } from './render/surface.js';
 import type {
   AddLayerOptions,
+  CopyOptions,
   ExportPNGOptions,
   ImageSource,
   LayerInfo,
@@ -112,6 +123,7 @@ import type {
   Paint79EventMap,
   Paint79EventName,
   Paint79Options,
+  PasteOptions,
   SelectionBounds,
   SelectOptions,
   Tool,
@@ -245,6 +257,13 @@ async function toDrawable(source: LoadImageSource): Promise<Drawable> {
     return source;
   }
   return decodeImage(await toBytes(source));
+}
+
+/** 画像の大きさ(1 ピクセルをキャンバスの 1 ピクセルとして描く大きさ) */
+function drawableSize(image: Drawable): { width: number; height: number } {
+  return image instanceof HTMLImageElement
+    ? { width: image.naturalWidth, height: image.naturalHeight }
+    : { width: image.width, height: image.height };
 }
 
 /**
@@ -835,6 +854,86 @@ export default class Paint79 {
     return mask ? maskBoundsWithin(mask, this.#size()) : null;
   }
 
+  async copy(options?: CopyOptions): Promise<Blob> {
+    this.#alive();
+    const merged =
+      options?.merged === undefined ? false : validateBoolean(options.merged, 'merged');
+    this.#settleDrying();
+    // 描画中のストロークは含めない(書き出しと同じ。docs/specs/selection.md の「コピー・カット・消去」)
+    const layers = this.#committedLayers();
+    const src = merged
+      ? this.#committedComposite(layers)
+      : layers.find((l) => l.id === this.#layers.activeId)!.surface;
+    // 画素は呼び出した時点で切り出すため、Blob への変換を待つ間の変更は含まれない
+    return canvasToBlob(this.#cropSelection(src), 'image/png');
+  }
+
+  async cut(): Promise<Blob> {
+    this.#alive();
+    this.#settleDrying();
+    const layer = this.#layers.active;
+    this.#cancelStrokeOn(layer);
+    const out = this.#cropSelection(layer.surface);
+    const mask = this.#sel.mask;
+    this.#eraseWithHistory(layer, mask);
+    return canvasToBlob(out, 'image/png');
+  }
+
+  eraseSelection(): boolean {
+    this.#alive();
+    this.#settleDrying();
+    const layer = this.#layers.active;
+    this.#cancelStrokeOn(layer);
+    const mask = this.#sel.mask;
+    if (!mask || !maskBoundsWithin(mask, this.#size())) return false;
+    this.#eraseWithHistory(layer, mask);
+    return true;
+  }
+
+  async paste(source: LoadImageSource, options?: PasteOptions): Promise<string> {
+    this.#alive();
+    const x = options?.x === undefined ? undefined : validateInteger(options.x, 'x');
+    const y = options?.y === undefined ? undefined : validateInteger(options.y, 'y');
+    this.#settleDrying();
+    const image = await toDrawable(source);
+    this.#alive();
+    // 読み込みを待つ間に描いた水彩のストロークを、先に乾かす
+    this.#settleDrying();
+    // 汚染する画像の扱いは loadImage() と同じ(docs/specs/selection.md の「ペースト」)
+    if (taintsCanvas(image)) {
+      throw new Error(
+        '別オリジンの画像を CORS の許可なしに読み込んだ場合など、ピクセルを読み出せない画像は貼り付けられません',
+      );
+    }
+    const { width, height } = drawableSize(image);
+    // 状態を変更する前に canvas を作る(作れない大きさの場合に状態を変更しないため)
+    const pixels = surfaceFrom(image, width, height, false);
+    this.#cancelRegion();
+    const size = this.#size();
+    const left = x ?? Math.floor((size.width - width) / 2);
+    const top = y ?? Math.floor((size.height - height) / 2);
+
+    const before = this.#structure();
+    const selBefore = this.#sel;
+    const layer = this.#layers.create(this.#newSurface());
+    // キャンバスの外にはみ出す部分も保持するため、浮いた状態で始める
+    const floating: Floating = { layer, base: this.#newSurface(), image: pixels, x: left, y: top };
+    placeFloating(floating, left, top, { x: 0, y: 0, ...size });
+    this.#layers.insert(layer, this.#layers.indexOf(this.#layers.activeId) + 1);
+    this.#layers.setActive(layer.id);
+    const after = this.#structure();
+    this.#commit(
+      () => this.#restoreStructure(before),
+      () => this.#restoreStructure(after),
+      true,
+      {
+        before: selBefore,
+        after: { mask: boxMask({ x: left, y: top, width, height }), floating },
+      },
+    );
+    return layer.id;
+  }
+
   // ---- 保存・読み込み ----
 
   async exportPNG(options?: ExportPNGOptions): Promise<Blob> {
@@ -1197,6 +1296,33 @@ export default class Paint79 {
   #beforeSelectionChange(): void {
     this.#settleDrying();
     this.#cancelRegion();
+  }
+
+  /**
+   * src から、選択範囲の境界の矩形(選択範囲がなければキャンバス全体)を切り出す。
+   * 選択範囲の外の画素は透明にする。選択範囲がすべてキャンバスの外にある場合は Error
+   */
+  #cropSelection(src: Surface): Surface {
+    const mask = this.#sel.mask;
+    const size = this.#size();
+    const rect = mask ? maskBoundsWithin(mask, size) : { x: 0, y: 0, ...size };
+    if (!rect) throw new Error('選択範囲がすべてキャンバスの外にあるため、画素を取り出せません');
+    return cropMasked(src, rect, mask);
+  }
+
+  /** レイヤーの選択範囲の中(選択範囲がなければ全体)を透明にし、履歴に記録する */
+  #eraseWithHistory(layer: Layer<Surface>, mask: Mask | null): void {
+    const size = this.#size();
+    const rect = (mask && maskBoundsWithin(mask, size)) ?? { x: 0, y: 0, ...size };
+    const before = copyRect(layer.surface, rect);
+    if (mask) eraseMasked(layer.surface, mask);
+    else clearSurface(layer.surface);
+    const after = copyRect(layer.surface, rect);
+    this.#commit(
+      () => restoreRect(layer.surface, before, rect),
+      () => restoreRect(layer.surface, after, rect),
+      false,
+    );
   }
 
   /** 選択範囲を変更する(履歴には記録しない)。浮いた状態は終える */

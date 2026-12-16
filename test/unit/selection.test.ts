@@ -1,6 +1,7 @@
 // 選択範囲のモデル(docs/specs/selection.md の「選択範囲」)
 import { describe, expect, test } from 'vitest';
 import {
+  boxMask,
   combineMasks,
   fullMask,
   invertMask,
@@ -63,6 +64,20 @@ describe('rectMask', () => {
 
   test('fullMask はキャンバス全体を選択する', () => {
     expect(fullMask(canvas)).toMatchObject({ x: 0, y: 0, width: 10, height: 8 });
+  });
+});
+
+describe('boxMask', () => {
+  test('キャンバスの外にはみ出す部分を含む、画像の矩形の選択範囲を作る', () => {
+    const m = boxMask({ x: -2, y: 6, width: 4, height: 3 });
+    expect({ x: m.x, y: m.y, width: m.width, height: m.height }).toEqual({
+      x: -2,
+      y: 6,
+      width: 4,
+      height: 3,
+    });
+    expect(maskBoundsWithin(m, canvas)).toEqual({ x: 0, y: 6, width: 2, height: 2 });
+    expect(draw(m).slice(6)).toEqual(['##........', '##........']);
   });
 });
 

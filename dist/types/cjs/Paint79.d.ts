@@ -2,7 +2,7 @@ import { type BrushSettingsMap, type BrushTool } from './brush/settings.js';
 import { type ResizeOptions } from './model/resize.js';
 import { type Locale } from './model/locale.js';
 import { type Point } from './model/selection.js';
-import type { AddLayerOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, SelectionBounds, SelectOptions, Tool } from './types.js';
+import type { AddLayerOptions, CopyOptions, ExportPNGOptions, ImageSource, LayerInfo, LayerPropsInput, LoadImageOptions, LoadImageSource, OpenOptions, OpenResult, Paint79EventMap, Paint79EventName, Paint79Options, PasteOptions, SelectionBounds, SelectOptions, Tool } from './types.js';
 export default class Paint79 {
     #private;
     /** Paint79 のレイヤー情報を含む PNG かどうか(docs/specs/api.md の「静的メソッド」) */
@@ -58,6 +58,10 @@ export default class Paint79 {
     selectLasso(points: Point[], options?: SelectOptions): void;
     hasSelection(): boolean;
     getSelectionBounds(): SelectionBounds | null;
+    copy(options?: CopyOptions): Promise<Blob>;
+    cut(): Promise<Blob>;
+    eraseSelection(): boolean;
+    paste(source: LoadImageSource, options?: PasteOptions): Promise<string>;
     exportPNG(options?: ExportPNGOptions): Promise<Blob>;
     exportPSD(): Promise<Blob>;
     open(source: ImageSource, options?: OpenOptions): Promise<OpenResult>;

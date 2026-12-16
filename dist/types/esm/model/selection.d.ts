@@ -31,6 +31,13 @@ export declare function isSelected(m: Mask, x: number, y: number): boolean;
  * キャンバスの外の部分は含めない。選択される画素がなければ null
  */
 export declare function rectMask(a: Point, b: Point, canvas: CanvasSize): Mask | null;
+/** 矩形の選択範囲。キャンバスの範囲に切り詰めない(ペーストした画像の矩形。docs/specs/selection.md の「ペースト」) */
+export declare function boxMask(rect: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}): Mask;
 /** キャンバス全体の選択範囲 */
 export declare function fullMask(canvas: CanvasSize): Mask;
 /**
