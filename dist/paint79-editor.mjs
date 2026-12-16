@@ -3623,6 +3623,7 @@ var dt = class {
 		e !== this.#r && this.#a(e), this.render();
 	}
 	#a(e) {
+		let t = this.el.getRootNode(), n = this.#i.find((e) => e.slider === t.activeElement)?.field.key;
 		this.#r = e, this.#i = xe(e).map((t) => {
 			let n = D("input", {
 				type: "range",
@@ -3642,7 +3643,7 @@ var dt = class {
 		}), this.#t.replaceChildren(...this.#i.map(({ slider: e, output: t, label: n }) => D("div", { class: "field" }, [D("span", {
 			class: "field-label",
 			"aria-hidden": "true"
-		}, [n, t]), e]))), this.applyLocale();
+		}, [n, t]), e]))), this.applyLocale(), n !== void 0 && (this.#i.find((e) => e.field.key === n) ?? this.#i[0])?.slider.focus();
 	}
 	applyLocale() {
 		let e = this.ctx.t;
@@ -3848,12 +3849,12 @@ var dt = class {
 		for (let [r, i] of this.#u) n(i, "click", () => {
 			t().setTool(r), e.popups.close();
 		});
-		n(this.#p, "click", () => this.#C(this.#p)), n(this.#d, "click", () => {
-			e.popups.close(), this.#C(this.#l);
+		n(this.#p, "click", () => this.#w(this.#p)), n(this.#d, "click", () => {
+			e.popups.close(), this.#w(this.#l);
 		}), n(this.#m, "click", () => t().setTool("eraser")), n(this.#h, "click", () => t().setTool("eyedropper")), n(this.#_, "click", () => e.popups.toggle(this.widthPopover, this.#_, { focus: this.#y })), n(this.#y, "input", () => {
 			t().setLineWidth(Number(this.#y.value));
-		}), n(this.el, "keydown", (e) => this.#E(e)), n(this.el, "focusin", (e) => {
-			e.target instanceof HTMLElement && this.#w().includes(e.target) && this.#T(e.target);
+		}), n(this.el, "keydown", (e) => this.#D(e)), n(this.el, "focusin", (e) => {
+			e.target instanceof HTMLElement && this.#T().includes(e.target) && this.#E(e.target);
 		}), n(this.#x, "click", () => t().undo()), n(this.#S, "click", () => t().redo()), n(this.#i, "click", () => e.popups.toggle(this.moreMenu, this.#i, { focus: this.#a })), n(this.#a, "click", () => {
 			t().redo(), e.popups.close();
 		}), n(this.#e, "click", () => e.popups.toggle(this.zoomPopover, this.#e, { focus: this.#t.get("zoomIn") ?? null }));
@@ -3884,11 +3885,17 @@ var dt = class {
 		for (let [e, n] of this.#u) n.setAttribute("aria-pressed", String(t === e));
 		ve(t) && (this.#f = t), this.#l.setAttribute("aria-pressed", String(ve(t))), A(this.#l, "path").setAttribute("d", j[this.#f]);
 		let n = C(t);
-		this.#p.disabled = !n, this.#d.disabled = !n, this.ctx.popups.isOpen(this.brushPopover.el) && (n ? this.brushPopover.show(t) : this.ctx.popups.close()), this.#m.setAttribute("aria-pressed", String(t === "eraser")), this.#h.setAttribute("aria-pressed", String(t === "eyedropper")), this.#g.style.background = this.ctx.hex(e.getColor());
+		this.#p.disabled = !n, this.#d.disabled = !n, this.ctx.popups.isOpen(this.brushPopover.el) && (n ? this.brushPopover.show(t) : this.#C()), this.#m.setAttribute("aria-pressed", String(t === "eraser")), this.#h.setAttribute("aria-pressed", String(t === "eyedropper")), this.#g.style.background = this.ctx.hex(e.getColor());
 		let r = String(le(e.getLineWidth()));
 		this.#v.textContent = r, this.#b.textContent = r, this.#y.value !== r && (this.#y.value = r), this.updateRoving();
 	}
-	#C(e) {
+	#C() {
+		let e = this.el.getRootNode(), t = this.brushPopover.el.contains(e.activeElement);
+		this.ctx.popups.close();
+		let n = e.activeElement;
+		!t || n instanceof HTMLElement && this.el.contains(n) && !n.matches(":disabled") || (this.updateRoving(), this.el.querySelector("[data-roving]")?.focus());
+	}
+	#w(e) {
 		let t = this.ctx.paint79.getTool();
 		C(t) && (this.brushPopover.show(t), this.ctx.popups.toggle(this.brushPopover.el, e, { focus: this.brushPopover.firstSlider }));
 	}
@@ -3909,23 +3916,23 @@ var dt = class {
 		let t = this.ctx.paint79;
 		this.#x.disabled = e || !t.canUndo(), this.#S.disabled = e || !t.canRedo(), this.#a.disabled = this.#S.disabled, this.#o.disabled = e, this.#s.disabled = e, this.updateRoving();
 	}
-	#w() {
+	#T() {
 		return [...this.el.querySelectorAll("button, input")].filter((e) => !e.disabled && e.getClientRects().length > 0);
 	}
-	#T(e) {
+	#E(e) {
 		for (let t of this.el.querySelectorAll("button, input")) t.tabIndex = t === e ? 0 : -1, t === e ? t.dataset.roving = "" : delete t.dataset.roving;
 	}
 	updateRoving() {
-		let e = this.#w(), t = this.el.querySelector("[data-roving]"), n = t && e.includes(t) ? t : e[0];
-		n && this.#T(n);
+		let e = this.#T(), t = this.el.querySelector("[data-roving]"), n = t && e.includes(t) ? t : e[0];
+		n && this.#E(n);
 	}
-	#E(e) {
-		let t = this.#w(), n = e.target;
+	#D(e) {
+		let t = this.#T(), n = e.target;
 		if (!(n instanceof HTMLElement)) return;
 		let r = t.indexOf(n);
 		if (r < 0) return;
 		let i = getComputedStyle(this.el).direction === "rtl", a = he(r, t.length, e.key, i);
-		a !== null && (e.preventDefault(), this.#T(t[a]), t[a].focus());
+		a !== null && (e.preventDefault(), this.#E(t[a]), t[a].focus());
 	}
 }, pt = ["palettechange"], $ = null;
 function mt(e) {

@@ -30,13 +30,17 @@ interface Node {
 
 /**
  * 輪郭のくっきりした線を、各点の円と、隣り合う円の共通外接線でできる四角形を合わせた図形として描く。
- * 図形は作業用の canvas に不透明で塗り、レイヤーへは濃さの最大値で一様に重ねる。
- * 1 本のストロークの中で線が重なっても、濃くならないようにするため
+ * 図形は作業用の canvas(型)に不透明で塗り、描画色は重ねるときに 1 回だけ塗る。レイヤーへは
+ * 濃さの最大値で一様に重ねる。1 本のストロークの中で線が重なっても、濃くならないようにするため
+ * (描画色が半透明の場合に、図形ごとに描画色で塗ると、重なった所の透明度が積み重なる)
  */
 export class GPenEngine implements BrushEngine {
   readonly #layer: Surface;
   readonly #backup: Surface;
+  /** 図形の型(不透明) */
   readonly #buffer: Surface;
+  /** 型に描画色を塗ったもの */
+  readonly #colored: Surface;
   readonly #color: string;
   readonly #settings: GPenSettings;
   readonly #lineWidth: number;
@@ -58,6 +62,7 @@ export class GPenEngine implements BrushEngine {
     this.#lineWidth = opts.lineWidth;
     this.#settings = opts.settings;
     this.#buffer = createSurface(opts.layer.width, opts.layer.height);
+    this.#colored = createSurface(opts.layer.width, opts.layer.height);
     // Gペンは傾きを使わない
     this.#input = new StrokeInput({ smoothing: opts.settings.smoothing, tilt: 0 });
   }
@@ -168,7 +173,7 @@ export class GPenEngine implements BrushEngine {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = this.#color;
+    ctx.fillStyle = '#000000';
     ctx.beginPath();
     build(ctx);
     ctx.fill('nonzero');
@@ -177,6 +182,22 @@ export class GPenEngine implements BrushEngine {
 
   #compose(bounds: Bounds): void {
     const rect = bounds.rect(this.#layer.width, this.#layer.height);
-    if (rect) composeRect(this.#layer, this.#backup, this.#buffer, rect, this.#alpha);
+    if (!rect) return;
+    const { x, y, width: w, height: h } = rect;
+    const ctx = context(this.#colored);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    // copy と source-in は、描いた図形の外側も消すため、範囲を限る
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(this.#buffer, x, y, w, h, x, y, w, h);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = this.#color;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    composeRect(this.#layer, this.#backup, this.#colored, rect, this.#alpha);
   }
 }

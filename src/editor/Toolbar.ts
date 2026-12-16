@@ -401,7 +401,7 @@ export class Toolbar {
     // 開いている間にツールが変わった場合は、別のブラシならその設定に切り替え、ブラシ以外なら閉じる
     if (this.ctx.popups.isOpen(this.brushPopover.el)) {
       if (brush) this.brushPopover.show(tool);
-      else this.ctx.popups.close();
+      else this.#closeBrushSettings();
     }
     this.#eraser.setAttribute('aria-pressed', String(tool === 'eraser'));
     this.#eyedropper.setAttribute('aria-pressed', String(tool === 'eyedropper'));
@@ -413,6 +413,26 @@ export class Toolbar {
     if (this.#widthSlider.value !== width) this.#widthSlider.value = width;
     // Tab で止まる項目(ブラシの設定)が無効になった場合は、別の項目に移す
     this.updateRoving();
+  }
+
+  /**
+   * ツールがブラシ以外に変わったときに、ブラシの設定のポップオーバーを閉じる。フォーカスは開く前の
+   * 要素に戻すが、それが無効になった「ブラシの設定」のボタンの場合は、フォーカスを受け取れず
+   * エディタの外に出てしまうため、ツールバーの Tab で止まる項目に移す
+   */
+  #closeBrushSettings(): void {
+    const root = this.el.getRootNode() as Document | ShadowRoot;
+    const hadFocus = this.brushPopover.el.contains(root.activeElement);
+    this.ctx.popups.close();
+    const active = root.activeElement;
+    if (
+      !hadFocus ||
+      (active instanceof HTMLElement && this.el.contains(active) && !active.matches(':disabled'))
+    ) {
+      return;
+    }
+    this.updateRoving();
+    this.el.querySelector<HTMLElement>('[data-roving]')?.focus();
   }
 
   /** ブラシの設定のポップオーバーを開閉する。trigger は開いた項目 */

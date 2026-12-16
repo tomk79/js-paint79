@@ -183,6 +183,34 @@ test('開いている間にツールが別のブラシに変わると、その�
   await expect(popover(page)).toBeHidden();
 });
 
+test('スライダーにフォーカスがある間に別のブラシに変わっても、フォーカスをポップオーバーの中に保つ', async ({
+  page,
+}) => {
+  await openSettings(page, 'pencil');
+  await popover(page).getByRole('slider', { name: '紙の凹凸' }).focus();
+  await page.keyboard.press('Shift+B');
+  expect(await tool(page)).toBe('gpen');
+  // 同じ項目があればその項目に、なければ最初の項目に移す
+  await expect(popover(page).getByRole('slider', { name: '濃さ', exact: true })).toBeFocused();
+  await popover(page).getByRole('slider', { name: '入り' }).focus();
+  await page.keyboard.press('Shift+B');
+  expect(await tool(page)).toBe('watercolor');
+  await expect(popover(page).getByRole('slider', { name: '濃さ', exact: true })).toBeFocused();
+  await popover(page).getByRole('slider', { name: '手ブレ補正' }).focus();
+  await page.keyboard.press('Shift+B');
+  // ペンに変わると閉じる。開いたボタン(ブラシの設定)は無効になるため、ツールバーの項目に移す
+  await expect(popover(page)).toBeHidden();
+  const focused = () =>
+    page.evaluate(() => {
+      const active = document.querySelector('paint79-editor')!.shadowRoot!.activeElement;
+      return active?.closest('[role=toolbar]') ? active.getAttribute('aria-label') : null;
+    });
+  await expect.poll(focused).not.toBeNull();
+  // フォーカスがエディタの中に残っているので、ショートカットが引き続き使える
+  await page.keyboard.press('e');
+  expect(await tool(page)).toBe('eraser');
+});
+
 test('読み取り専用モードでも、ブラシの設定を変更できる', async ({ page }) => {
   await page.evaluate(() => window.paint79.setReadOnly(true));
   await openSettings(page, 'pencil');

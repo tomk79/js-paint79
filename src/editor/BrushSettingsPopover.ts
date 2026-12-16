@@ -60,6 +60,10 @@ export class BrushSettingsPopover {
   }
 
   #build(tool: BrushToolName): void {
+    // 作り直すスライダーにフォーカスがあった場合は、新しいスライダーに移す(要素ごと取り除くと、
+    // フォーカスがエディタの外に出て、Esc 等のショートカットが効かなくなるため)
+    const root = this.el.getRootNode() as Document | ShadowRoot;
+    const focused = this.#rows.find((row) => row.slider === root.activeElement)?.field.key;
     this.#tool = tool;
     this.#rows = brushFields(tool).map((field) => {
       const slider = h('input', { type: 'range', min: field.min, max: field.max, step: 1 });
@@ -81,6 +85,10 @@ export class BrushSettingsPopover {
       ),
     );
     this.applyLocale();
+    if (focused !== undefined) {
+      const row = this.#rows.find((r) => r.field.key === focused) ?? this.#rows[0];
+      row?.slider.focus();
+    }
   }
 
   applyLocale(): void {

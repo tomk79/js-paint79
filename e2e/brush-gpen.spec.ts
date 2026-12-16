@@ -135,6 +135,17 @@ test('1 本のストロークの中で線が重なっても、濃くならない
   expect(Math.abs(a - 128)).toBeLessThanOrEqual(8);
 });
 
+test('描画色が半透明でも、描いている途中に線が重なった所が濃くならない', async ({ page }) => {
+  await setupGPen(page);
+  await page.evaluate(() => window.paint79.setColor('rgba(255, 0, 0, 0.5)'));
+  const pts = [...line(20, 200, 100, 1), ...line(20, 200, 100, 1).reverse()];
+  await drawStroke(page, pts, { ...PEN, keepDown: true });
+  const a = (await pixel(page, 120, 100))[3];
+  expect(Math.abs(a - 128)).toBeLessThanOrEqual(8);
+  await sendPointer(page, 'pointerup', pts[pts.length - 1]!, PEN);
+  expect(Math.abs((await pixel(page, 120, 100))[3] - 128)).toBeLessThanOrEqual(8);
+});
+
 test('描画色で塗る', async ({ page }) => {
   await setupGPen(page);
   await page.evaluate(() => window.paint79.setColor('#ff0000'));
