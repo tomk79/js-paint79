@@ -14625,35 +14625,37 @@ var qr = class {
 	#_(e) {
 		let t = this.#e.settings, n = Tn(this.#e.lineWidth, e.p, t.sizePressure, kr);
 		if (!(n > 0)) return;
-		let r = Math.min(1, n / 2), { rx: i, ry: a } = this.#m(e), o = Math.max(i, a) + 1, s = this.#g(e.x - o, e.y - o, e.x + o, e.y + o), c = Math.cos(e.angle), l = Math.sin(e.angle), u = 1 - .09999999999999998 ** (Math.max(.75, a * .12) / Math.max(1, a * 2)), d = t.water * (.4 + .6 * e.p), f = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255) * r, p = Math.min(.9, t.mixing * Ur * u), m = t.granulation, h = Math.max(s.x, Math.floor(e.x - o)), g = Math.max(s.y, Math.floor(e.y - o)), _ = Math.min(s.x + s.width - 1, Math.ceil(e.x + o)), v = Math.min(s.y + s.height - 1, Math.ceil(e.y + o)), y = this.#a, b = s.h, x = 0, S = 0, C = 0, w = 0, T = 0;
-		for (let t = g; t <= v; t++) {
+		let r = Math.min(1, n / 2), { rx: i, ry: a } = this.#m(e), o = Math.max(i, a) + 1, { width: s, height: c } = this.#e;
+		if (e.x + o <= 0 || e.y + o <= 0 || e.x - o >= s || e.y - o >= c) return;
+		let l = this.#g(e.x - o, e.y - o, e.x + o, e.y + o), u = Math.cos(e.angle), d = Math.sin(e.angle), f = 1 - .09999999999999998 ** (Math.max(.75, a * .12) / Math.max(1, a * 2)), p = t.water * (.4 + .6 * e.p), m = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255) * r, h = Math.min(.9, t.mixing * Ur * f), g = t.granulation, _ = Math.max(l.x, Math.floor(e.x - o)), v = Math.max(l.y, Math.floor(e.y - o)), y = Math.min(l.x + l.width - 1, Math.ceil(e.x + o)), b = Math.min(l.y + l.height - 1, Math.ceil(e.y + o)), x = this.#a, S = l.h, C = 0, w = 0, T = 0, E = 0, D = 0;
+		for (let t = v; t <= b; t++) {
 			let n = t + .5 - e.y;
-			for (let r = h; r <= _; r++) {
-				let o = r + .5 - e.x, u = (o * c + n * l) / i, h = (-o * l + n * c) / a, g = u * u + h * h;
-				if (g >= 1) continue;
-				let _ = (t - s.y) * s.width + (r - s.x), v = b[_], E = (1 - Kr(.9, 1, Math.sqrt(g))) * (1 + .6 * m * (.5 - v));
-				if (E <= 0) continue;
-				s.touched[_] = 1, T += E;
-				let D = s.da[_];
-				if (p > 0 && D > 0) {
-					let e = Math.min(.9, p * E);
-					x += D * E, S += s.dr[_] * E, C += s.dg[_] * E, w += s.db[_] * E, s.pa[_] += D * e, s.pr[_] += s.dr[_] * e, s.pg[_] += s.dg[_] * e, s.pb[_] += s.db[_] * e, s.da[_] = D * (1 - e), s.dr[_] *= 1 - e, s.dg[_] *= 1 - e, s.db[_] *= 1 - e;
+			for (let r = _; r <= y; r++) {
+				let o = r + .5 - e.x, s = (o * u + n * d) / i, c = (-o * d + n * u) / a, f = s * s + c * c;
+				if (f >= 1) continue;
+				let _ = (t - l.y) * l.width + (r - l.x), v = S[_], y = (1 - Kr(.9, 1, Math.sqrt(f))) * (1 + .6 * g * (.5 - v));
+				if (y <= 0) continue;
+				l.touched[_] = 1, D += y;
+				let b = l.da[_];
+				if (h > 0 && b > 0) {
+					let e = Math.min(.9, h * y);
+					C += b * y, w += l.dr[_] * y, T += l.dg[_] * y, E += l.db[_] * y, l.pa[_] += b * e, l.pr[_] += l.dr[_] * e, l.pg[_] += l.dg[_] * e, l.pb[_] += l.db[_] * e, l.da[_] = b * (1 - e), l.dr[_] *= 1 - e, l.dg[_] *= 1 - e, l.db[_] *= 1 - e;
 				}
-				let O = f * E, k = Math.max(s.placed[_], s.pa[_] + s.da[_] - s.base[_]);
+				let O = m * y, k = Math.max(l.placed[_], l.pa[_] + l.da[_] - l.base[_]);
 				if (k < O) {
 					let e = O - k;
-					s.placed[_] = O, s.pa[_] += e, s.pr[_] += y[0] * e, s.pg[_] += y[1] * e, s.pb[_] += y[2] * e;
+					l.placed[_] = O, l.pa[_] += e, l.pr[_] += x[0] * e, l.pg[_] += x[1] * e, l.pb[_] += x[2] * e;
 				}
-				let A = d * zr;
-				s.w[_] < A && (s.w[_] = A);
+				let A = p * zr;
+				l.w[_] < A && (l.w[_] = A);
 			}
 		}
-		if (x > 0 && T > 0) {
-			let e = Math.min(1, t.mixing * Wr * (x / T) * u);
-			y[0] += (S / x - y[0]) * e, y[1] += (C / x - y[1]) * e, y[2] += (w / x - y[2]) * e;
+		if (C > 0 && D > 0) {
+			let e = Math.min(1, t.mixing * Wr * (C / D) * f);
+			x[0] += (w / C - x[0]) * e, x[1] += (T / C - x[1]) * e, x[2] += (E / C - x[2]) * e;
 		}
-		for (let e = Math.floor((g - s.y) / $); e <= Math.floor((v - s.y) / $); e++) for (let t = Math.floor((h - s.x) / $); t <= Math.floor((_ - s.x) / $); t++) {
-			let n = e * s.tw + t;
+		for (let e = Math.floor((v - l.y) / $); e <= Math.floor((b - l.y) / $); e++) for (let t = Math.floor((_ - l.x) / $); t <= Math.floor((y - l.x) / $); t++) {
+			let n = e * l.tw + t;
 			this.#s.add(n), this.#o.add(n);
 		}
 		this.bounds.include(e.x, e.y, o);

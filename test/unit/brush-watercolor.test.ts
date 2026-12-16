@@ -130,6 +130,26 @@ describe('WatercolorStroke', () => {
     }
   });
 
+  it('キャンバスの外で初めて太さが 0 より大きくなっても、例外を投げない', () => {
+    const s = stroke({ settings: { water: 0, sizePressure: 1 }, lineWidth: 20 });
+    const at = (x: number, t: number, pressure: number): RawSample => ({
+      x,
+      y: 100,
+      cx: x,
+      cy: 100,
+      t,
+      pressure,
+      tilt: { altitude: Math.PI / 2, azimuth: 0 },
+    });
+    expect(() => {
+      s.add([at(150, 0, 0), at(600, 16, 0), at(602, 32, 1)]);
+      s.add([at(250, 48, 1)]);
+      s.end(at(250, 64, 1), 64);
+    }).not.toThrow();
+    // キャンバスに戻ってからの線は描く
+    expect(pixelOf(s, 270, 100)[3]).toBeGreaterThan(0);
+  });
+
   it('筆圧から求めた太さが 0 の点では、何も描かない', () => {
     const s = stroke({ settings: { water: 0, sizePressure: 1 } });
     const tap: RawSample = {

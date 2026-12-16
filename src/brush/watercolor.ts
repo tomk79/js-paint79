@@ -479,6 +479,10 @@ export class WatercolorStroke {
     const thin = Math.min(1, size / 2);
     const { rx, ry } = this.#tip(p);
     const R = Math.max(rx, ry) + 1;
+    // キャンバスにまったく触れない筆は描かない(計算する領域は、キャンバスの中にだけ作る。
+    // 太さ 0 の点を飛ばすため、最初に描く点がキャンバスの外のことがある)
+    const { width: W, height: H0 } = this.#o;
+    if (p.x + R <= 0 || p.y + R <= 0 || p.x - R >= W || p.y - R >= H0) return;
     const reg = this.#ensure(p.x - R, p.y - R, p.x + R, p.y + R);
     const cos = Math.cos(p.angle);
     const sin = Math.sin(p.angle);
