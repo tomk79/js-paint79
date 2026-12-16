@@ -14,6 +14,8 @@ declare global {
       reads: number;
       /** read() が結果を返すまでの時間(ミリ秒)。ブラウザが許可を求める間を再現する */
       readDelay: number;
+      /** true の場合、write() が終わらない(ブラウザが許可を求めたまま) */
+      writeHangs: boolean;
     };
     __image: (w: number, h: number, color: string) => Promise<Blob>;
   }
@@ -31,7 +33,14 @@ const layerCount = (page: Page) => page.evaluate(() => window.paint79.getLayers(
  */
 async function stubClipboard(page: Page, mode: 'ok' | 'reject' | 'none') {
   await page.addInitScript((mode) => {
-    const state: Window['__clip'] = { mode, written: [], items: [], reads: 0, readDelay: 0 };
+    const state: Window['__clip'] = {
+      mode,
+      written: [],
+      items: [],
+      reads: 0,
+      readDelay: 0,
+      writeHangs: false,
+    };
     window.__clip = state;
     window.__image = (w, h, color) => {
       const c = document.createElement('canvas');
@@ -58,6 +67,7 @@ async function stubClipboard(page: Page, mode: 'ok' | 'reject' | 'none') {
         : {
             async write(items: FakeItem[]) {
               if (state.mode === 'reject') throw new DOMException('denied', 'NotAllowedError');
+              if (state.writeHangs) await new Promise(() => {});
               state.written = [];
               for (const item of items) {
                 const blob = await item.getType('image/png').catch(() => null);
@@ -321,6 +331,17 @@ test.describe('システムのクリップボードに書き込める場合', ()
     await waitLayers(page, 2);
     const b = await page.evaluate(() => window.paint79.getSelectionBounds());
     expect({ width: b!.width, height: b!.height }).toEqual({ width: 6, height: 6 });
+  });
+
+  test('システムのクリップボードへの書き込みが終わらなくても、同じ位置にペーストできる', async ({
+    page,
+  }) => {
+    await page.evaluate(() => (window.__clip.writeHangs = true));
+    await menuItem(page, 'コピー');
+    await page.evaluate(() => window.paint79.clearLayer());
+    await menuItem(page, '同じ位置にペースト');
+    await waitLayers(page, 2);
+    expectColor(await pixel(page, 25, 35), RED, 0);
   });
 
   test('paste イベントが届かない場合も、システムのクリップボードの画像を優先する', async ({

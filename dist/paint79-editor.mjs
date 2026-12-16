@@ -4983,7 +4983,7 @@ var kt = class n {
 		this.#we(r, i?.getAsFile() ?? null);
 	}
 	async #we(e, t, n) {
-		let r = this.#L, i = r ? r.syncedValue ?? await r.synced : !1, a = fe(e, r ? { synced: i } : null), o, s = null;
+		let r = this.#L, i = !r || e ? !1 : r.syncedValue ?? await r.synced, a = fe(e, r ? { synced: i } : null), o, s = null;
 		if (a === "internalInPlace" ? (o = await r.blob, s = {
 			x: r.x,
 			y: r.y

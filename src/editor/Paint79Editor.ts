@@ -265,7 +265,12 @@ export default class Paint79Editor {
   /**
    * paste イベントが届かず、タイマーで貼り付けているキー入力(古い順)。遅れて paste イベントが届いた
    * 場合に、同じキー入力で二重に貼り付けないため、貼り付けを終えてから until(performance.now() の値)
-   * まで覚えておく
+   * まで覚えておく。
+   * 期限を設けるのは、タイマーで貼り付けた後に届く paste イベントが、同じキー入力のものか、新しい
+   * 貼り付け(ブラウザのメニューの「ペースト」等。キー入力を伴わない)かを区別できないため。期限を
+   * なくすと、後の新しい貼り付けを無視してしまう。キー入力の paste イベントは、キーの既定の動作として
+   * すぐに発生し(許可を求める UI は navigator.clipboard.read() のもので、paste イベントを遅らせない)、
+   * 期限を超えて遅れることはない
    */
   #fallbackPastes: { inPlace: boolean; guard: PasteGuard; until: number }[] = [];
 
@@ -1255,9 +1260,10 @@ export default class Paint79Editor {
     guard?: PasteGuard,
   ): Promise<void> {
     const clip = this.#clip;
-    // 書き込みの結果が決着していれば待たない。システムのクリップボードを読む場合に、利用者の操作の中で
-    // read() を呼ぶため(Safari の制約)
-    const synced = !clip ? false : (clip.syncedValue ?? (await clip.synced));
+    // 同じ位置にペーストは、エディタの中の画像だけを使うため、システムへの書き込みの結果を待たない
+    // (ブラウザが許可を求めている間も貼り付けられるように)。それ以外では、書き込みの結果が決着していれば
+    // 待たない。システムのクリップボードを読む場合に、利用者の操作の中で read() を呼ぶため(Safari の制約)
+    const synced = !clip || inPlace ? false : (clip.syncedValue ?? (await clip.synced));
     const plan = pastePlan(inPlace, clip ? { synced } : null);
     let blob: Blob | null;
     let position: { x: number; y: number } | null = null;
