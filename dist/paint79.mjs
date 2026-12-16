@@ -15908,7 +15908,7 @@ var oa = class {
 			redo: () => {
 				t(), this.#E(n, r.after);
 			}
-		}), this.#E(n, r.after);
+		}), this.#E(n, r.after), this.#c && (this.#c.selBefore = this.#d);
 	}
 	#O(e) {
 		let t = this.#d;
@@ -16356,7 +16356,7 @@ var oa = class {
 			height: this.#t.height
 		});
 		if (r && r.width > 0 && r.height > 0) {
-			let i = qn(n, r), a = qn(t.surface, r), o = this.#d.mask === e.selBefore.mask ? e.selBefore : this.#d, s = {
+			let i = qn(n, r), a = qn(t.surface, r), o = e.selBefore, s = {
 				mask: this.#d.mask,
 				floating: null
 			};

@@ -463,4 +463,24 @@ test.describe('移動の操作中の API と浮いた状態(レビューで見�
     expect(await bounds(page)).toEqual({ x: 50, y: 10, width: 4, height: 4 });
     expect(await page.evaluate(() => window.paint79.getActiveLayerId())).toBe(pasted);
   });
+
+  test('ストロークの描画中に選択範囲だけを変えた場合、ストロークのアンドゥでは描き始める前の選択範囲に戻す', async ({
+    page,
+  }) => {
+    await setup(page, { width: 100, height: 80, background: null, tool: 'pen' });
+    await page.evaluate(() => window.paint79.selectRect(0, 40, 60, 40));
+    await drawStroke(
+      page,
+      [
+        [10, 60],
+        [30, 60],
+      ],
+      { keepDown: true },
+    );
+    // 選択範囲の変更は履歴に記録されないため、ストロークの「操作の前」は描き始めた時点の選択範囲
+    await page.evaluate(() => window.paint79.deselect());
+    await sendPointer(page, 'pointerup', [30, 60]);
+    await page.evaluate(() => window.paint79.undo());
+    expect(await bounds(page)).toEqual({ x: 0, y: 40, width: 60, height: 40 });
+  });
 });

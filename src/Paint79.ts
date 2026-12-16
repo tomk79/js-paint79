@@ -164,7 +164,10 @@ interface Stroke {
   rect: ClientRectLike;
   /** ブラシで描く場合のエンジン。ペン・消しゴムでは null */
   engine: BrushEngine | null;
-  /** ストロークを描き始める前の選択範囲(浮いた状態を含む)。アンドゥで戻す */
+  /**
+   * ストロークのアンドゥで戻す選択範囲(浮いた状態を含む)。描き始める前の選択範囲で、描画中に
+   * 履歴に記録される操作があった場合は、その操作の後の選択範囲にする
+   */
   selBefore: SelectionState;
 }
 
@@ -1334,6 +1337,9 @@ export default class Paint79 {
       },
     });
     this.#afterChange(layersChanged, sel.after);
+    // 描画中のストロークは、この操作の後に記録される。ストロークのアンドゥで戻す選択範囲を、
+    // この操作の後のものにする(ストロークのアンドゥで、ほかの操作の選択範囲を戻さないため)
+    if (this.#stroke) this.#stroke.selBefore = this.#sel;
   }
 
   /**
@@ -2013,10 +2019,10 @@ export default class Paint79 {
       // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える
       const before = copyRect(backup, rect);
       const after = copyRect(layer.surface, rect);
-      // ストロークは選択範囲を変えない。描き始めてから選択範囲が変わっていなければ、アンドゥでは
-      // 描き始める前の(浮いた状態を含む)選択範囲に戻す。描画中に paste() 等で選択範囲が変わった場合は、
-      // その後の選択範囲を保つ(ストロークのアンドゥで、ほかの操作の選択範囲を戻さないため)
-      const undoSel = this.#sel.mask === stroke.selBefore.mask ? stroke.selBefore : this.#sel;
+      // アンドゥでは、ストロークという操作の前の選択範囲に戻す(docs/specs/selection.md の「履歴との
+      // 関係」)。描画中の選択範囲だけの変更(deselect() 等)は履歴に記録されないため、描き始める前の
+      // 選択範囲に戻す。描画中に paste() 等の操作が記録された場合は、#commit() がその後の選択範囲にしている
+      const undoSel = stroke.selBefore;
       // 履歴に記録される操作なので、浮いた状態は終わる
       const sel = { mask: this.#sel.mask, floating: null };
       this.#sel = sel;
