@@ -58,6 +58,7 @@ export default class Paint79 {
     selectLasso(points: Point[], options?: SelectOptions): void;
     hasSelection(): boolean;
     getSelectionBounds(): SelectionBounds | null;
+    moveSelectedPixels(dx: number, dy: number): void;
     copy(options?: CopyOptions): Promise<Blob>;
     cut(): Promise<Blob>;
     eraseSelection(): boolean;

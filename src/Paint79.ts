@@ -26,6 +26,7 @@ import { pickedColor, pickedPixel } from './input/eyedropper.js';
 import {
   decidePointerDown,
   decidePointerMove,
+  constrainMove,
   selectionModeFromModifiers,
   shouldSuppressTouchDefault,
   strokeBounds,
@@ -78,6 +79,7 @@ import {
   maskBoundsWithin,
   polygonMask,
   rectMask,
+  translateMask,
   type Mask,
   type Point,
   type SelectionMode,
@@ -85,9 +87,12 @@ import {
 import {
   cropMasked,
   eraseMasked,
+  floatingRect,
+  liftFloating,
   NO_SELECTION,
   maskPath,
   placeFloating,
+  unionWithin,
   type Floating,
   type SelectionState,
 } from './render/selection.js';
@@ -157,6 +162,8 @@ interface Stroke {
   rect: ClientRectLike;
   /** ブラシで描く場合のエンジン。ペン・消しゴムでは null */
   engine: BrushEngine | null;
+  /** ストロークを描き始める前の選択範囲(浮いた状態を含む)。アンドゥで戻す */
+  selBefore: SelectionState;
 }
 
 /** 操作中のスポイト(押してから離すまで) */
@@ -180,7 +187,34 @@ interface SelectOperation {
   points: Point[];
 }
 
-type RegionOperation = SelectOperation;
+/**
+ * 画素の移動(docs/specs/selection.md の「移動」)。ポインター操作と moveSelectedPixels() で共通に使う。
+ * dx, dy は、動かし始めた位置からの現在の移動量
+ */
+interface MoveState {
+  layer: Layer<Surface>;
+  /** 移動を始める前のレイヤーの内容(取り消し・書き出し・履歴に使う) */
+  backup: Surface;
+  /** 移動を始める前の選択範囲(浮いた状態を含む) */
+  selBefore: SelectionState;
+  /** 動かし始めた位置での浮いた状態 */
+  floating: Floating;
+  dx: number;
+  dy: number;
+}
+
+/** 操作中の移動ツール(押してから離すまで) */
+interface MoveOperation {
+  kind: 'move';
+  pointerId: number;
+  pointerType: PointerType;
+  rect: ClientRectLike;
+  /** 押した位置(キャンバス座標) */
+  start: Point;
+  move: MoveState;
+}
+
+type RegionOperation = SelectOperation | MoveOperation;
 
 /** ドキュメントの内容を変更しないツール(読み取り専用モードや、描画できないレイヤーでも使える) */
 function isNonEditingTool(tool: Tool): boolean {
@@ -648,6 +682,9 @@ export default class Paint79 {
     this.#alive();
     this.#layers.require(layerId);
     if (this.#layers.activeId === layerId) return;
+    // 移動の操作中に限り取り消す。浮いた状態は終える(docs/specs/selection.md の「浮いた状態」)
+    if (this.#region?.kind === 'move') this.#cancelRegion();
+    if (this.#sel.floating) this.#sel = { mask: this.#sel.mask, floating: null };
     this.#layers.setActive(layerId);
     this.#emitLayerChange();
   }
@@ -852,6 +889,19 @@ export default class Paint79 {
     this.#alive();
     const mask = this.#sel.mask;
     return mask ? maskBoundsWithin(mask, this.#size()) : null;
+  }
+
+  moveSelectedPixels(dx: number, dy: number): void {
+    this.#alive();
+    const x = validateInteger(dx, 'dx');
+    const y = validateInteger(dy, 'dy');
+    this.#settleDrying();
+    const layer = this.#layers.active;
+    this.#cancelStrokeOn(layer);
+    if (x === 0 && y === 0) return;
+    const state = this.#beginMove(layer, false);
+    this.#moveTo(state, x, y);
+    this.#finishMove(state);
   }
 
   async copy(options?: CopyOptions): Promise<Blob> {
@@ -1185,14 +1235,18 @@ export default class Paint79 {
    */
   #committedLayers(): Layer<Surface>[] {
     const stroke = this.#stroke;
-    return this.#layers.layers.map((l) =>
-      stroke && stroke.layer === l ? { ...l, surface: stroke.backup } : l,
-    );
+    // 移動中の(まだ離していない)操作も同じく、移動を始める前の内容にする(docs/specs/selection.md)
+    const move = this.#region?.kind === 'move' ? this.#region.move : null;
+    return this.#layers.layers.map((l) => {
+      if (stroke && stroke.layer === l) return { ...l, surface: stroke.backup };
+      if (move && move.layer === l) return { ...l, surface: move.backup };
+      return l;
+    });
   }
 
   /** 書き出し用の完成イメージ。描画中でなければ表示用 canvas をそのまま使う */
   #committedComposite(layers: readonly Layer<Surface>[]): HTMLCanvasElement {
-    if (!this.#stroke) return this.#canvas;
+    if (!this.#stroke && this.#region?.kind !== 'move') return this.#canvas;
     const target = createSurface(this.#canvas.width, this.#canvas.height);
     composite(target, layers, this.#opts.background);
     return target;
@@ -1533,6 +1587,7 @@ export default class Paint79 {
     }
     if (tool === 'eyedropper') this.#startPick(e);
     else if (tool === 'marquee' || tool === 'lasso') this.#startSelect(e, tool);
+    else if (tool === 'move') this.#startMove(e, layer);
     else this.#startStroke(e, layer);
   }
 
@@ -1562,8 +1617,96 @@ export default class Paint79 {
     this.#overlay.setPreview(previewPath(op));
   }
 
+  #startMove(e: PointerEvent, layer: Layer<Surface>): void {
+    this.#capturePointer(e.pointerId);
+    const rect = this.#clientRect();
+    this.#region = {
+      kind: 'move',
+      pointerId: e.pointerId,
+      pointerType: e.pointerType as PointerType,
+      rect,
+      start: this.#canvasPoint(e, rect),
+      // 押した時点で Alt を押していれば複製する
+      move: this.#beginMove(layer, e.altKey),
+    };
+  }
+
+  /**
+   * 移動を始める。同じレイヤーの浮いた状態があれば引き継ぎ、なければレイヤーから浮かせる。
+   * duplicate が true なら、元の場所に画素を残す。この時点ではレイヤーの画素を変更しない
+   */
+  #beginMove(layer: Layer<Surface>, duplicate: boolean): MoveState {
+    const sel = this.#sel;
+    const current = sel.floating && sel.floating.layer === layer ? sel.floating : null;
+    let floating: Floating;
+    if (!current) floating = liftFloating(layer, sel.mask, duplicate);
+    // 浮いた状態からの複製では、今の位置の画素を下に残す(キャンバスの外の画素は引き継ぐ)
+    else if (duplicate) floating = { ...current, base: cloneSurface(layer.surface) };
+    else floating = current;
+    return { layer, backup: cloneSurface(layer.surface), selBefore: sel, floating, dx: 0, dy: 0 };
+  }
+
+  /** 浮いた状態の画素と選択範囲の枠を、動かし始めた位置から (dx, dy) の位置に描き直す */
+  #moveTo(state: MoveState, dx: number, dy: number): void {
+    if (dx === state.dx && dy === state.dy) return;
+    const f = state.floating;
+    const rect = unionWithin(
+      floatingRect(f, f.x + state.dx, f.y + state.dy),
+      floatingRect(f, f.x + dx, f.y + dy),
+      this.#size(),
+    );
+    placeFloating(f, f.x + dx, f.y + dy, rect);
+    state.dx = dx;
+    state.dy = dy;
+    const mask = state.selBefore.mask;
+    // selectionchange は離したときに 1 回だけ発生させるため、表示だけを先に動かす
+    this.#overlay.setMask(mask && translateMask(mask, dx, dy));
+    this.#render();
+  }
+
+  /** 移動を確定し、1 つの履歴として記録する。動かしていなければ何も変更しない */
+  #finishMove(state: MoveState): void {
+    const { layer, backup, selBefore, floating: f, dx, dy } = state;
+    if (dx === 0 && dy === 0) {
+      restoreAll(layer.surface, backup);
+      this.#overlay.setMask(this.#sel.mask);
+      this.#render();
+      return;
+    }
+    const rect = unionWithin(floatingRect(f), floatingRect(f, f.x + dx, f.y + dy), this.#size());
+    // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える
+    const before = rect && copyRect(backup, rect);
+    const after = rect && copyRect(layer.surface, rect);
+    const mask = selBefore.mask;
+    this.#commit(
+      () => {
+        if (rect && before) restoreRect(layer.surface, before, rect);
+      },
+      () => {
+        if (rect && after) restoreRect(layer.surface, after, rect);
+      },
+      false,
+      {
+        before: selBefore,
+        after: {
+          mask: mask && translateMask(mask, dx, dy),
+          floating: { ...f, x: f.x + dx, y: f.y + dy },
+        },
+      },
+    );
+  }
+
   /** 操作中の選択・移動を、ポインターの移動に合わせて進める */
   #extendRegion(op: RegionOperation, events: PointerEvent[]): void {
+    if (op.kind === 'move') {
+      // 位置は最後のイベントだけで決まる。Shift は動かしている途中の状態を反映する
+      const ev = events[events.length - 1];
+      if (!ev) return;
+      const p = this.#canvasPoint(ev, op.rect);
+      const { dx, dy } = constrainMove(p.x - op.start.x, p.y - op.start.y, ev.shiftKey);
+      this.#moveTo(op.move, dx, dy);
+      return;
+    }
     for (const ev of events) {
       const p = this.#canvasPoint(ev, op.rect);
       const last = op.points[op.points.length - 1]!;
@@ -1582,6 +1725,10 @@ export default class Paint79 {
   #finishRegion(op: RegionOperation, up: PointerEvent | null): void {
     if (up) this.#extendRegion(op, [up]);
     this.#region = null;
+    if (op.kind === 'move') {
+      this.#finishMove(op.move);
+      return;
+    }
     this.#overlay.setPreview(null);
     const size = this.#size();
     const first = op.points[0]!;
@@ -1596,6 +1743,13 @@ export default class Paint79 {
     const op = this.#region;
     if (!op) return false;
     this.#region = null;
+    if (op.kind === 'move') {
+      // 画素と選択範囲の枠を、動かす前に戻す(履歴にも記録しない)
+      restoreAll(op.move.layer.surface, op.move.backup);
+      this.#overlay.setMask(this.#sel.mask);
+      this.#render();
+      return true;
+    }
     this.#overlay.setPreview(null);
     return true;
   }
@@ -1661,6 +1815,9 @@ export default class Paint79 {
     const r = this.#canvas.getBoundingClientRect();
     // 開始時点の選択範囲の内側だけに描く(docs/specs/selection.md の「描画の制限」)
     const clip = this.#sel.mask ? maskPath(this.#sel.mask) : null;
+    const selBefore = this.#sel;
+    // ストロークの開始で浮いた状態は終わる(選択範囲は変わらないため、イベントは発生しない)
+    if (selBefore.floating) this.#sel = { mask: selBefore.mask, floating: null };
     const stroke: Stroke = {
       pointerId: e.pointerId,
       pointerType: e.pointerType as PointerType,
@@ -1671,6 +1828,7 @@ export default class Paint79 {
       lineWidth: this.#opts.lineWidth,
       rect: { left: r.left, top: r.top, width: r.width, height: r.height },
       engine: null,
+      selBefore,
     };
     stroke.engine = createBrushEngine(this.#opts.tool, {
       layer: layer.surface,
@@ -1843,12 +2001,12 @@ export default class Paint79 {
       // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える
       const before = copyRect(backup, rect);
       const after = copyRect(layer.surface, rect);
-      // ストロークは選択範囲を変えない。アンドゥ・リドゥでは、記録した時点の選択範囲に戻す
+      // アンドゥでは描き始める前の(浮いた状態を含む)選択範囲に、リドゥでは記録した時点の選択範囲に戻す
       const sel = this.#sel;
       this.#history.push({
         undo: () => {
           restoreRect(layer.surface, before, rect);
-          this.#applySel(sel);
+          this.#applySel(stroke.selBefore);
           this.#afterChange(false);
         },
         redo: () => {
