@@ -4428,8 +4428,7 @@ var kt = class n {
 	#I = null;
 	#L = null;
 	#R = null;
-	#z = 0;
-	#B = null;
+	#z = null;
 	constructor(t, n) {
 		let r = Q;
 		if (Q = null, !(t instanceof HTMLElement)) throw TypeError("container には HTMLElement を指定してください");
@@ -4456,10 +4455,10 @@ var kt = class n {
 			},
 			popups: this.#s,
 			signal: this.#v.signal,
-			t: this.#V,
-			zoom: (e) => this.#le(e),
-			selectionAction: (e) => this.#be(e),
-			openImageSize: (e) => this.#me(e),
+			t: this.#B,
+			zoom: (e) => this.#ce(e),
+			selectionAction: (e) => this.#ye(e),
+			openImageSize: (e) => this.#pe(e),
 			hex: Me(),
 			store: this.#f,
 			nested: !!r,
@@ -4467,13 +4466,13 @@ var kt = class n {
 			locale: () => this.#y,
 			colorScheme: () => this.#b,
 			pixelRatio: () => this.#S,
-			createNested: (e, t) => this.#Oe(e, t),
-			setInert: (e) => this.#ke(e),
+			createNested: (e, t) => this.#De(e, t),
+			setInert: (e) => this.#Oe(e),
 			closed: (e) => {
 				e !== null && this.#m.select(e), this.#c.colorButton.focus();
 			}
 		};
-		this.#c = new St(p), this.#l = new at(p), this.#u = new it(p), this.#h = r ? null : new pt(p), this.#m = new _t(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.drawingPopover, this.#c.selectionToolPopover, this.#c.selectionMenu, this.#c.brushPopover.el, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#De(), t.appendChild(this.#e);
+		this.#c = new St(p), this.#l = new at(p), this.#u = new it(p), this.#h = r ? null : new pt(p), this.#m = new _t(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.drawingPopover, this.#c.selectionToolPopover, this.#c.selectionMenu, this.#c.brushPopover.el, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#Ee(), t.appendChild(this.#e);
 		let m = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
 		this.#S = s.pixelRatio === void 0 ? m > 0 ? m : 1 : s.pixelRatio;
 		let h = (e, t) => e > 0 ? Math.max(1, Math.floor(e * this.#S)) : t;
@@ -4487,46 +4486,46 @@ var kt = class n {
 		} catch (e) {
 			throw this.#e.remove(), e;
 		}
-		c && this.#f.load(c).catch(() => {}), s.pointerTypes !== void 0 && (this.#C.pointerTypes = [...s.pointerTypes]), this.#C.palmRejection = s.palmRejection ?? !1, this.#Ee(), this.#H(), this.#fe(), this.#ne(), this.#ae(), this.#i = new ResizeObserver(() => {
-			this.#ne(), this.#ae(), this.#s.reposition();
+		c && this.#f.load(c).catch(() => {}), s.pointerTypes !== void 0 && (this.#C.pointerTypes = [...s.pointerTypes]), this.#C.palmRejection = s.palmRejection ?? !1, this.#Te(), this.#V(), this.#de(), this.#te(), this.#ie(), this.#i = new ResizeObserver(() => {
+			this.#te(), this.#ie(), this.#s.reposition();
 		}), this.#i.observe(this.#t), this.#i.observe(this.#n);
 	}
 	getPaint79() {
-		return this.#Te(), this.#o;
+		return this.#we(), this.#o;
 	}
 	setLocale(e) {
-		this.#Te(), this.#y = i(e), this.#o.setLocale(this.#y), this.#Ee();
+		this.#we(), this.#y = i(e), this.#o.setLocale(this.#y), this.#Te();
 	}
 	getLocale() {
-		return this.#Te(), this.#y;
+		return this.#we(), this.#y;
 	}
 	setColorScheme(e) {
-		this.#Te(), this.#b = S(e, "scheme"), this.#De();
+		this.#we(), this.#b = S(e, "scheme"), this.#Ee();
 	}
 	getColorScheme() {
-		return this.#Te(), this.#b;
+		return this.#we(), this.#b;
 	}
 	setPalettes(e) {
-		return this.#Te(), this.#f.load(et(e));
+		return this.#we(), this.#f.load(et(e));
 	}
 	on(e, t) {
-		this.#Te(), this.#d.on(e, t);
+		this.#we(), this.#d.on(e, t);
 	}
 	off(e, t) {
-		if (this.#Te(), typeof t != "function") throw TypeError("listener には関数を指定してください");
+		if (this.#we(), typeof t != "function") throw TypeError("listener には関数を指定してください");
 		this.#d.off(e, t);
 	}
 	destroy() {
 		if (!this.#x) {
-			this.#x = !0, this.#_.forEach((e) => e()), this.#_.length = 0, this.#v.abort(), this.#d.clear(), this.#h?.destroy(), this.#p && this.#f.destroy(), this.#s.close({ restoreFocus: !1 }), this.#i.disconnect(), this.#R && clearTimeout(this.#R.timer), this.#R = null, this.#B = null, this.#L = null;
+			this.#x = !0, this.#_.forEach((e) => e()), this.#_.length = 0, this.#v.abort(), this.#d.clear(), this.#h?.destroy(), this.#p && this.#f.destroy(), this.#s.close({ restoreFocus: !1 }), this.#i.disconnect(), this.#R && clearTimeout(this.#R.timer), this.#R = null, this.#z && (this.#z.guard.cancelled = !0), this.#z = null, this.#L = null;
 			try {
 				this.#o.destroy();
 			} catch {}
 			this.#e.remove();
 		}
 	}
-	#V = (e, t) => st(this.#y, e, t);
-	#H() {
+	#B = (e, t) => st(this.#y, e, t);
+	#V() {
 		let e = this.#o, t = (t, n) => {
 			e.on(t, n), this.#_.push(() => {
 				try {
@@ -4535,18 +4534,18 @@ var kt = class n {
 			});
 		};
 		t("toolchange", () => {
-			this.#c.renderTool(), this.#m.renderColor(), this.#ye();
-		}), t("brushchange", () => this.#c.renderBrush()), t("historychange", () => this.#he()), t("layerchange", () => {
-			this.#l.render(), this.#ve();
-		}), t("selectionchange", () => this.#ve()), t("readonlychange", () => this.#fe()), t("strokestart", () => this.#A = !0), t("strokeend", () => this.#k = null), t("change", () => {
-			this.#ae(), this.#u.refreshSize();
+			this.#c.renderTool(), this.#m.renderColor(), this.#ve();
+		}), t("brushchange", () => this.#c.renderBrush()), t("historychange", () => this.#me()), t("layerchange", () => {
+			this.#l.render(), this.#_e();
+		}), t("selectionchange", () => this.#_e()), t("readonlychange", () => this.#de()), t("strokestart", () => this.#A = !0), t("strokeend", () => this.#k = null), t("change", () => {
+			this.#ie(), this.#u.refreshSize();
 		});
 		let n = (e, t, n, r = !1) => {
 			e.addEventListener(t, n, r), this.#_.push(() => e.removeEventListener(t, n, r));
 		};
 		n(this.#t, "pointerdown", (e) => {
 			let t = e.composedPath()[0];
-			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault(), e.pointerType === "touch" && this.#Y(e));
+			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault(), e.pointerType === "touch" && this.#J(e));
 		}, !0), n(this.#n, "pointerdown", () => this.#w = this.#o.getTool(), !0), n(this.#n, "pointerdown", (e) => {
 			this.#n.focus({ preventScroll: !0 });
 			let t = e.composedPath()[0] === this.#o.getCanvas();
@@ -4565,14 +4564,14 @@ var kt = class n {
 				id: e.pointerId,
 				type: e.pointerType
 			}, this.#M = null), this.#A = !1;
-		}), n(this.#n, "pointerdown", (e) => this.#K(e), !0), n(this.#n, "pointermove", (e) => this.#q(e), !0);
+		}), n(this.#n, "pointerdown", (e) => this.#G(e), !0), n(this.#n, "pointermove", (e) => this.#K(e), !0);
 		for (let e of [
 			"pointerup",
 			"pointercancel",
 			"lostpointercapture"
-		]) n(this.#n, e, (e) => this.#J(e), !0);
-		n(this.#n, "pointerdown", (e) => this.#X(e), !0), n(this.#n, "pointermove", (e) => this.#Z(e), !0);
-		for (let e of ["pointerup", "pointercancel"]) n(this.#n, e, (e) => this.#Q(e), !0);
+		]) n(this.#n, e, (e) => this.#q(e), !0);
+		n(this.#n, "pointerdown", (e) => this.#Y(e), !0), n(this.#n, "pointermove", (e) => this.#X(e), !0);
+		for (let e of ["pointerup", "pointercancel"]) n(this.#n, e, (e) => this.#Z(e), !0);
 		for (let e of [
 			"pointerup",
 			"pointercancel",
@@ -4582,22 +4581,22 @@ var kt = class n {
 		});
 		n(this.#n, "pointermove", (e) => {
 			this.#k?.id === e.pointerId && e.pointerType === "mouse" && e.buttons === 0 && (this.#k = null);
-		}), n(this.#t, "keydown", (e) => this.#U(e)), n(this.#t, "paste", (e) => this.#Ce(e)), n(this.#t, "keyup", (e) => {
-			e.key === " " && this.#G(!1);
-		}), n(this.#n, "focusout", () => this.#G(!1));
+		}), n(this.#t, "keydown", (e) => this.#H(e)), n(this.#t, "paste", (e) => this.#Se(e)), n(this.#t, "keyup", (e) => {
+			e.key === " " && this.#W(!1);
+		}), n(this.#n, "focusout", () => this.#W(!1));
 		let r = this.#e.ownerDocument.defaultView;
 		if (r) {
-			let e = () => this.#G(!1);
+			let e = () => this.#W(!1);
 			r.addEventListener("blur", e), this.#_.push(() => r.removeEventListener("blur", e));
 		}
-		let i = (e) => this.#te(e);
+		let i = (e) => this.#ee(e);
 		this.#n.addEventListener("wheel", i, { passive: !1 }), this.#_.push(() => this.#n.removeEventListener("wheel", i));
 		for (let e of [
 			"gesturestart",
 			"gesturechange",
 			"gestureend"
 		]) {
-			let t = (e) => this.#ee(e);
+			let t = (e) => this.#$(e);
 			this.#n.addEventListener(e, t), this.#_.push(() => this.#n.removeEventListener(e, t));
 		}
 		n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
@@ -4609,7 +4608,7 @@ var kt = class n {
 		});
 		this.#_.push(a);
 	}
-	#U(e) {
+	#H(e) {
 		let t = e.composedPath()[0], n = {
 			key: e.key,
 			code: e.code,
@@ -4623,12 +4622,12 @@ var kt = class n {
 		if (this.#h?.isOpen) return;
 		let r = this.#u.isOpen;
 		if (!r && t === this.#n && me(n)) {
-			e.preventDefault(), this.#G(!0);
+			e.preventDefault(), this.#W(!0);
 			return;
 		}
 		let i = le(n);
 		if (!r && i && t === this.#n && this.#o.getTool() === "move") {
-			e.preventDefault(), this.#ge() && this.#o.moveSelectedPixels(i.dx, i.dy);
+			e.preventDefault(), this.#he() && this.#o.moveSelectedPixels(i.dx, i.dy);
 			return;
 		}
 		let a = ce(n, Tt());
@@ -4639,10 +4638,10 @@ var kt = class n {
 		if (a !== null && !r) {
 			let t = this.#o, n = t.isReadOnly();
 			if (a === "paste" || a === "pasteInPlace") {
-				this.#Se(a === "pasteInPlace");
+				this.#xe(a === "pasteInPlace");
 				return;
 			}
-			e.preventDefault(), a === "undo" && !n ? t.undo() : a === "redo" && !n ? t.redo() : a === "pen" || a === "eraser" || a === "eyedropper" || a === "marquee" || a === "lasso" || a === "move" ? t.setTool(a) : a === "drawingTool" ? t.setTool(Te(t.getTool())) : a === "zoomIn" || a === "zoomOut" || a === "zoomFit" || a === "zoom100" ? this.#le(a) : a !== "undo" && a !== "redo" && this.#be(a);
+			e.preventDefault(), a === "undo" && !n ? t.undo() : a === "redo" && !n ? t.redo() : a === "pen" || a === "eraser" || a === "eyedropper" || a === "marquee" || a === "lasso" || a === "move" ? t.setTool(a) : a === "drawingTool" ? t.setTool(Te(t.getTool())) : a === "zoomIn" || a === "zoomOut" || a === "zoomFit" || a === "zoom100" ? this.#ce(a) : a !== "undo" && a !== "redo" && this.#ye(a);
 			return;
 		}
 		if (e.key !== "Tab") return;
@@ -4652,17 +4651,17 @@ var kt = class n {
 		let s = this.#e.shadowRoot.activeElement, c = s instanceof HTMLElement ? o.indexOf(s) : -1;
 		o[e.shiftKey ? c <= 0 ? o.length - 1 : c - 1 : c < 0 || c === o.length - 1 ? 0 : c + 1].focus();
 	}
-	#W(e, t) {
+	#U(e, t) {
 		let n = this.#n.getBoundingClientRect();
 		return {
 			x: e - n.left - this.#n.clientLeft,
 			y: t - n.top - this.#n.clientTop
 		};
 	}
-	#G(e) {
+	#W(e) {
 		this.#P = e, e ? this.#n.dataset.hand = "" : delete this.#n.dataset.hand;
 	}
-	#K(e) {
+	#G(e) {
 		if (this.#P && (e.stopPropagation(), e.preventDefault(), !(this.#F && this.#F.id !== e.pointerId) && !(e.pointerType === "touch" && this.#N && !e.isPrimary) && (e.pointerType !== "mouse" || e.button === 0))) {
 			try {
 				this.#n.setPointerCapture(e.pointerId);
@@ -4674,34 +4673,34 @@ var kt = class n {
 			}, this.#n.dataset.panning = "";
 		}
 	}
-	#q(e) {
+	#K(e) {
 		let t = this.#F;
 		if (!t || e.pointerId !== t.id) return;
 		if (e.stopPropagation(), e.pointerType === "mouse" && e.buttons === 0) {
-			this.#J(e);
+			this.#q(e);
 			return;
 		}
 		let n = e.clientX - t.x, r = e.clientY - t.y;
 		if (t.x = e.clientX, t.y = e.clientY, this.#k) return;
 		let i = this.#T;
-		this.#oe({
+		this.#ae({
 			scale: i.scale,
 			x: i.x + n,
 			y: i.y + r
 		});
 	}
-	#J(e) {
+	#q(e) {
 		this.#F?.id === e.pointerId && (e.stopPropagation(), this.#F = null, delete this.#n.dataset.panning);
 	}
-	#Y(e) {
+	#J(e) {
 		e.isPrimary && (this.#j.clear(), this.#M = null, this.#N = !1), this.#j.set(e.pointerId, {
 			x: e.clientX,
 			y: e.clientY
 		});
 	}
-	#X(e) {
+	#Y(e) {
 		if (e.pointerType !== "touch") return;
-		if (this.#Y(e), this.#N) {
+		if (this.#J(e), this.#N) {
 			e.stopPropagation(), e.preventDefault();
 			return;
 		}
@@ -4712,7 +4711,7 @@ var kt = class n {
 			this.#n.setPointerCapture(e);
 		} catch {}
 		this.#F && (this.#F = null, delete this.#n.dataset.panning);
-		let r = this.#$(n);
+		let r = this.#Q(n);
 		this.#M = {
 			ids: n,
 			dist: r.dist,
@@ -4720,7 +4719,7 @@ var kt = class n {
 			view: this.#T
 		}, this.#N = !0;
 	}
-	#Z(e) {
+	#X(e) {
 		if (!this.#j.has(e.pointerId) || (this.#j.set(e.pointerId, {
 			x: e.clientX,
 			y: e.clientY
@@ -4728,26 +4727,26 @@ var kt = class n {
 		e.stopPropagation();
 		let t = this.#M;
 		if (!t || !t.ids.includes(e.pointerId)) return;
-		let { dist: n, mid: r } = this.#$(t.ids), i = t.view, a = g(i.scale * n / Math.max(1, t.dist), this.#se());
+		let { dist: n, mid: r } = this.#Q(t.ids), i = t.view, a = g(i.scale * n / Math.max(1, t.dist), this.#oe());
 		if (i.scale <= 0) return;
 		let o = (t.mid.x - i.x) / i.scale, s = (t.mid.y - i.y) / i.scale;
-		this.#oe({
+		this.#ae({
 			scale: a,
 			x: r.x - o * a,
 			y: r.y - s * a
 		});
 	}
-	#Q(e) {
+	#Z(e) {
 		this.#j.delete(e.pointerId) && (this.#M?.ids.includes(e.pointerId) && (this.#M = null), this.#j.size === 0 && (this.#N = !1));
 	}
-	#$(e) {
+	#Q(e) {
 		let t = this.#j.get(e[0]), n = this.#j.get(e[1]);
 		return {
 			dist: Math.hypot(t.x - n.x, t.y - n.y),
-			mid: this.#W((t.x + n.x) / 2, (t.y + n.y) / 2)
+			mid: this.#U((t.x + n.x) / 2, (t.y + n.y) / 2)
 		};
 	}
-	#ee(e) {
+	#$(e) {
 		if (e.preventDefault(), e.type === "gestureend") {
 			this.#I = null;
 			return;
@@ -4759,53 +4758,53 @@ var kt = class n {
 		});
 		let t = this.#I;
 		if ((this.#j.size > 0 || this.#k) && (t.ignored = !0), t.ignored || e.type === "gesturestart") return;
-		let n = this.#W(e.clientX, e.clientY);
-		this.#ce(t.scale * e.scale / t.base, n.x, n.y);
+		let n = this.#U(e.clientX, e.clientY);
+		this.#se(t.scale * e.scale / t.base, n.x, n.y);
 	}
-	#te(e) {
+	#ee(e) {
 		let t = this.#D;
 		if (!t) return;
-		let n = this.#ie();
+		let n = this.#re();
 		if (e.ctrlKey || e.metaKey || e.altKey) {
 			if (e.preventDefault(), this.#k || this.#I) return;
-			let t = ee(e.deltaY, e.deltaMode, n.height), r = this.#W(e.clientX, e.clientY);
-			this.#ce(this.#T.scale * t, r.x, r.y);
+			let t = ee(e.deltaY, e.deltaMode, n.height), r = this.#U(e.clientX, e.clientY);
+			this.#se(this.#T.scale * t, r.x, r.y);
 			return;
 		}
 		let { dx: r, dy: i } = te(e.deltaX, e.deltaY, e.deltaMode, e.shiftKey, n.height), a = this.#T, o = r !== 0 && f(t.width, a.scale, n.width), s = i !== 0 && f(t.height, a.scale, n.height);
-		(o || s) && (e.preventDefault(), this.#k || this.#oe({
+		(o || s) && (e.preventDefault(), this.#k || this.#ae({
 			scale: a.scale,
 			x: a.x + (o ? r : 0),
 			y: a.y + (s ? i : 0)
 		}));
 	}
-	#ne() {
+	#te() {
 		let e = getComputedStyle(this.#t), t = s(parseFloat(e.width) || 0, parseFloat(e.height) || 0);
 		if (t === this.#a && this.#t.dataset.layout) return;
-		this.#a = t, this.#t.dataset.layout = t, this.#pe({ restoreFocus: !1 });
+		this.#a = t, this.#t.dataset.layout = t, this.#fe({ restoreFocus: !1 });
 		let n = this.#l.el;
 		this.#c.updateRoving(), t === "compact" ? (n.setAttribute("role", "dialog"), n.setAttribute("aria-modal", "true")) : (n.removeAttribute("role"), n.removeAttribute("aria-modal"));
 	}
-	#re() {
+	#ne() {
 		try {
 			return this.#o.getSize();
 		} catch {
 			return null;
 		}
 	}
-	#ie() {
+	#re() {
 		return {
 			width: this.#n.clientWidth,
 			height: this.#n.clientHeight
 		};
 	}
-	#ae() {
-		let e = this.#re();
+	#ie() {
+		let e = this.#ne();
 		if (!e) return;
 		let t = {
 			width: e.width / this.#S,
 			height: e.height / this.#S
-		}, n = this.#ie(), r = this.#D;
+		}, n = this.#re(), r = this.#D;
 		if (r && r.width === t.width && r.height === t.height || (this.#E = !0), this.#E) this.#T = _(n, t);
 		else {
 			let e = this.#T, r = (n.width - this.#O.width) / 2, i = (n.height - this.#O.height) / 2, a = {
@@ -4815,42 +4814,42 @@ var kt = class n {
 			}, o = g(e.scale, _(n, t).scale), s = o === e.scale || e.scale <= 0 ? a : h(a, o, n.width / 2, n.height / 2);
 			this.#T = m(s, n, t);
 		}
-		this.#D = t, this.#O = n, this.#ue();
+		this.#D = t, this.#O = n, this.#le();
 	}
-	#oe(e) {
+	#ae(e) {
 		let t = this.#D;
-		t && (this.#E = !1, this.#T = m(e, this.#ie(), t), this.#ue());
+		t && (this.#E = !1, this.#T = m(e, this.#re(), t), this.#le());
 	}
-	#se() {
+	#oe() {
 		let e = this.#D;
-		return e ? _(this.#ie(), e).scale : 1;
+		return e ? _(this.#re(), e).scale : 1;
 	}
-	#ce(e, t, n) {
-		let r = g(e, this.#se()), i = this.#ie(), a = this.#T;
-		a.scale <= 0 ? this.#oe({
+	#se(e, t, n) {
+		let r = g(e, this.#oe()), i = this.#re(), a = this.#T;
+		a.scale <= 0 ? this.#ae({
 			scale: r,
 			x: 0,
 			y: 0
-		}) : this.#oe(h(a, r, t ?? i.width / 2, n ?? i.height / 2));
+		}) : this.#ae(h(a, r, t ?? i.width / 2, n ?? i.height / 2));
 	}
-	#le(e) {
+	#ce(e) {
 		if (this.#k) return;
 		if (e === "zoomFit") {
-			this.#E = !0, this.#ae();
+			this.#E = !0, this.#ie();
 			return;
 		}
 		if (e === "zoom100") {
-			this.#ce(1);
+			this.#se(1);
 			return;
 		}
 		let t = d(this.#T.scale, e === "zoomIn" ? 1 : -1);
-		t !== null && this.#ce(t);
+		t !== null && this.#se(t);
+	}
+	#le() {
+		let { scale: e, x: t, y: n } = this.#T, r = this.#r.style;
+		r.transform = `translate(${t}px, ${n}px) scale(${e})`, r.setProperty("--zoom", String(Math.max(e, 1e-6))), r.imageRendering = ne(e, typeof devicePixelRatio == "number" ? devicePixelRatio : 1, this.#S) ? "pixelated" : "", this.#ue();
 	}
 	#ue() {
-		let { scale: e, x: t, y: n } = this.#T, r = this.#r.style;
-		r.transform = `translate(${t}px, ${n}px) scale(${e})`, r.setProperty("--zoom", String(Math.max(e, 1e-6))), r.imageRendering = ne(e, typeof devicePixelRatio == "number" ? devicePixelRatio : 1, this.#S) ? "pixelated" : "", this.#de();
-	}
-	#de() {
 		let e = this.#T.scale;
 		this.#c.renderZoom({
 			value: y(e, this.#y),
@@ -4859,10 +4858,10 @@ var kt = class n {
 			canZoomOut: d(e, -1) !== null
 		});
 	}
-	#fe() {
-		this.#c.renderTool(), this.#l.render(), this.#he(), this.#ve(), this.#ye(), this.#o.isReadOnly() && this.#u.isOpen && this.#pe();
+	#de() {
+		this.#c.renderTool(), this.#l.render(), this.#me(), this.#_e(), this.#ve(), this.#o.isReadOnly() && this.#u.isOpen && this.#fe();
 	}
-	#pe(e) {
+	#fe(e) {
 		let t = this.#s.current;
 		if (!t) return;
 		let n = this.#e.shadowRoot, r = t.contains(n.activeElement);
@@ -4870,17 +4869,17 @@ var kt = class n {
 		let i = n.activeElement, a = i instanceof HTMLElement && i.getClientRects().length > 0 && !i.disabled;
 		r && !a && this.#n.focus({ preventScroll: !0 });
 	}
-	#me(e) {
+	#pe(e) {
 		this.#u.isOpen ? this.#s.close() : this.#o.isReadOnly() || this.#u.open(e);
 	}
-	#he() {
+	#me() {
 		this.#c.renderHistory(this.#o.isReadOnly());
 	}
-	#ge() {
+	#he() {
 		let e = this.#o, t = e.getLayer(e.getActiveLayerId());
 		return !e.isReadOnly() && !!t && t.visible && !t.locked;
 	}
-	#_e() {
+	#ge() {
 		let e = this.#o, t = e.getLayer(e.getActiveLayerId()), n = e.hasSelection();
 		return de({
 			hasSelection: n,
@@ -4889,14 +4888,14 @@ var kt = class n {
 			layerDrawable: !!t && t.visible && !t.locked
 		});
 	}
-	#ve() {
-		this.#c.renderSelection(this.#_e());
+	#_e() {
+		this.#c.renderSelection(this.#ge());
 	}
-	#ye() {
+	#ve() {
 		this.#n.dataset.tool = this.#o.getTool();
 	}
-	#be(e) {
-		if (!this.#_e()[e]) return;
+	#ye(e) {
+		if (!this.#ge()[e]) return;
 		let t = this.#o;
 		switch (e) {
 			case "selectAll":
@@ -4914,13 +4913,13 @@ var kt = class n {
 			case "cut":
 			case "copy":
 			case "copyMerged":
-				this.#xe(e);
+				this.#be(e);
 				break;
 			case "paste":
-			case "pasteInPlace": this.#we(e === "pasteInPlace", void 0);
+			case "pasteInPlace": this.#Ce(e === "pasteInPlace", void 0);
 		}
 	}
-	#xe(e) {
+	#be(e) {
 		let t = this.#o, n = t.getSelectionBounds(), r = e === "cut" ? t.cut() : t.copy(e === "copyMerged" ? { merged: !0 } : void 0), i = this.#L, a = {
 			blob: r.catch(() => null),
 			x: n?.x ?? 0,
@@ -4931,66 +4930,76 @@ var kt = class n {
 			!e && this.#L === a && (this.#L = i);
 		}), this.#L = a;
 	}
-	#Se(e) {
-		this.#R && clearTimeout(this.#R.timer), this.#B = null;
+	#xe(e) {
+		this.#R && clearTimeout(this.#R.timer), this.#z = null;
 		let t = setTimeout(() => {
-			this.#R = null, this.#L ? (this.#z = performance.now() + 1e3, this.#_e()[e ? "pasteInPlace" : "paste"] && this.#we(e, null)) : this.#B = {
+			if (this.#R = null, !this.#ge()[e ? "pasteInPlace" : "paste"]) return;
+			let t = {
 				inPlace: e,
-				until: performance.now() + 1e3
+				guard: {
+					cancelled: !1,
+					committed: !1
+				},
+				until: Infinity
 			};
+			this.#z = t, this.#Ce(e, void 0, t.guard).finally(() => {
+				t.until = performance.now() + 1e3;
+			});
 		}, 100);
 		this.#R = {
 			inPlace: e,
 			timer: t
 		};
 	}
-	#Ce(e) {
+	#Se(e) {
 		if ($(e.composedPath()[0]) || this.#u.isOpen || this.#h?.isOpen) return;
-		let t = this.#B && performance.now() < this.#B.until ? this.#B : null;
-		this.#B = null;
-		let n = this.#R;
-		n && clearTimeout(n.timer), this.#R = null;
-		let r = n ?? t;
-		if (!r && performance.now() < this.#z) {
-			this.#z = 0, e.preventDefault();
-			return;
+		let t = this.#R;
+		t && clearTimeout(t.timer), this.#R = null;
+		let n = this.#z;
+		this.#z = null;
+		let r = t?.inPlace ?? !1;
+		if (!t && n && performance.now() < n.until) {
+			if (n.guard.committed) {
+				e.preventDefault();
+				return;
+			}
+			n.guard.cancelled = !0, r = n.inPlace;
 		}
-		let i = r?.inPlace ?? !1;
-		if (!this.#_e()[i ? "pasteInPlace" : "paste"]) return;
+		if (!this.#ge()[r ? "pasteInPlace" : "paste"]) return;
 		e.preventDefault();
-		let a = Array.from(e.clipboardData?.items ?? []).find((e) => e.kind === "file" && e.type.startsWith("image/"));
-		this.#we(i, a?.getAsFile() ?? null);
+		let i = Array.from(e.clipboardData?.items ?? []).find((e) => e.kind === "file" && e.type.startsWith("image/"));
+		this.#Ce(r, i?.getAsFile() ?? null);
 	}
-	async #we(e, t) {
-		let n = this.#L, r = n ? n.syncedValue ?? await n.synced : !1, i = fe(e, n ? { synced: r } : null), a, o = null;
-		if (i === "internalInPlace" ? (a = await n.blob, o = {
-			x: n.x,
-			y: n.y
-		}) : i === "internal" ? a = await n.blob : (a = t === void 0 ? await Et() : t, !a && n && (a = await n.blob)), !a || this.#x) return;
-		let s;
+	async #Ce(e, t, n) {
+		let r = this.#L, i = r ? r.syncedValue ?? await r.synced : !1, a = fe(e, r ? { synced: i } : null), o, s = null;
+		if (a === "internalInPlace" ? (o = await r.blob, s = {
+			x: r.x,
+			y: r.y
+		}) : a === "internal" ? o = await r.blob : (o = t === void 0 ? await Et() : t, !o && r && (o = await r.blob)), !o || this.#x) return;
+		let c;
 		try {
-			s = await createImageBitmap(a);
+			c = await createImageBitmap(o);
 		} catch {
 			return;
 		}
 		try {
-			if (this.#x || this.#o.isReadOnly()) return;
-			o ??= pe(this.#T, this.#O, this.#S, s), await this.#o.paste(s, o);
+			if (this.#x || this.#o.isReadOnly() || n?.cancelled) return;
+			n && (n.committed = !0), s ??= pe(this.#T, this.#O, this.#S, c), await this.#o.paste(c, s);
 		} catch {} finally {
-			s.close();
+			c.close();
 		}
 	}
-	#Te() {
+	#we() {
 		if (this.#x) throw Error("この Paint79Editor インスタンスは destroy() 済みです");
 	}
-	#Ee() {
+	#Te() {
 		let e = this.#y;
-		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", st(e, "drawingArea")), this.#c.applyLocale(), this.#de(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
+		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", st(e, "drawingArea")), this.#c.applyLocale(), this.#ue(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
 	}
-	#De() {
+	#Ee() {
 		this.#t.dataset.scheme = this.#b, this.#h?.applyColorScheme();
 	}
-	#Oe(e, t) {
+	#De(e, t) {
 		Q = { store: this.#f };
 		try {
 			return new n(e, {
@@ -5005,7 +5014,7 @@ var kt = class n {
 			Q = null;
 		}
 	}
-	#ke(e) {
+	#Oe(e) {
 		this.#s.close({ restoreFocus: !1 }), this.#g.inert = e;
 	}
 };

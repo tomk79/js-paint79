@@ -88,6 +88,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** タイマーで貼り付ける処理と、遅れて届いた paste イベントとの調停 */
+interface PasteGuard {
+  /** paste イベントが届いたため、貼り付けない */
+  cancelled: boolean;
+  /** 貼り付けた(paste() を呼んだ) */
+  committed: boolean;
+}
+
 /** macOS(および iOS / iPadOS)では、ショートカットの Mod を Cmd とする */
 function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
@@ -255,15 +263,10 @@ export default class Paint79Editor {
    */
   #pendingPaste: { inPlace: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
   /**
-   * タイマーで貼り付けた後、遅れて届いた paste イベントを無視する期限(performance.now() の値)。
-   * 同じキー入力で二重に貼り付けないため
+   * paste イベントが届かず、タイマーで貼り付けているキー入力。遅れて paste イベントが届いた場合に、
+   * 同じキー入力で二重に貼り付けないため、貼り付けを終えてから until(performance.now() の値)まで覚えておく
    */
-  #ignorePasteUntil = 0;
-  /**
-   * タイマーの時点で貼り付けるもの(エディタの中の画像)がなかったキー入力。paste イベントが遅れて
-   * 届いた場合(ブラウザが読み取りの許可を求める場合等)に、その画像を貼り付けるため、期限まで覚えておく
-   */
-  #latePaste: { inPlace: boolean; until: number } | null = null;
+  #fallbackPaste: { inPlace: boolean; guard: PasteGuard; until: number } | null = null;
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
     const nested = pendingNested;
@@ -463,7 +466,8 @@ export default class Paint79Editor {
     this.#resizeObserver.disconnect();
     if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
     this.#pendingPaste = null;
-    this.#latePaste = null;
+    if (this.#fallbackPaste) this.#fallbackPaste.guard.cancelled = true;
+    this.#fallbackPaste = null;
     this.#clip = null;
     try {
       this.#paint79.destroy();
@@ -1182,19 +1186,17 @@ export default class Paint79Editor {
   /** Mod + V / Mod + Shift + V を受けた。paste イベントが届かなければ、タイマーで貼り付ける */
   #expectPaste(inPlace: boolean): void {
     if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
-    this.#latePaste = null;
+    this.#fallbackPaste = null;
     const timer = setTimeout(() => {
       this.#pendingPaste = null;
-      // タイマーでは、エディタの中の画像だけを貼り付ける。なければ何も貼り付けないため、
-      // 遅れて届いた paste イベントを無視せず、その画像を貼り付ける
-      if (!this.#clip) {
-        this.#latePaste = { inPlace, until: performance.now() + 1000 };
-        return;
-      }
-      this.#ignorePasteUntil = performance.now() + 1000;
-      if (this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) {
-        void this.#paste(inPlace, null);
-      }
+      if (!this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) return;
+      // メニューと同じく、必要ならシステムのクリップボードを read() で読み取り、貼り付ける画像の
+      // 優先順位を保つ
+      const fallback = { inPlace, guard: { cancelled: false, committed: false }, until: Infinity };
+      this.#fallbackPaste = fallback;
+      void this.#paste(inPlace, undefined, fallback.guard).finally(() => {
+        fallback.until = performance.now() + 1000;
+      });
     }, 100);
     this.#pendingPaste = { inPlace, timer };
   }
@@ -1205,20 +1207,23 @@ export default class Paint79Editor {
     // 無関係であり、待ち合わせの状態にも触れない
     if (isTextField(e.composedPath()[0])) return;
     if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
-    const late =
-      this.#latePaste && performance.now() < this.#latePaste.until ? this.#latePaste : null;
-    this.#latePaste = null;
-    const waiting = this.#pendingPaste;
-    if (waiting) clearTimeout(waiting.timer);
+    const pending = this.#pendingPaste;
+    if (pending) clearTimeout(pending.timer);
     this.#pendingPaste = null;
-    const pending = waiting ?? late;
-    // 同じキー入力をタイマーで貼り付けた後に、遅れて届いた paste イベント
-    if (!pending && performance.now() < this.#ignorePasteUntil) {
-      this.#ignorePasteUntil = 0;
-      e.preventDefault();
-      return;
+    const fallback = this.#fallbackPaste;
+    this.#fallbackPaste = null;
+    let inPlace = pending?.inPlace ?? false;
+    if (!pending && fallback && performance.now() < fallback.until) {
+      // タイマーで扱っているキー入力の paste イベントが、遅れて届いた。タイマーで貼り付けていれば
+      // 二重に貼り付けない。まだなら、タイマーの貼り付けをやめ、この paste イベントの画像(システムの
+      // クリップボード)を使う。タイマーで貼り付けるものがなかった場合も、この画像を使う
+      if (fallback.guard.committed) {
+        e.preventDefault();
+        return;
+      }
+      fallback.guard.cancelled = true;
+      inPlace = fallback.inPlace;
     }
-    const inPlace = pending?.inPlace ?? false;
     if (!this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) return;
     e.preventDefault();
     const items = Array.from(e.clipboardData?.items ?? []);
@@ -1228,9 +1233,14 @@ export default class Paint79Editor {
 
   /**
    * 貼り付ける(docs/specs/editor.md の「クリップボード」)。system は paste イベントで受け取った
-   * システムのクリップボードの画像(なければ null)。undefined の場合は、必要になったときに読み取る
+   * システムのクリップボードの画像(なければ null)。undefined の場合は、必要になったときに読み取る。
+   * guard を渡した場合は、貼り付ける直前に cancelled を確かめ、貼り付けたら committed にする
    */
-  async #paste(inPlace: boolean, system: Blob | null | undefined): Promise<void> {
+  async #paste(
+    inPlace: boolean,
+    system: Blob | null | undefined,
+    guard?: PasteGuard,
+  ): Promise<void> {
     const clip = this.#clip;
     // 書き込みの結果が決着していれば待たない。システムのクリップボードを読む場合に、利用者の操作の中で
     // read() を呼ぶため(Safari の制約)
@@ -1256,6 +1266,8 @@ export default class Paint79Editor {
     }
     try {
       if (this.#destroyed || this.#paint79.isReadOnly()) return;
+      if (guard?.cancelled) return;
+      if (guard) guard.committed = true;
       position ??= pastePosition(this.#view, this.#areaSize, this.#pixelRatio, bitmap);
       await this.#paint79.paste(bitmap, position);
     } catch {

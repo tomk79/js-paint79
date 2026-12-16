@@ -12,6 +12,8 @@ declare global {
       written: { types: string[]; blob: Blob | null }[];
       items: { type: string; blob: Blob }[];
       reads: number;
+      /** read() が結果を返すまでの時間(ミリ秒)。ブラウザが許可を求める間を再現する */
+      readDelay: number;
     };
     __image: (w: number, h: number, color: string) => Promise<Blob>;
   }
@@ -29,7 +31,7 @@ const layerCount = (page: Page) => page.evaluate(() => window.paint79.getLayers(
  */
 async function stubClipboard(page: Page, mode: 'ok' | 'reject' | 'none') {
   await page.addInitScript((mode) => {
-    const state: Window['__clip'] = { mode, written: [], items: [], reads: 0 };
+    const state: Window['__clip'] = { mode, written: [], items: [], reads: 0, readDelay: 0 };
     window.__clip = state;
     window.__image = (w, h, color) => {
       const c = document.createElement('canvas');
@@ -67,6 +69,7 @@ async function stubClipboard(page: Page, mode: 'ok' | 'reject' | 'none') {
             },
             async read() {
               state.reads++;
+              if (state.readDelay) await new Promise((r) => setTimeout(r, state.readDelay));
               return state.items.map((i) => new FakeItem({ [i.type]: i.blob }));
             },
           };
@@ -318,6 +321,43 @@ test.describe('システムのクリップボードに書き込める場合', ()
     await waitLayers(page, 2);
     const b = await page.evaluate(() => window.paint79.getSelectionBounds());
     expect({ width: b!.width, height: b!.height }).toEqual({ width: 6, height: 6 });
+  });
+
+  test('paste イベントが届かない場合も、システムのクリップボードの画像を優先する', async ({
+    page,
+  }) => {
+    // エディタの中の画像をシステムに書き込んだ後、ほかのアプリケーションが画像をコピーした
+    await menuItem(page, 'コピー');
+    await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
+    await page.evaluate(async () => {
+      window.__clip.items = [{ type: 'image/png', blob: await window.__image(6, 6, '#0000ff') }];
+    });
+    await focusArea(page);
+    await pressPasteWithoutEvent(page);
+    await waitLayers(page, 2);
+    const b = await page.evaluate(() => window.paint79.getSelectionBounds());
+    expect({ width: b!.width, height: b!.height }).toEqual({ width: 6, height: 6 });
+  });
+
+  test('システムのクリップボードを読み取る間に paste イベントが届いた場合は、その画像を 1 回だけ貼り付ける', async ({
+    page,
+  }) => {
+    await menuItem(page, 'コピー');
+    await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
+    await page.evaluate(async () => {
+      window.__clip.items = [{ type: 'image/png', blob: await window.__image(6, 6, '#0000ff') }];
+      window.__clip.readDelay = 500;
+    });
+    await focusArea(page);
+    await pressPasteWithoutEvent(page);
+    await expect.poll(() => page.evaluate(() => window.__clip.reads)).toBe(1);
+    await dispatchImagePaste(page, 4, 4, '#00ff00');
+    await waitLayers(page, 2);
+    // 読み取りが終わっても、2 回目を貼り付けない
+    await page.waitForTimeout(800);
+    expect(await layerCount(page)).toBe(2);
+    const b = await page.evaluate(() => window.paint79.getSelectionBounds());
+    expect({ width: b!.width, height: b!.height }).toEqual({ width: 4, height: 4 });
   });
 
   test('タイマーで貼り付けた後に遅れて届いた paste イベントでは、2 回目を貼り付けない', async ({
