@@ -605,7 +605,17 @@ export class Toolbar {
 
   /** 選択範囲のメニューの項目の有効・無効を反映する */
   renderSelection(state: Record<SelectionMenuItem, boolean>): void {
+    const root = this.el.getRootNode() as Document | ShadowRoot;
     for (const items of [this.#selectionMenuItems, this.#moreSelectionItems]) {
+      // フォーカスのある項目を無効にすると、フォーカスがエディタの外に出て、Esc 等が効かなくなる
+      // (renderZoom() と同じ)。有効になる項目を先に有効にし、そこへフォーカスを移してから、無効にする
+      for (const [item, el] of items) if (state[item]) el.disabled = false;
+      const active = [...items].find(([item, el]) => !state[item] && el === root.activeElement);
+      if (active) {
+        const next = [...items].find(([item]) => state[item]);
+        // 有効な項目がなければ、メニュー(tabindex="-1")に移す
+        (next?.[1] ?? active[1].parentElement)?.focus();
+      }
       for (const [item, el] of items) el.disabled = !state[item];
     }
   }

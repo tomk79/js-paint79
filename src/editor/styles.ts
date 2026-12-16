@@ -475,6 +475,9 @@ select {
 .menu {
   min-width: 160px;
   padding: 4px;
+  /* 項目が多く、エディタの下端まで(PopupController が max-height を設定する)に収まらない場合に、
+     スクロールして最後の項目まで操作できるようにする */
+  overflow-y: auto;
 }
 
 .menu .btn {
@@ -486,6 +489,11 @@ select {
 .selection-menu {
   display: flex;
   flex-direction: column;
+}
+
+/* 高さが足りない場合も、項目を縮めずにスクロールする */
+.selection-menu > .btn {
+  flex-shrink: 0;
 }
 
 .zoom-heading {

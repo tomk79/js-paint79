@@ -382,6 +382,30 @@ test.describe('コンパクトレイアウト', () => {
     expect(await hasSelection(page)).toBe(true);
     await expect(toolbar(page).getByRole('button', { name: '選択範囲' })).toBeHidden();
   });
+
+  test('「その他」メニューがエディタの高さに収まらない場合も、最後の項目まで操作できる', async ({
+    page,
+  }) => {
+    await page.evaluate(() => window.paint79.selectRect(10, 10, 20, 20));
+    await toolbar(page).getByRole('button', { name: 'その他' }).click();
+    const more = page.getByRole('menu', { name: 'その他' });
+    // 利用者の操作(ホイール)でメニューをスクロールし、最後の項目(消去)を押す。locator.click() は、
+    // overflow: hidden の祖先の要素もスクリプトでスクロールして押してしまうため、座標で押す
+    const box = (await more.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 1000);
+    const last = more.getByRole('menuitem', { name: '消去' });
+    await expect
+      .poll(async () => {
+        const r = (await last.boundingBox())!;
+        return r.y + r.height <= COMPACT.height;
+      })
+      .toBe(true);
+    const r = (await last.boundingBox())!;
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await expect(more).toBeHidden();
+    expect(await page.evaluate(() => window.paint79.canUndo())).toBe(true);
+  });
 });
 
 test.describe('選択範囲の枠の表示', () => {
@@ -456,5 +480,21 @@ test.describe('選択範囲の枠の表示', () => {
     await page.keyboard.press('ControlOrMeta+-');
     expect(await scale(page)).toBeLessThan(0.6);
     await expectHairline(page);
+  });
+});
+
+test.describe('メニューを開いている間の選択範囲の変更', () => {
+  test('フォーカスのある項目が無効になっても、フォーカスはメニューに残り、Esc で閉じられる', async ({
+    page,
+  }) => {
+    await setupEditor(page, { width: 200, height: 150 });
+    await page.evaluate(() => window.paint79.selectRect(10, 10, 20, 20));
+    await openMenu(page);
+    await item(page, '選択を解除').focus();
+    await page.keyboard.press('ControlOrMeta+d');
+    expect(await hasSelection(page)).toBe(false);
+    await expect(item(page, '選択を解除')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
   });
 });
