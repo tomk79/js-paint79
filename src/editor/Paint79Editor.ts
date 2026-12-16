@@ -1187,6 +1187,11 @@ export default class Paint79Editor {
   }
 
   #onPaste(e: ClipboardEvent): void {
+    // テキストの入力欄への貼り付けと、モーダルなダイアログを開いている間は扱わない。
+    // ショートカットはこれらの中では受け付けないため、この paste イベントは待っているキー入力とは
+    // 無関係であり、待ち合わせの状態にも触れない
+    if (isTextField(e.composedPath()[0])) return;
+    if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
     const pending = this.#pendingPaste;
     if (pending) clearTimeout(pending.timer);
     this.#pendingPaste = null;
@@ -1196,9 +1201,6 @@ export default class Paint79Editor {
       e.preventDefault();
       return;
     }
-    // テキストの入力欄への貼り付けと、モーダルなダイアログを開いている間は扱わない
-    if (isTextField(e.composedPath()[0])) return;
-    if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
     const inPlace = pending?.inPlace ?? false;
     if (!this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) return;
     e.preventDefault();

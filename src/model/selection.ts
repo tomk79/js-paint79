@@ -116,6 +116,9 @@ export function fullMask(canvas: CanvasSize): Mask {
   return rectMask({ x: 0, y: 0 }, { x: canvas.width, y: canvas.height }, canvas)!;
 }
 
+/** 辺の上の判定で許す誤差(ピクセル)。画素の大きさに比べて十分に小さい */
+const EDGE_EPSILON = 1e-9;
+
 /**
  * 点の列を閉じた多角形(投げ縄)の選択範囲。内外は非ゼロ回転数規則で決め、
  * 中心が内側または辺の上にある画素を選択する。点が 3 つ未満の場合は内側を持たないため null
@@ -132,10 +135,11 @@ export function polygonMask(points: readonly Point[], canvas: CanvasSize): Mask 
   const y1 = Math.min(canvas.height, Math.floor(maxY - 0.5) + 1);
   if (y1 <= y0) return null;
   const grid = new Uint8Array(canvas.width * canvas.height);
-  // 画素の中心 cx が [a, b](両端を含む)にある画素を選択する
+  // 画素の中心 cx が [a, b](両端を含む)にある画素を選択する。交点の計算の丸め誤差で、辺の上の
+  // 中心がわずかに外側と判定されないよう、EDGE_EPSILON だけ広げて比べる
   const fill = (row: number, a: number, b: number) => {
-    const from = Math.max(0, Math.ceil(a - 0.5));
-    const to = Math.min(canvas.width - 1, Math.floor(b - 0.5));
+    const from = Math.max(0, Math.ceil(a - 0.5 - EDGE_EPSILON));
+    const to = Math.min(canvas.width - 1, Math.floor(b - 0.5 + EDGE_EPSILON));
     if (to >= from) grid.fill(1, row * canvas.width + from, row * canvas.width + to + 1);
   };
   const n = points.length;
@@ -162,8 +166,9 @@ export function polygonMask(points: readonly Point[], canvas: CanvasSize): Mask 
         }
         continue;
       }
-      const t = (cy - p.y) / (q.y - p.y);
-      crossings.push({ x: p.x + t * (q.x - p.x), dir: up ? 1 : -1 });
+      // 割合を先に求めると誤差が増えるため、掛けてから割る(整数の頂点なら、辺の上の中心で正確になる)
+      const x = p.x + ((cy - p.y) * (q.x - p.x)) / (q.y - p.y);
+      crossings.push({ x, dir: up ? 1 : -1 });
     }
     crossings.sort((a, b) => a.x - b.x);
     let winding = 0;

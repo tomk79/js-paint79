@@ -4941,12 +4941,12 @@ var kt = class n {
 		};
 	}
 	#Se(e) {
+		if ($(e.composedPath()[0]) || this.#u.isOpen || this.#h?.isOpen) return;
 		let t = this.#R;
 		if (t && clearTimeout(t.timer), this.#R = null, !t && performance.now() < this.#z) {
 			this.#z = 0, e.preventDefault();
 			return;
 		}
-		if ($(e.composedPath()[0]) || this.#u.isOpen || this.#h?.isOpen) return;
 		let n = t?.inPlace ?? !1;
 		if (!this.#ge()[n ? "pasteInPlace" : "paste"]) return;
 		e.preventDefault();

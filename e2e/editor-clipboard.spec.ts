@@ -246,6 +246,42 @@ test.describe('システムのクリップボードに書き込める場合', ()
     await page.waitForTimeout(100);
     expect(await layerCount(page)).toBe(1);
   });
+
+  test('paste イベントが届かずに貼り付けた直後でも、入力欄への貼り付けは妨げない', async ({
+    page,
+  }) => {
+    await menuItem(page, 'コピー');
+    await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
+    await focusArea(page);
+    // paste イベントを伴わない Mod + V(タイマーで貼り付ける経路)
+    await page.evaluate(() => {
+      const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+      const target = window.paint79.getCanvas().closest('[aria-label="描画エリア"]')!;
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'v',
+          code: 'KeyV',
+          ctrlKey: !mac,
+          metaKey: mac,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+    });
+    await waitLayers(page, 2);
+    // 続けて、レイヤー名の入力欄に貼り付ける
+    const panel = page.getByRole('region', { name: 'レイヤー' });
+    await panel.getByRole('button', { name: '名前を変更', exact: true }).click();
+    const input = panel.getByRole('textbox', { name: 'レイヤー名' });
+    await expect(input).toBeFocused();
+    const prevented = await input.evaluate((el) => {
+      const e = new Event('paste', { bubbles: true, cancelable: true, composed: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+  });
 });
 
 test.describe('システムのクリップボードに書き込めない場合', () => {

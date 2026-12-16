@@ -160,6 +160,38 @@ describe('polygonMask', () => {
     expect(draw(m).slice(2, 5)).toEqual(['..###.....', '..##......', '..#.......']);
   });
 
+  test('斜めの辺の上にある中心は、交点の計算の丸め誤差によらず選択する', () => {
+    // (0,0)-(11,11) の辺は、すべての画素 (k, k) の中心を通る。
+    // 割合 t を先に求めると、k = 7 の交点が 7.499999999999999 になる
+    const size = { width: 12, height: 12 };
+    const m = polygonMask(
+      [
+        { x: 0, y: 0 },
+        { x: 11, y: 11 },
+        { x: 0, y: 11 },
+      ],
+      size,
+    );
+    for (let k = 0; k < 11; k++) expect(isSelected(m!, k, k), `(${k}, ${k})`).toBe(true);
+    expect(isSelected(m!, 8, 7)).toBe(false);
+  });
+
+  test('辺の上にある中心の判定は、辺の向きによらない', () => {
+    // 同じ三角形を逆回りにした場合も、斜めの辺の上の画素を選択する
+    const size = { width: 30, height: 30 };
+    const forward = [
+      { x: 0, y: 0 },
+      { x: 29, y: 29 },
+      { x: 0, y: 29 },
+    ];
+    const a = polygonMask(forward, size);
+    const b = polygonMask([...forward].reverse(), size);
+    for (let k = 0; k < 29; k++) {
+      expect(isSelected(a!, k, k), `forward (${k}, ${k})`).toBe(true);
+      expect(isSelected(b!, k, k), `reverse (${k}, ${k})`).toBe(true);
+    }
+  });
+
   test('キャンバスの外の部分は含めない', () => {
     const m = polygonMask(
       [
