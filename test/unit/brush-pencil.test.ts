@@ -79,6 +79,15 @@ describe('PencilCoverage', () => {
     for (const a of alphasIn(c, 50, 50, 4)) expect(a).toBe(0);
   });
 
+  it('1 ピクセルより細いブラシ先は、太さに応じて薄く塗る(半径の下限で太く描かない)', () => {
+    const total = (size: number) => {
+      const c = new PencilCoverage(100, 100, 0);
+      for (let x = 20; x <= 80; x += 0.5) c.dab({ x, y: 50.5, p: 1, tilt: 0, angle: 0 }, size, 1);
+      return alphasIn(c, 50, 50, 3).reduce((a, b) => a + b, 0);
+    };
+    expect(total(0.1)).toBeLessThan(total(1) * 0.2);
+  });
+
   it('太さ 1 の線も、ピクセルの境目に沿って描いた場合に消えず、隣り合う 2 行に分けて塗る', () => {
     const line = (y: number) => {
       const c = new PencilCoverage(100, 100, 0);

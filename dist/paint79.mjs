@@ -14070,9 +14070,12 @@ var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 	#s;
 	#c = [];
 	#l = new Kn();
-	#u = 0;
+	#u;
+	#d = 0;
 	constructor(e) {
-		this.#e = e.layer, this.#t = e.backup, this.#i = e.color, this.#o = e.lineWidth, this.#a = e.settings, this.#n = Ln(e.layer.width, e.layer.height), this.#r = Ln(e.layer.width, e.layer.height), this.#s = new Pn({
+		this.#e = e.layer, this.#t = e.backup, this.#i = e.color, this.#o = e.lineWidth, this.#a = e.settings, this.#n = Ln(e.layer.width, e.layer.height);
+		let t = [e.settings.taperStart, e.settings.taperEnd].filter((e) => e > 0);
+		this.#u = Math.max(Yn * 2, Math.min(Xn, ...t.map((e) => e / 2))), this.#r = Ln(e.layer.width, e.layer.height), this.#s = new Pn({
 			smoothing: e.settings.smoothing,
 			tilt: 0
 		});
@@ -14081,28 +14084,28 @@ var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 		let t = new Kn(), n = !1;
 		for (let r of e) {
 			let e = this.#s.push(r), i = En(this.#a.opacity, this.#a.opacityPressure, e.p);
-			i > this.#u && (this.#u = i, n = !0);
-			let a = Tn(this.#o, e.p, this.#a.sizePressure, Jn), o = this.#d(e.x, e.y, a);
-			o > 0 && this.#f(this.#c.length - o, t);
+			i > this.#d && (this.#d = i, n = !0);
+			let a = Tn(this.#o, e.p, this.#a.sizePressure, Jn), o = this.#f(e.x, e.y, a);
+			o > 0 && this.#p(this.#c.length - o, t);
 		}
-		this.#h(n ? this.#l : t);
+		this.#g(n ? this.#l : t);
 	}
 	end(e) {
 		if (e) {
-			let t = this.#s.finish(e), n = this.#c[this.#c.length - 1];
-			this.#d(t.x, t.y, n ? n.w : this.#o);
+			let t = this.#s.finish(e);
+			this.#f(t.x, t.y, Tn(this.#o, t.p, this.#a.sizePressure, Jn));
 		}
 		let t = In(this.#n);
 		t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.clearRect(0, 0, this.#n.width, this.#n.height), t.restore();
 		let n = kn(this.#c, this.#a.taperStart, this.#a.taperEnd, !0);
-		this.#m((e) => {
-			for (let t = 0; t < this.#c.length; t++) this.#p(e, n, t);
-		}), this.#h(this.#l);
+		this.#h((e) => {
+			for (let t = 0; t < this.#c.length; t++) this.#m(e, n, t);
+		}), this.#g(this.#l);
 	}
 	dirtyRect() {
 		return this.#l.rect(this.#e.width, this.#e.height);
 	}
-	#d(e, t, n) {
+	#f(e, t, n) {
 		let r = this.#c[this.#c.length - 1];
 		if (this.#l.include(e, t, n / 2), !r) return this.#c.push({
 			x: e,
@@ -14112,7 +14115,7 @@ var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 		}), 1;
 		let i = Math.hypot(e - r.x, t - r.y);
 		if (i < Yn) return 0;
-		let a = Math.ceil(i / Xn);
+		let a = Math.ceil(i / this.#u);
 		for (let o = 1; o <= a; o++) {
 			let s = o / a;
 			this.#c.push({
@@ -14124,14 +14127,14 @@ var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 		}
 		return a;
 	}
-	#f(e, t) {
+	#p(e, t) {
 		let n = Math.max(0, e - 1), r = this.#c.slice(n), i = r.map((e) => e.w / 2 * On(e.d, this.#a.taperStart));
-		this.#m((t) => {
-			for (let r = e - n; r < i.length; r++) this.#p(t, i, r, n);
+		this.#h((t) => {
+			for (let r = e - n; r < i.length; r++) this.#m(t, i, r, n);
 		});
 		for (let e of r) t.include(e.x, e.y, e.w / 2);
 	}
-	#p(e, t, n, r = 0) {
+	#m(e, t, n, r = 0) {
 		let i = this.#c[n + r], a = t[n];
 		if (a > 0 && (e.moveTo(i.x + a, i.y), e.arc(i.x, i.y, a, 0, Math.PI * 2)), n === 0) return;
 		let o = this.#c[n - 1 + r], s = An(o.x, o.y, t[n - 1], i.x, i.y, a);
@@ -14141,15 +14144,15 @@ var Jn = 1.4, Yn = .25, Xn = 2, Zn = class {
 			e.closePath();
 		}
 	}
-	#m(e) {
+	#h(e) {
 		let t = In(this.#n);
 		t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.globalAlpha = 1, t.globalCompositeOperation = "source-over", t.fillStyle = "#000000", t.beginPath(), e(t), t.fill("nonzero"), t.restore();
 	}
-	#h(e) {
+	#g(e) {
 		let t = e.rect(this.#e.width, this.#e.height);
 		if (!t) return;
 		let { x: n, y: r, width: i, height: a } = t, o = In(this.#r);
-		o.save(), o.setTransform(1, 0, 0, 1, 0, 0), o.globalAlpha = 1, o.beginPath(), o.rect(n, r, i, a), o.clip(), o.globalCompositeOperation = "copy", o.drawImage(this.#n, n, r, i, a, n, r, i, a), o.globalCompositeOperation = "source-in", o.fillStyle = this.#i, o.fillRect(n, r, i, a), o.restore(), qn(this.#e, this.#t, this.#r, t, this.#u);
+		o.save(), o.setTransform(1, 0, 0, 1, 0, 0), o.globalAlpha = 1, o.beginPath(), o.rect(n, r, i, a), o.clip(), o.globalCompositeOperation = "copy", o.drawImage(this.#n, n, r, i, a, n, r, i, a), o.globalCompositeOperation = "source-in", o.fillStyle = this.#i, o.fillRect(n, r, i, a), o.restore(), qn(this.#e, this.#t, this.#r, t, this.#d);
 	}
 };
 // src/brush/noise.ts
@@ -14297,7 +14300,7 @@ var pr = class {
 	}
 	dab(e, t, n) {
 		if (!(t > 0)) return;
-		let { rx: r, ry: i, density: a } = cr(t, e.tilt), o = Math.max(.5, r), s = Math.max(.5, i), c = n * a, l = sr(e.p, e.tilt), u = 1 - l - ur, d = 1 - l + ur, f = this.#n, p = 1 - .07999999999999996 ** (fr(t, e.tilt) / Math.max(1, s * 2)), m = Math.cos(e.angle), h = Math.sin(e.angle), g = Math.max(o, s) + 1, _ = Math.min(o, s) < 1, v = Math.max(0, Math.floor(e.x - g)), y = Math.max(0, Math.floor(e.y - g)), b = Math.min(this.#e - 1, Math.ceil(e.x + g)), x = Math.min(this.#t - 1, Math.ceil(e.y + g)), S = this.#r, C = this.#i;
+		let { rx: r, ry: i, density: a } = cr(t, e.tilt), o = Math.max(.5, r), s = Math.max(.5, i), c = n * a * Math.min(1, r / o, i / s), l = sr(e.p, e.tilt), u = 1 - l - ur, d = 1 - l + ur, f = this.#n, p = 1 - .07999999999999996 ** (fr(t, e.tilt) / Math.max(1, s * 2)), m = Math.cos(e.angle), h = Math.sin(e.angle), g = Math.max(o, s) + 1, _ = Math.min(o, s) < 1, v = Math.max(0, Math.floor(e.x - g)), y = Math.max(0, Math.floor(e.y - g)), b = Math.min(this.#e - 1, Math.ceil(e.x + g)), x = Math.min(this.#t - 1, Math.ceil(e.y + g)), S = this.#r, C = this.#i;
 		for (let t = y; t <= x; t++) {
 			let n = t + .5 - e.y, r = t % 384 * 384;
 			for (let i = v; i <= b; i++) {
@@ -14620,40 +14623,40 @@ var qr = class {
 		return this.#i = _, _;
 	}
 	#_(e) {
-		let t = this.#e.settings;
-		if (!(Tn(this.#e.lineWidth, e.p, t.sizePressure, kr) > 0)) return;
-		let { rx: n, ry: r } = this.#m(e), i = Math.max(n, r) + 1, a = this.#g(e.x - i, e.y - i, e.x + i, e.y + i), o = Math.cos(e.angle), s = Math.sin(e.angle), c = 1 - .09999999999999998 ** (Math.max(.75, r * .12) / Math.max(1, r * 2)), l = t.water * (.4 + .6 * e.p), u = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255), d = Math.min(.9, t.mixing * Ur * c), f = t.granulation, p = Math.max(a.x, Math.floor(e.x - i)), m = Math.max(a.y, Math.floor(e.y - i)), h = Math.min(a.x + a.width - 1, Math.ceil(e.x + i)), g = Math.min(a.y + a.height - 1, Math.ceil(e.y + i)), _ = this.#a, v = a.h, y = 0, b = 0, x = 0, S = 0, C = 0;
-		for (let t = m; t <= g; t++) {
-			let i = t + .5 - e.y;
-			for (let c = p; c <= h; c++) {
-				let p = c + .5 - e.x, m = (p * o + i * s) / n, h = (-p * s + i * o) / r, g = m * m + h * h;
+		let t = this.#e.settings, n = Tn(this.#e.lineWidth, e.p, t.sizePressure, kr);
+		if (!(n > 0)) return;
+		let r = Math.min(1, n / 2), { rx: i, ry: a } = this.#m(e), o = Math.max(i, a) + 1, s = this.#g(e.x - o, e.y - o, e.x + o, e.y + o), c = Math.cos(e.angle), l = Math.sin(e.angle), u = 1 - .09999999999999998 ** (Math.max(.75, a * .12) / Math.max(1, a * 2)), d = t.water * (.4 + .6 * e.p), f = En(t.opacity, t.opacityPressure, e.p) * (this.#e.color[3] / 255) * r, p = Math.min(.9, t.mixing * Ur * u), m = t.granulation, h = Math.max(s.x, Math.floor(e.x - o)), g = Math.max(s.y, Math.floor(e.y - o)), _ = Math.min(s.x + s.width - 1, Math.ceil(e.x + o)), v = Math.min(s.y + s.height - 1, Math.ceil(e.y + o)), y = this.#a, b = s.h, x = 0, S = 0, C = 0, w = 0, T = 0;
+		for (let t = g; t <= v; t++) {
+			let n = t + .5 - e.y;
+			for (let r = h; r <= _; r++) {
+				let o = r + .5 - e.x, u = (o * c + n * l) / i, h = (-o * l + n * c) / a, g = u * u + h * h;
 				if (g >= 1) continue;
-				let w = (t - a.y) * a.width + (c - a.x), T = v[w], E = (1 - Kr(.9, 1, Math.sqrt(g))) * (1 + .6 * f * (.5 - T));
+				let _ = (t - s.y) * s.width + (r - s.x), v = b[_], E = (1 - Kr(.9, 1, Math.sqrt(g))) * (1 + .6 * m * (.5 - v));
 				if (E <= 0) continue;
-				a.touched[w] = 1, C += E;
-				let D = a.da[w];
-				if (d > 0 && D > 0) {
-					let e = Math.min(.9, d * E);
-					y += D * E, b += a.dr[w] * E, x += a.dg[w] * E, S += a.db[w] * E, a.pa[w] += D * e, a.pr[w] += a.dr[w] * e, a.pg[w] += a.dg[w] * e, a.pb[w] += a.db[w] * e, a.da[w] = D * (1 - e), a.dr[w] *= 1 - e, a.dg[w] *= 1 - e, a.db[w] *= 1 - e;
+				s.touched[_] = 1, T += E;
+				let D = s.da[_];
+				if (p > 0 && D > 0) {
+					let e = Math.min(.9, p * E);
+					x += D * E, S += s.dr[_] * E, C += s.dg[_] * E, w += s.db[_] * E, s.pa[_] += D * e, s.pr[_] += s.dr[_] * e, s.pg[_] += s.dg[_] * e, s.pb[_] += s.db[_] * e, s.da[_] = D * (1 - e), s.dr[_] *= 1 - e, s.dg[_] *= 1 - e, s.db[_] *= 1 - e;
 				}
-				let O = u * E, k = Math.max(a.placed[w], a.pa[w] + a.da[w] - a.base[w]);
+				let O = f * E, k = Math.max(s.placed[_], s.pa[_] + s.da[_] - s.base[_]);
 				if (k < O) {
 					let e = O - k;
-					a.placed[w] = O, a.pa[w] += e, a.pr[w] += _[0] * e, a.pg[w] += _[1] * e, a.pb[w] += _[2] * e;
+					s.placed[_] = O, s.pa[_] += e, s.pr[_] += y[0] * e, s.pg[_] += y[1] * e, s.pb[_] += y[2] * e;
 				}
-				let A = l * zr;
-				a.w[w] < A && (a.w[w] = A);
+				let A = d * zr;
+				s.w[_] < A && (s.w[_] = A);
 			}
 		}
-		if (y > 0 && C > 0) {
-			let e = Math.min(1, t.mixing * Wr * (y / C) * c);
-			_[0] += (b / y - _[0]) * e, _[1] += (x / y - _[1]) * e, _[2] += (S / y - _[2]) * e;
+		if (x > 0 && T > 0) {
+			let e = Math.min(1, t.mixing * Wr * (x / T) * u);
+			y[0] += (S / x - y[0]) * e, y[1] += (C / x - y[1]) * e, y[2] += (w / x - y[2]) * e;
 		}
-		for (let e = Math.floor((m - a.y) / $); e <= Math.floor((g - a.y) / $); e++) for (let t = Math.floor((p - a.x) / $); t <= Math.floor((h - a.x) / $); t++) {
-			let n = e * a.tw + t;
+		for (let e = Math.floor((g - s.y) / $); e <= Math.floor((v - s.y) / $); e++) for (let t = Math.floor((h - s.x) / $); t <= Math.floor((_ - s.x) / $); t++) {
+			let n = e * s.tw + t;
 			this.#s.add(n), this.#o.add(n);
 		}
-		this.bounds.include(e.x, e.y, i);
+		this.bounds.include(e.x, e.y, o);
 	}
 	#v() {
 		let e = this.#i;

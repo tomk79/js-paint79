@@ -69,6 +69,35 @@ test('点がまばらな線(2 点だけ)でも、中ほどは入り・抜きの�
   expect(await widthAt(page, 278)).toBeLessThan(10);
 });
 
+test('入り・抜きより少し長いだけの短い線でも、中ほどを描く', async ({ page }) => {
+  await setupGPen(page, { taperStart: 1, taperEnd: 1 });
+  await drawStroke(
+    page,
+    [
+      [50, 100, 1],
+      [52, 100, 1],
+    ],
+    PEN,
+  );
+  expect(await widthAt(page, 51)).toBeGreaterThanOrEqual(16);
+});
+
+test('離した位置の太さは、直前の点(動かさずに筆圧だけ変えた点を含む)の筆圧で決める', async ({
+  page,
+}) => {
+  await setupGPen(page, { taperStart: 0, taperEnd: 0 });
+  await drawStroke(
+    page,
+    [
+      [20, 100, 0.2],
+      [20, 100, 1],
+    ],
+    { ...PEN, keepDown: true },
+  );
+  await sendPointer(page, 'pointerup', [120, 100], PEN);
+  expect(await widthAt(page, 118)).toBeGreaterThanOrEqual(17);
+});
+
 test('抜きは、ポインターを離したときに適用する', async ({ page }) => {
   await setupGPen(page);
   const pts = line(20, 280, 100, 1);

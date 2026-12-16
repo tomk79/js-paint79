@@ -473,7 +473,10 @@ export class WatercolorStroke {
   #dab(p: BrushPoint): void {
     const s = this.#o.settings;
     // 太さ 0 は描かない(watercolorTip が半径に下限を設けるのは、0 より大きい細い筆を消さないため)
-    if (!(brushSize(this.#o.lineWidth, p.p, s.sizePressure, GAMMA) > 0)) return;
+    const size = brushSize(this.#o.lineWidth, p.p, s.sizePressure, GAMMA);
+    if (!(size > 0)) return;
+    // 半径の下限(1)で広げた筆は、広げた分だけ薄く塗る(太さの式より太く描かないため)
+    const thin = Math.min(1, size / 2);
     const { rx, ry } = this.#tip(p);
     const R = Math.max(rx, ry) + 1;
     const reg = this.#ensure(p.x - R, p.y - R, p.x + R, p.y + R);
@@ -483,7 +486,8 @@ export class WatercolorStroke {
     const spacing = Math.max(0.75, ry * 0.12);
     const k = 1 - Math.pow(1 - PASS_FILL, spacing / Math.max(1, ry * 2));
     const water = s.water * (0.4 + 0.6 * p.p);
-    const opacity = brushOpacity(s.opacity, s.opacityPressure, p.p) * (this.#o.color[3] / 255);
+    const opacity =
+      brushOpacity(s.opacity, s.opacityPressure, p.p) * (this.#o.color[3] / 255) * thin;
     const lift = Math.min(0.9, s.mixing * LIFT * k);
     const gran = s.granulation;
     const x0 = Math.max(reg.x, Math.floor(p.x - R));

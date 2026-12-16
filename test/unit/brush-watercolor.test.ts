@@ -111,6 +111,25 @@ function spread(s: WatercolorStroke, x: number): number {
 }
 
 describe('WatercolorStroke', () => {
+  it('筆圧から求めた太さが 1 ピクセルより細い点は、太さに応じて薄く描く', () => {
+    const s = stroke({ settings: { water: 0, sizePressure: 1, opacity: 1 } });
+    const tap: RawSample = {
+      x: 150,
+      y: 100,
+      cx: 150,
+      cy: 100,
+      t: 0,
+      pressure: 0.001,
+      tilt: { altitude: Math.PI / 2, azimuth: 0 },
+    };
+    s.add([tap]);
+    s.end(tap, 0);
+    // 太さは 30 × 0.001 = 0.03 ピクセル
+    for (let y = 97; y <= 103; y++) {
+      for (let x = 147; x <= 153; x++) expect(pixelOf(s, x, y)[3]).toBeLessThan(20);
+    }
+  });
+
   it('筆圧から求めた太さが 0 の点では、何も描かない', () => {
     const s = stroke({ settings: { water: 0, sizePressure: 1 } });
     const tap: RawSample = {

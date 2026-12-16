@@ -101,7 +101,8 @@ export class PencilCoverage {
     const { rx: rx0, ry: ry0, density } = pencilTip(size, pt.tilt);
     const rx = Math.max(0.5, rx0);
     const ry = Math.max(0.5, ry0);
-    const cap = opacity * density;
+    // 半径の下限で広げたブラシ先は、広げた分だけ薄く塗る(太さの式より太く描かないため)
+    const cap = opacity * density * Math.min(1, rx0 / rx, ry0 / ry);
     const level = pencilLevel(pt.p, pt.tilt);
     const lo = 1 - level - TOOTH_SOFTNESS;
     const hi = 1 - level + TOOTH_SOFTNESS;

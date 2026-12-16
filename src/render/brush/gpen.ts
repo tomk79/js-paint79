@@ -15,7 +15,8 @@ const GAMMA = 1.4;
 const MIN_STEP = 0.25;
 /**
  * 点の間隔の上限。入り・抜きは点ごとに太さを変えるため、点がまばらだと、中ほどの太さが端の細さに
- * 引きずられる(2 点だけの線は、両端の太さが 0 になり、何も描かれない)。間を補った点で太さを決める
+ * 引きずられる(2 点だけの線は、両端の太さが 0 になり、何も描かれない)。間を補った点で太さを決める。
+ * 入り・抜きが短い場合は、その長さの半分まで細かくする(MIN_STEP の 2 倍を下限とする)
  */
 const MAX_STEP = 2;
 
@@ -47,6 +48,7 @@ export class GPenEngine implements BrushEngine {
   readonly #input: StrokeInput;
   readonly #nodes: Node[] = [];
   readonly #bounds = new Bounds();
+  readonly #maxStep: number;
   #alpha = 0;
 
   constructor(opts: {
@@ -62,6 +64,8 @@ export class GPenEngine implements BrushEngine {
     this.#lineWidth = opts.lineWidth;
     this.#settings = opts.settings;
     this.#buffer = createSurface(opts.layer.width, opts.layer.height);
+    const tapers = [opts.settings.taperStart, opts.settings.taperEnd].filter((t) => t > 0);
+    this.#maxStep = Math.max(MIN_STEP * 2, Math.min(MAX_STEP, ...tapers.map((t) => t / 2)));
     this.#colored = createSurface(opts.layer.width, opts.layer.height);
     // Gペンは傾きを使わない
     this.#input = new StrokeInput({ smoothing: opts.settings.smoothing, tilt: 0 });
@@ -87,9 +91,13 @@ export class GPenEngine implements BrushEngine {
 
   end(up: RawSample | null): void {
     if (up) {
+      // 離した位置の筆圧は、直前の点の値(動かさずに筆圧だけ変えた、図形に加えなかった点を含む)
       const pt = this.#input.finish(up);
-      const last = this.#nodes[this.#nodes.length - 1];
-      this.#addNode(pt.x, pt.y, last ? last.w : this.#lineWidth);
+      this.#addNode(
+        pt.x,
+        pt.y,
+        brushSize(this.#lineWidth, pt.p, this.#settings.sizePressure, GAMMA),
+      );
     }
     // 抜きを適用して(動かさずに離した場合は円として)描き直す
     const ctx = context(this.#buffer);
@@ -118,7 +126,7 @@ export class GPenEngine implements BrushEngine {
     }
     const step = Math.hypot(x - last.x, y - last.y);
     if (step < MIN_STEP) return 0;
-    const count = Math.ceil(step / MAX_STEP);
+    const count = Math.ceil(step / this.#maxStep);
     for (let k = 1; k <= count; k++) {
       const t = k / count;
       this.#nodes.push({
