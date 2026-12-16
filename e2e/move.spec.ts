@@ -367,3 +367,100 @@ test.describe('moveSelectedPixels()', () => {
     expectColor(await pixel(page, 75, 40), TRANSPARENT, 0);
   });
 });
+
+test.describe('移動の操作中の API と浮いた状態(レビューで見つかった抜け)', () => {
+  /** 黒で塗った w × h の画像の Blob */
+  const image = (page: Page) =>
+    page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 4;
+      c.height = 4;
+      c.getContext('2d')!.fillRect(0, 0, 4, 4);
+      return URL.createObjectURL(await new Promise<Blob>((r) => c.toBlob((b) => r(b!))));
+    });
+
+  test('移動の操作中に paste() を呼ぶと、画像を読み込む前に移動を取り消す', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, background: null, tool: 'move' });
+    await fillRects(page, [[10, 10, 10, 10, '#ff0000']]);
+    const url = await image(page);
+    await page.evaluate(() => window.paint79.selectRect(10, 10, 10, 10));
+    await drag(page, [15, 15], [45, 15], { keepDown: true });
+    // paste() を呼んだ時点(画像を読み込む前)で、移動は取り消されている
+    const alpha = await page.evaluate((url) => {
+      (window as unknown as { __p: Promise<string> }).__p = window.paint79.paste(url, {
+        x: 80,
+        y: 60,
+      });
+      const ctx = window.paint79.getCanvas().getContext('2d')!;
+      return ctx.getImageData(45, 15, 1, 1).data[3];
+    }, url);
+    expect(alpha).toBe(0);
+    await sendPointer(page, 'pointerup', [45, 15]);
+    await page.evaluate(() => (window as unknown as { __p: Promise<string> }).__p);
+    expectColor(await pixel(page, 15, 15), RED, 0);
+    expectColor(await pixel(page, 45, 15), TRANSPARENT, 0);
+    await page.evaluate(() => window.paint79.undo());
+    expect(await canUndo(page)).toBe(false);
+  });
+
+  test('移動の操作中に undo() を呼ぶと、移動を取り消す', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, background: null, tool: 'move' });
+    await fillRects(page, [[10, 10, 10, 10, '#ff0000']]);
+    await page.evaluate(() => window.paint79.selectRect(10, 10, 10, 10));
+    await drag(page, [15, 15], [45, 15], { keepDown: true });
+    await page.evaluate(() => window.paint79.undo());
+    await sendPointer(page, 'pointerup', [45, 15]);
+    expectColor(await pixel(page, 15, 15), RED, 0);
+    expectColor(await pixel(page, 45, 15), TRANSPARENT, 0);
+    expect(await canUndo(page)).toBe(false);
+  });
+
+  test('アクティブレイヤーを切り替えると浮いた状態は終わる', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, background: null, tool: 'move' });
+    await fillRects(page, [[10, 10, 10, 10, '#ff0000']]);
+    await page.evaluate(() => window.paint79.selectRect(10, 10, 10, 10));
+    await drag(page, [15, 15], [0, 15]);
+    await page.evaluate(() => {
+      const p = window.paint79;
+      const id = p.getActiveLayerId();
+      p.setActiveLayer(p.addLayer());
+      p.setActiveLayer(id);
+    });
+    await drag(page, [2, 15], [52, 15]);
+    // キャンバスの外に出ていた画素は失われている
+    expectColor(await pixel(page, 50, 15), RED, 0);
+    expectColor(await pixel(page, 56, 15), TRANSPARENT, 0);
+  });
+
+  test('浮いた状態から Alt を押して動かすと、今の位置に画素を残して複製する', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, background: null, tool: 'move' });
+    await fillRects(page, [[10, 10, 10, 10, '#ff0000']]);
+    await page.evaluate(() => window.paint79.selectRect(10, 10, 10, 10));
+    await drag(page, [15, 15], [45, 15]);
+    await drag(page, [45, 15], [45, 45], { altKey: true });
+    expectColor(await pixel(page, 15, 15), TRANSPARENT, 0);
+    expectColor(await pixel(page, 45, 15), RED, 0);
+    expectColor(await pixel(page, 45, 45), RED, 0);
+  });
+
+  test('ストロークの描画中に paste() が終わった場合、ストロークのアンドゥでは選択範囲を変えない', async ({
+    page,
+  }) => {
+    await setup(page, { width: 100, height: 80, background: null, tool: 'pen' });
+    const url = await image(page);
+    await drawStroke(
+      page,
+      [
+        [10, 60],
+        [30, 60],
+      ],
+      { keepDown: true },
+    );
+    const pasted = await page.evaluate((url) => window.paint79.paste(url, { x: 50, y: 10 }), url);
+    await sendPointer(page, 'pointerup', [30, 60]);
+    await page.evaluate(() => window.paint79.undo());
+    // ストロークは選択範囲を変えないため、貼り付けた画像の選択範囲のまま
+    expect(await bounds(page)).toEqual({ x: 50, y: 10, width: 4, height: 4 });
+    expect(await page.evaluate(() => window.paint79.getActiveLayerId())).toBe(pasted);
+  });
+});

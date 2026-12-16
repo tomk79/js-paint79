@@ -3914,7 +3914,7 @@ var ht = 320, gt = 240, _t = class {
 		let o = e.offsetWidth, s = i ? r.right - n.left - o : r.left - n.left;
 		e.style.left = `${Math.max(4, Math.min(s, n.width - o - 4))}px`;
 	}
-}, yt = "\n/* ホスト要素には、利用者のページの CSS(#container > * 等)も当たる。通常の宣言では外側の CSS が\n   優先されるが、!important の宣言は Shadow DOM の内側が優先されるため、すべて !important にする */\n:host {\n  all: initial !important;\n  display: block !important;\n  width: 100% !important;\n  height: 100% !important;\n  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは container から継承する */\n  font-family: inherit !important;\n}\n\n.root {\n  --bg: #f3f3f5;\n  --surface: #ffffff;\n  --text: #1f1f24;\n  --muted: #5f6068;\n  --border: #d0d0d7;\n  --accent: #2563eb;\n  --accent-text: #ffffff;\n  --danger: #c62828;\n  --selected: #dbe6fd;\n  --hover: rgba(0, 0, 0, 0.06);\n  --area: #e2e2e7;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);\n  /* 透明部分の市松模様の色。--checker-a が左上のマス */\n  --checker-a: #ffffff;\n  --checker-b: #cccccc;\n  color-scheme: light;\n  container-type: size;\n  position: relative;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  box-sizing: border-box;\n  color: var(--text);\n  background: var(--bg);\n  font-size: 14px;\n  line-height: 1.4;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.root[data-scheme='dark'] {\n  --bg: #1e1f24;\n  --surface: #2a2b31;\n  --text: #ececf1;\n  --muted: #a3a4ad;\n  --border: #44454e;\n  --accent: #7aa2ff;\n  --accent-text: #10131a;\n  --danger: #ff8a80;\n  --selected: #2c3a5e;\n  --hover: rgba(255, 255, 255, 0.08);\n  --area: #141518;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n  --checker-a: #555555;\n  --checker-b: #3d3d3d;\n  color-scheme: dark;\n}\n\n@media (prefers-color-scheme: dark) {\n  .root[data-scheme='auto'] {\n    --bg: #1e1f24;\n    --surface: #2a2b31;\n    --text: #ececf1;\n    --muted: #a3a4ad;\n    --border: #44454e;\n    --accent: #7aa2ff;\n    --accent-text: #10131a;\n    --danger: #ff8a80;\n    --selected: #2c3a5e;\n    --hover: rgba(255, 255, 255, 0.08);\n    --area: #141518;\n    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n    --checker-a: #555555;\n    --checker-b: #3d3d3d;\n    color-scheme: dark;\n  }\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n/* ペンで描く手のひらが UI に触れたまま止まると、iOS はそれを長押しとして扱って選択を始め、\n   その後のペンの入力が描画に届かなくなるため、選択と長押しのメニューを抑止する\n   (docs/specs/editor.md の「選択の抑止」)。WebKit では user-select と -webkit-user-select が別に扱われ、\n   古い Safari は接頭辞付きにしか対応していないため、両方を指定する */\n.root,\n.root * {\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n\n/* 文字を入力する欄では、入力した文字を選択・編集できるようにする。iOS では、選択を抑止した欄に\n   文字を入力できなくなることもある */\n.root input[type='number'],\n.root input[type='text'] {\n  -webkit-user-select: text;\n  user-select: text;\n  -webkit-touch-callout: default;\n}\n\nbutton,\ninput,\nselect {\n  font: inherit;\n  color: inherit;\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.editor {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: auto minmax(0, 1fr);\n  grid-template-areas:\n    'toolbar toolbar'\n    'area panel';\n}\n\n/* ---- ツールバー ---- */\n\n.toolbar {\n  grid-area: toolbar;\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-height: 52px;\n  padding: 4px;\n  overflow-x: auto;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.toolbar .separator {\n  width: 1px;\n  height: 28px;\n  margin-inline: 4px;\n  background: var(--border);\n  flex: none;\n}\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 8px;\n  background: transparent;\n  cursor: pointer;\n  flex: none;\n}\n\n.btn.icon-only {\n  padding: 0;\n}\n\n.btn:hover:not(:disabled) {\n  background: var(--hover);\n}\n\n.btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.btn[aria-pressed='true'],\n.btn[aria-expanded='true'] {\n  background: var(--selected);\n  color: var(--accent);\n}\n\n.btn svg {\n  width: 22px;\n  height: 22px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.8;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 1px;\n}\n\n.color .swatch {\n  width: 30px;\n  height: 30px;\n  border: 1px solid var(--border);\n  border-radius: 50%;\n}\n\n.width-value {\n  min-width: 2ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.zoom-value {\n  min-width: 5ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.compact-only {\n  display: none !important;\n}\n\n/* ---- 描画エリア ---- */\n\n.area {\n  grid-area: area;\n  position: relative;\n  overflow: hidden;\n  background: var(--area);\n  touch-action: none;\n}\n\n/* 選択ツールと移動のカーソル。:where() で詳細度を下げ、表示位置を移動する操作の手の形を優先する */\n.area:where([data-tool='marquee'], [data-tool='lasso']) canvas {\n  cursor: crosshair;\n}\n\n.area:where([data-tool='move']) canvas {\n  cursor: move;\n}\n\n.area[data-hand],\n.area[data-hand] * {\n  cursor: grab;\n}\n\n.area[data-panning],\n.area[data-panning] * {\n  cursor: grabbing;\n}\n\n.area:focus-visible {\n  outline-offset: -2px;\n}\n\n.stage {\n  position: absolute;\n  top: 0;\n  left: 0;\n  transform-origin: 0 0;\n  /* 透明部分を余白と区別するための市松模様。canvas に描かず、canvas の後ろに CSS で敷くことで、\n     完成イメージ・書き出す画像・スポイトで読み取る色に含まれないようにする。\n     .stage は scale() で拡縮されるため、大きさを表示倍率(--zoom)で割り、画面上のマスの大きさを\n     表示倍率によらず一定にする(拡大したときにマスが大きくなりすぎないようにするため) */\n  background: repeating-conic-gradient(var(--checker-b) 0 25%, var(--checker-a) 0 50%) 0 0 /\n    calc(16px / var(--zoom, 1)) calc(16px / var(--zoom, 1));\n  /* 枠線は、表示倍率(--zoom。scale() で拡縮される)によらず 1 CSS ピクセルにする */\n  box-shadow: 0 0 0 calc(1px / var(--zoom, 1)) var(--border);\n  /* キャンバスの内容は、右から左の言語でも反転しない */\n  direction: ltr;\n}\n\n/* ---- レイヤーパネル ---- */\n\n.panel {\n  grid-area: panel;\n  display: flex;\n  flex-direction: column;\n  width: 280px;\n  min-height: 0;\n  /* 高さが足りない場合は、一覧を最小の高さまで縮めた上で、パネル全体をスクロールする。\n     下部の操作(不透明度・合成モード等)が、エディタの範囲の外で切れないようにするため */\n  overflow-y: auto;\n  background: var(--surface);\n  border-inline-start: 1px solid var(--border);\n}\n\n.panel-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 44px;\n  padding: 0 4px 0 12px;\n  padding-inline: 12px 4px;\n  border-block-end: 1px solid var(--border);\n}\n\n.panel-header h2 {\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.layer-list {\n  flex: 1 1 auto;\n  min-height: 88px;\n  margin: 0;\n  padding: 4px;\n  overflow-y: auto;\n  list-style: none;\n}\n\n.layer {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  border-radius: 8px;\n}\n\n.layer[data-active] {\n  background: var(--selected);\n}\n\n.layer .visible {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.layer .visible input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.layer .select {\n  flex: 1 1 auto;\n  min-width: 0;\n  justify-content: flex-start;\n  padding-inline: 4px;\n  text-align: start;\n}\n\n.layer .select span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.layer .locked {\n  display: inline-flex;\n  width: 28px;\n  justify-content: center;\n  color: var(--muted);\n  flex: none;\n}\n\n.layer .locked svg {\n  width: 16px;\n  height: 16px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 2;\n}\n\n.layer-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 2px;\n  padding: 4px;\n  border-block-start: 1px solid var(--border);\n}\n\n.layer-props {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.field {\n  display: grid;\n  gap: 4px;\n}\n\n.field-label {\n  display: flex;\n  justify-content: space-between;\n  color: var(--muted);\n}\n\n.field input[type='range'] {\n  width: 100%;\n  min-height: 44px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.field select {\n  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */\n  appearance: none;\n  -webkit-appearance: none;\n  min-height: 44px;\n  padding-block: 0;\n  padding-inline: 8px 28px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background-color: var(--surface);\n  /* 開閉を示す矢印 */\n  background-image:\n    linear-gradient(45deg, transparent 50%, currentColor 50%),\n    linear-gradient(135deg, currentColor 50%, transparent 50%);\n  background-position:\n    calc(100% - 16px) 50%,\n    calc(100% - 11px) 50%;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n}\n\n.root[dir='rtl'] .field select {\n  background-position:\n    11px 50%,\n    16px 50%;\n}\n\n.rename-form {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.rename-form input {\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.rename-buttons {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n.rename-buttons .btn {\n  border: 1px solid var(--border);\n}\n\n.rename-buttons .btn.primary {\n  border-color: var(--accent);\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n/* ---- ポップオーバー・メニュー ---- */\n\n.popup {\n  position: absolute;\n  z-index: 20;\n  min-width: 200px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 10px;\n  background: var(--surface);\n  box-shadow: var(--shadow);\n}\n\n.menu {\n  min-width: 160px;\n  padding: 4px;\n}\n\n.menu .btn {\n  width: 100%;\n  justify-content: flex-start;\n}\n\n.zoom-heading {\n  gap: 16px;\n  padding: 6px 10px;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- ブラシの設定 ---- */\n\n.brush-popover {\n  display: grid;\n  gap: 8px;\n  width: 260px;\n  max-width: calc(100% - 8px);\n  /* 項目が多い水彩でも、エディタの下端で切れずにスクロールして操作できるようにする */\n  overflow-y: auto;\n  box-sizing: border-box;\n}\n\n.brush-popover[hidden] {\n  display: none;\n}\n\n.brush-heading {\n  color: var(--text);\n  font-weight: 600;\n}\n\n.brush-fields {\n  display: grid;\n  gap: 4px;\n}\n\n.brush-value {\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- 画像サイズのダイアログ ---- */\n\n.dialog {\n  /* エディタの中央に表示する。収まらない場合はダイアログの中をスクロールする */\n  inset: 0;\n  width: min(360px, calc(100% - 16px));\n  height: fit-content;\n  max-height: calc(100% - 16px);\n  margin: auto;\n  overflow-y: auto;\n  box-sizing: border-box;\n  padding: 12px 16px;\n}\n\n.dialog:not([data-open]) {\n  display: none;\n}\n\n.dialog h2 {\n  margin: 0 0 8px;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.dialog-form {\n  display: grid;\n  gap: 10px;\n}\n\n.dialog-form p {\n  margin: 0;\n}\n\n.current-size {\n  color: var(--muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.size-fields {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 8px;\n}\n\n.size-input {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.size-input .unit {\n  color: var(--muted);\n}\n\n.size-fields input {\n  flex: 1 1 auto;\n  width: 0;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n  font-variant-numeric: tabular-nums;\n}\n\n.dialog .check {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 44px;\n  cursor: pointer;\n}\n\n.dialog .check input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.dialog .modes {\n  display: flex;\n  flex-wrap: wrap;\n  column-gap: 16px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.dialog .modes legend {\n  padding: 0;\n}\n\n.method-options {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  gap: 12px;\n}\n\n.anchor-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 44px);\n  grid-auto-rows: 44px;\n  justify-content: start;\n  /* キャンバスの内容は、右から左の言語でも反転しないため、基準点の並びも反転しない */\n  direction: ltr;\n}\n\n.anchor-cell {\n  display: flex;\n  cursor: pointer;\n}\n\n.anchor-grid input {\n  width: 18px;\n  height: 18px;\n  margin: auto;\n  accent-color: var(--accent);\n  cursor: pointer;\n}\n\n.anchor-cell:has(input:disabled) {\n  cursor: default;\n}\n\n.anchor-grid input:disabled,\n.dialog select:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.dialog-error {\n  color: var(--danger);\n}\n\n/* ---- パレット ---- */\n\n.btn.primary {\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: var(--accent);\n  filter: brightness(1.08);\n}\n\n.btn.danger {\n  color: var(--danger);\n}\n\n.palette {\n  display: grid;\n  gap: 8px;\n  max-width: calc(100% - 8px);\n  /* 高さの低いエディタでは、下の項目(カラーコード、ボタン)まで届くよう、中をスクロールする */\n  overflow-y: auto;\n  box-sizing: border-box;\n}\n\n.palette-status,\n.palette-image-error {\n  margin: 0;\n  color: var(--muted);\n}\n\n.palette-frame {\n  display: flex;\n  justify-content: center;\n  /* 白や黒のチップも見分けられるよう、中間の色の背景に置く */\n  padding: 4px;\n  border-radius: 6px;\n  background: #808080;\n}\n\n.palette-image {\n  display: block;\n  /* 押したまま動かして色を取るため、スクロール・拡大のジェスチャーにしない */\n  touch-action: none;\n  cursor: crosshair;\n}\n\n.palette-image-error {\n  padding: 16px 8px;\n  color: #ffffff;\n}\n\n.palette-code {\n  display: flex;\n  align-items: end;\n  gap: 8px;\n}\n\n.palette-code .swatch {\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  flex: none;\n}\n\n.palette-code .field {\n  flex: 1 1 auto;\n}\n\n.color-code,\n.palette-name input {\n  width: 100%;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.color-code {\n  font-variant-numeric: tabular-nums;\n}\n\n.color-code[aria-invalid='true'] {\n  border-color: var(--danger);\n}\n\n.palette .dialog-error {\n  margin: 0;\n}\n\n.palette-actions,\n.palette-confirm-buttons,\n.palette-dialog-buttons {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n}\n\n.palette-confirm {\n  display: grid;\n  gap: 8px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--bg);\n}\n\n.palette-confirm p {\n  margin: 0;\n}\n\n.palette-dialog {\n  position: absolute;\n  inset: 0;\n  z-index: 30;\n  display: flex;\n  flex-direction: column;\n  background: var(--bg);\n}\n\n.palette-dialog > .palette-confirm {\n  margin: 8px;\n}\n\n.palette-dialog-header {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: end;\n  gap: 8px;\n  padding: 8px;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.palette-dialog h2 {\n  width: 100%;\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.palette-name {\n  flex: 1 1 160px;\n}\n\n.palette-dialog-header .dialog-error {\n  width: 100%;\n  margin: 0;\n}\n\n.palette-name input:disabled {\n  color: var(--muted);\n}\n\n.palette-stage {\n  position: relative;\n  flex: 1 1 auto;\n  min-height: 0;\n}\n\n.focus-guard {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n}\n\n/* ---- コンパクトレイアウト ---- */\n\n@container (width < 640px) or (height < 480px) {\n  .editor {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'toolbar'\n      'area';\n  }\n\n  .toolbar {\n    gap: 0;\n  }\n\n  .toolbar .separator,\n  .standard-only {\n    display: none !important;\n  }\n\n  .compact-only {\n    display: inline-flex !important;\n  }\n\n  .panel {\n    position: absolute;\n    z-index: 10;\n    inset-block: 52px 0;\n    inset-inline-end: 0;\n    width: min(320px, 100%);\n    border-inline-start: 1px solid var(--border);\n    box-shadow: var(--shadow);\n  }\n\n  .panel:not([data-open]) {\n    display: none;\n  }\n}\n";
+}, yt = "\n/* ホスト要素には、利用者のページの CSS(#container > * 等)も当たる。通常の宣言では外側の CSS が\n   優先されるが、!important の宣言は Shadow DOM の内側が優先されるため、すべて !important にする */\n:host {\n  all: initial !important;\n  display: block !important;\n  width: 100% !important;\n  height: 100% !important;\n  /* 各言語の文字を、利用者のページと同じ書体で表示するため、書体だけは container から継承する */\n  font-family: inherit !important;\n}\n\n.root {\n  --bg: #f3f3f5;\n  --surface: #ffffff;\n  --text: #1f1f24;\n  --muted: #5f6068;\n  --border: #d0d0d7;\n  --accent: #2563eb;\n  --accent-text: #ffffff;\n  --danger: #c62828;\n  --selected: #dbe6fd;\n  --hover: rgba(0, 0, 0, 0.06);\n  --area: #e2e2e7;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);\n  /* 透明部分の市松模様の色。--checker-a が左上のマス */\n  --checker-a: #ffffff;\n  --checker-b: #cccccc;\n  color-scheme: light;\n  container-type: size;\n  position: relative;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  box-sizing: border-box;\n  color: var(--text);\n  background: var(--bg);\n  font-size: 14px;\n  line-height: 1.4;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.root[data-scheme='dark'] {\n  --bg: #1e1f24;\n  --surface: #2a2b31;\n  --text: #ececf1;\n  --muted: #a3a4ad;\n  --border: #44454e;\n  --accent: #7aa2ff;\n  --accent-text: #10131a;\n  --danger: #ff8a80;\n  --selected: #2c3a5e;\n  --hover: rgba(255, 255, 255, 0.08);\n  --area: #141518;\n  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n  --checker-a: #555555;\n  --checker-b: #3d3d3d;\n  color-scheme: dark;\n}\n\n@media (prefers-color-scheme: dark) {\n  .root[data-scheme='auto'] {\n    --bg: #1e1f24;\n    --surface: #2a2b31;\n    --text: #ececf1;\n    --muted: #a3a4ad;\n    --border: #44454e;\n    --accent: #7aa2ff;\n    --accent-text: #10131a;\n    --danger: #ff8a80;\n    --selected: #2c3a5e;\n    --hover: rgba(255, 255, 255, 0.08);\n    --area: #141518;\n    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);\n    --checker-a: #555555;\n    --checker-b: #3d3d3d;\n    color-scheme: dark;\n  }\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n/* ペンで描く手のひらが UI に触れたまま止まると、iOS はそれを長押しとして扱って選択を始め、\n   その後のペンの入力が描画に届かなくなるため、選択と長押しのメニューを抑止する\n   (docs/specs/editor.md の「選択の抑止」)。WebKit では user-select と -webkit-user-select が別に扱われ、\n   古い Safari は接頭辞付きにしか対応していないため、両方を指定する */\n.root,\n.root * {\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n\n/* 文字を入力する欄では、入力した文字を選択・編集できるようにする。iOS では、選択を抑止した欄に\n   文字を入力できなくなることもある */\n.root input[type='number'],\n.root input[type='text'] {\n  -webkit-user-select: text;\n  user-select: text;\n  -webkit-touch-callout: default;\n}\n\nbutton,\ninput,\nselect {\n  font: inherit;\n  color: inherit;\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.editor {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: auto minmax(0, 1fr);\n  grid-template-areas:\n    'toolbar toolbar'\n    'area panel';\n}\n\n/* ---- ツールバー ---- */\n\n.toolbar {\n  grid-area: toolbar;\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-height: 52px;\n  padding: 4px;\n  overflow-x: auto;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.toolbar .separator {\n  width: 1px;\n  height: 28px;\n  margin-inline: 4px;\n  background: var(--border);\n  flex: none;\n}\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 44px;\n  min-height: 44px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 8px;\n  background: transparent;\n  cursor: pointer;\n  flex: none;\n}\n\n.btn.icon-only {\n  padding: 0;\n}\n\n.btn:hover:not(:disabled) {\n  background: var(--hover);\n}\n\n.btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.btn[aria-pressed='true'],\n.btn[aria-expanded='true'] {\n  background: var(--selected);\n  color: var(--accent);\n}\n\n.btn svg {\n  width: 22px;\n  height: 22px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.8;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 1px;\n}\n\n.color .swatch {\n  width: 30px;\n  height: 30px;\n  border: 1px solid var(--border);\n  border-radius: 50%;\n}\n\n.width-value {\n  min-width: 2ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.zoom-value {\n  min-width: 5ch;\n  font-variant-numeric: tabular-nums;\n}\n\n.compact-only {\n  display: none !important;\n}\n\n/* ---- 描画エリア ---- */\n\n.area {\n  grid-area: area;\n  position: relative;\n  overflow: hidden;\n  background: var(--area);\n  touch-action: none;\n}\n\n/* 選択ツールと移動のカーソル。:where() で詳細度を下げ、表示位置を移動する操作の手の形を優先する */\n.area:where([data-tool='marquee'], [data-tool='lasso']) canvas {\n  cursor: crosshair;\n}\n\n.area:where([data-tool='move']) canvas {\n  cursor: move;\n}\n\n.area[data-hand],\n.area[data-hand] * {\n  cursor: grab;\n}\n\n.area[data-panning],\n.area[data-panning] * {\n  cursor: grabbing;\n}\n\n.area:focus-visible {\n  outline-offset: -2px;\n}\n\n.stage {\n  position: absolute;\n  top: 0;\n  left: 0;\n  transform-origin: 0 0;\n  /* 透明部分を余白と区別するための市松模様。canvas に描かず、canvas の後ろに CSS で敷くことで、\n     完成イメージ・書き出す画像・スポイトで読み取る色に含まれないようにする。\n     .stage は scale() で拡縮されるため、大きさを表示倍率(--zoom)で割り、画面上のマスの大きさを\n     表示倍率によらず一定にする(拡大したときにマスが大きくなりすぎないようにするため) */\n  background: repeating-conic-gradient(var(--checker-b) 0 25%, var(--checker-a) 0 50%) 0 0 /\n    calc(16px / var(--zoom, 1)) calc(16px / var(--zoom, 1));\n  /* 枠線は、表示倍率(--zoom。scale() で拡縮される)によらず 1 CSS ピクセルにする */\n  box-shadow: 0 0 0 calc(1px / var(--zoom, 1)) var(--border);\n  /* キャンバスの内容は、右から左の言語でも反転しない */\n  direction: ltr;\n}\n\n/* ---- レイヤーパネル ---- */\n\n.panel {\n  grid-area: panel;\n  display: flex;\n  flex-direction: column;\n  width: 280px;\n  min-height: 0;\n  /* 高さが足りない場合は、一覧を最小の高さまで縮めた上で、パネル全体をスクロールする。\n     下部の操作(不透明度・合成モード等)が、エディタの範囲の外で切れないようにするため */\n  overflow-y: auto;\n  background: var(--surface);\n  border-inline-start: 1px solid var(--border);\n}\n\n.panel-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  min-height: 44px;\n  padding: 0 4px 0 12px;\n  padding-inline: 12px 4px;\n  border-block-end: 1px solid var(--border);\n}\n\n.panel-header h2 {\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.layer-list {\n  flex: 1 1 auto;\n  min-height: 88px;\n  margin: 0;\n  padding: 4px;\n  overflow-y: auto;\n  list-style: none;\n}\n\n.layer {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  border-radius: 8px;\n}\n\n.layer[data-active] {\n  background: var(--selected);\n}\n\n.layer .visible {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  flex: none;\n}\n\n.layer .visible input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.layer .select {\n  flex: 1 1 auto;\n  min-width: 0;\n  justify-content: flex-start;\n  padding-inline: 4px;\n  text-align: start;\n}\n\n.layer .select span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.layer .locked {\n  display: inline-flex;\n  width: 28px;\n  justify-content: center;\n  color: var(--muted);\n  flex: none;\n}\n\n.layer .locked svg {\n  width: 16px;\n  height: 16px;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 2;\n}\n\n.layer-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 2px;\n  padding: 4px;\n  border-block-start: 1px solid var(--border);\n}\n\n.layer-props {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.field {\n  display: grid;\n  gap: 4px;\n}\n\n.field-label {\n  display: flex;\n  justify-content: space-between;\n  color: var(--muted);\n}\n\n.field input[type='range'] {\n  width: 100%;\n  min-height: 44px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.field select {\n  /* Safari は標準の見た目の select に min-height を適用しないため、標準の見た目を使わない */\n  appearance: none;\n  -webkit-appearance: none;\n  min-height: 44px;\n  padding-block: 0;\n  padding-inline: 8px 28px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background-color: var(--surface);\n  /* 開閉を示す矢印 */\n  background-image:\n    linear-gradient(45deg, transparent 50%, currentColor 50%),\n    linear-gradient(135deg, currentColor 50%, transparent 50%);\n  background-position:\n    calc(100% - 16px) 50%,\n    calc(100% - 11px) 50%;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n}\n\n.root[dir='rtl'] .field select {\n  background-position:\n    11px 50%,\n    16px 50%;\n}\n\n.rename-form {\n  display: grid;\n  gap: 8px;\n  padding: 8px 12px;\n  border-block-start: 1px solid var(--border);\n}\n\n.rename-form input {\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.rename-buttons {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n.rename-buttons .btn {\n  border: 1px solid var(--border);\n}\n\n.rename-buttons .btn.primary {\n  border-color: var(--accent);\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n/* ---- ポップオーバー・メニュー ---- */\n\n.popup {\n  position: absolute;\n  z-index: 20;\n  min-width: 200px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 10px;\n  background: var(--surface);\n  box-shadow: var(--shadow);\n}\n\n.menu {\n  min-width: 160px;\n  padding: 4px;\n}\n\n.menu .btn {\n  width: 100%;\n  justify-content: flex-start;\n}\n\n/* 項目を縦に並べ、幅を最も長い項目に合わせる(左端のトリガーから開いても、横いっぱいに広がらないように) */\n.selection-menu {\n  display: flex;\n  flex-direction: column;\n}\n\n.zoom-heading {\n  gap: 16px;\n  padding: 6px 10px;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- ブラシの設定 ---- */\n\n.brush-popover {\n  display: grid;\n  gap: 8px;\n  width: 260px;\n  max-width: calc(100% - 8px);\n  /* 項目が多い水彩でも、エディタの下端で切れずにスクロールして操作できるようにする */\n  overflow-y: auto;\n  box-sizing: border-box;\n}\n\n.brush-popover[hidden] {\n  display: none;\n}\n\n.brush-heading {\n  color: var(--text);\n  font-weight: 600;\n}\n\n.brush-fields {\n  display: grid;\n  gap: 4px;\n}\n\n.brush-value {\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- 画像サイズのダイアログ ---- */\n\n.dialog {\n  /* エディタの中央に表示する。収まらない場合はダイアログの中をスクロールする */\n  inset: 0;\n  width: min(360px, calc(100% - 16px));\n  height: fit-content;\n  max-height: calc(100% - 16px);\n  margin: auto;\n  overflow-y: auto;\n  box-sizing: border-box;\n  padding: 12px 16px;\n}\n\n.dialog:not([data-open]) {\n  display: none;\n}\n\n.dialog h2 {\n  margin: 0 0 8px;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.dialog-form {\n  display: grid;\n  gap: 10px;\n}\n\n.dialog-form p {\n  margin: 0;\n}\n\n.current-size {\n  color: var(--muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.size-fields {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 8px;\n}\n\n.size-input {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.size-input .unit {\n  color: var(--muted);\n}\n\n.size-fields input {\n  flex: 1 1 auto;\n  width: 0;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n  font-variant-numeric: tabular-nums;\n}\n\n.dialog .check {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 44px;\n  cursor: pointer;\n}\n\n.dialog .check input {\n  width: 18px;\n  height: 18px;\n  margin: 0;\n  accent-color: var(--accent);\n}\n\n.dialog .modes {\n  display: flex;\n  flex-wrap: wrap;\n  column-gap: 16px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.dialog .modes legend {\n  padding: 0;\n}\n\n.method-options {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  gap: 12px;\n}\n\n.anchor-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 44px);\n  grid-auto-rows: 44px;\n  justify-content: start;\n  /* キャンバスの内容は、右から左の言語でも反転しないため、基準点の並びも反転しない */\n  direction: ltr;\n}\n\n.anchor-cell {\n  display: flex;\n  cursor: pointer;\n}\n\n.anchor-grid input {\n  width: 18px;\n  height: 18px;\n  margin: auto;\n  accent-color: var(--accent);\n  cursor: pointer;\n}\n\n.anchor-cell:has(input:disabled) {\n  cursor: default;\n}\n\n.anchor-grid input:disabled,\n.dialog select:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n\n.dialog-error {\n  color: var(--danger);\n}\n\n/* ---- パレット ---- */\n\n.btn.primary {\n  background: var(--accent);\n  color: var(--accent-text);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: var(--accent);\n  filter: brightness(1.08);\n}\n\n.btn.danger {\n  color: var(--danger);\n}\n\n.palette {\n  display: grid;\n  gap: 8px;\n  max-width: calc(100% - 8px);\n  /* 高さの低いエディタでは、下の項目(カラーコード、ボタン)まで届くよう、中をスクロールする */\n  overflow-y: auto;\n  box-sizing: border-box;\n}\n\n.palette-status,\n.palette-image-error {\n  margin: 0;\n  color: var(--muted);\n}\n\n.palette-frame {\n  display: flex;\n  justify-content: center;\n  /* 白や黒のチップも見分けられるよう、中間の色の背景に置く */\n  padding: 4px;\n  border-radius: 6px;\n  background: #808080;\n}\n\n.palette-image {\n  display: block;\n  /* 押したまま動かして色を取るため、スクロール・拡大のジェスチャーにしない */\n  touch-action: none;\n  cursor: crosshair;\n}\n\n.palette-image-error {\n  padding: 16px 8px;\n  color: #ffffff;\n}\n\n.palette-code {\n  display: flex;\n  align-items: end;\n  gap: 8px;\n}\n\n.palette-code .swatch {\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  flex: none;\n}\n\n.palette-code .field {\n  flex: 1 1 auto;\n}\n\n.color-code,\n.palette-name input {\n  width: 100%;\n  min-width: 0;\n  min-height: 44px;\n  padding: 0 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--surface);\n}\n\n.color-code {\n  font-variant-numeric: tabular-nums;\n}\n\n.color-code[aria-invalid='true'] {\n  border-color: var(--danger);\n}\n\n.palette .dialog-error {\n  margin: 0;\n}\n\n.palette-actions,\n.palette-confirm-buttons,\n.palette-dialog-buttons {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n}\n\n.palette-confirm {\n  display: grid;\n  gap: 8px;\n  padding: 8px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  background: var(--bg);\n}\n\n.palette-confirm p {\n  margin: 0;\n}\n\n.palette-dialog {\n  position: absolute;\n  inset: 0;\n  z-index: 30;\n  display: flex;\n  flex-direction: column;\n  background: var(--bg);\n}\n\n.palette-dialog > .palette-confirm {\n  margin: 8px;\n}\n\n.palette-dialog-header {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: end;\n  gap: 8px;\n  padding: 8px;\n  background: var(--surface);\n  border-block-end: 1px solid var(--border);\n}\n\n.palette-dialog h2 {\n  width: 100%;\n  margin: 0;\n  font-size: 1em;\n  font-weight: 600;\n}\n\n.palette-name {\n  flex: 1 1 160px;\n}\n\n.palette-dialog-header .dialog-error {\n  width: 100%;\n  margin: 0;\n}\n\n.palette-name input:disabled {\n  color: var(--muted);\n}\n\n.palette-stage {\n  position: relative;\n  flex: 1 1 auto;\n  min-height: 0;\n}\n\n.focus-guard {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n}\n\n/* ---- コンパクトレイアウト ---- */\n\n@container (width < 640px) or (height < 480px) {\n  .editor {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'toolbar'\n      'area';\n  }\n\n  .toolbar {\n    gap: 0;\n  }\n\n  .toolbar .separator,\n  .standard-only {\n    display: none !important;\n  }\n\n  .compact-only {\n    display: inline-flex !important;\n  }\n\n  .panel {\n    position: absolute;\n    z-index: 10;\n    inset-block: 52px 0;\n    inset-inline-end: 0;\n    width: min(320px, 100%);\n    border-inline-start: 1px solid var(--border);\n    box-shadow: var(--shadow);\n  }\n\n  .panel:not([data-open]) {\n    display: none;\n  }\n}\n";
 function bt() {
 	let e = new CSSStyleSheet();
 	return e.replaceSync(yt), e;
@@ -4109,7 +4109,7 @@ var xt = class {
 			role: "menuitem"
 		}, [M(P[e]), A("span")])]));
 		this.#x = i(), this.#S = i(), this.selectionMenu = A("div", {
-			class: "popup menu",
+			class: "popup menu selection-menu",
 			role: "menu",
 			tabindex: -1,
 			hidden: !0
@@ -4428,6 +4428,7 @@ var kt = class n {
 	#I = null;
 	#L = null;
 	#R = null;
+	#z = 0;
 	constructor(t, n) {
 		let r = Q;
 		if (Q = null, !(t instanceof HTMLElement)) throw TypeError("container には HTMLElement を指定してください");
@@ -4454,10 +4455,10 @@ var kt = class n {
 			},
 			popups: this.#s,
 			signal: this.#v.signal,
-			t: this.#z,
-			zoom: (e) => this.#se(e),
-			selectionAction: (e) => this.#ve(e),
-			openImageSize: (e) => this.#fe(e),
+			t: this.#B,
+			zoom: (e) => this.#ce(e),
+			selectionAction: (e) => this.#ye(e),
+			openImageSize: (e) => this.#pe(e),
 			hex: Me(),
 			store: this.#f,
 			nested: !!r,
@@ -4465,13 +4466,13 @@ var kt = class n {
 			locale: () => this.#y,
 			colorScheme: () => this.#b,
 			pixelRatio: () => this.#S,
-			createNested: (e, t) => this.#Ee(e, t),
-			setInert: (e) => this.#De(e),
+			createNested: (e, t) => this.#De(e, t),
+			setInert: (e) => this.#Oe(e),
 			closed: (e) => {
 				e !== null && this.#m.select(e), this.#c.colorButton.focus();
 			}
 		};
-		this.#c = new St(p), this.#l = new at(p), this.#u = new it(p), this.#h = r ? null : new pt(p), this.#m = new _t(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.drawingPopover, this.#c.selectionToolPopover, this.#c.selectionMenu, this.#c.brushPopover.el, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#Te(), t.appendChild(this.#e);
+		this.#c = new St(p), this.#l = new at(p), this.#u = new it(p), this.#h = r ? null : new pt(p), this.#m = new _t(p), d.prepend(this.#c.el), d.append(this.#l.el), this.#t.append(this.#c.widthPopover, this.#c.drawingPopover, this.#c.selectionToolPopover, this.#c.selectionMenu, this.#c.brushPopover.el, this.#c.zoomPopover, this.#c.moreMenu, this.#m.el, this.#u.el), this.#h && this.#t.append(this.#h.el), this.#Ee(), t.appendChild(this.#e);
 		let m = typeof devicePixelRatio == "number" ? devicePixelRatio : 0;
 		this.#S = s.pixelRatio === void 0 ? m > 0 ? m : 1 : s.pixelRatio;
 		let h = (e, t) => e > 0 ? Math.max(1, Math.floor(e * this.#S)) : t;
@@ -4485,33 +4486,33 @@ var kt = class n {
 		} catch (e) {
 			throw this.#e.remove(), e;
 		}
-		c && this.#f.load(c).catch(() => {}), s.pointerTypes !== void 0 && (this.#C.pointerTypes = [...s.pointerTypes]), this.#C.palmRejection = s.palmRejection ?? !1, this.#we(), this.#B(), this.#ue(), this.#ee(), this.#re(), this.#i = new ResizeObserver(() => {
-			this.#ee(), this.#re(), this.#s.reposition();
+		c && this.#f.load(c).catch(() => {}), s.pointerTypes !== void 0 && (this.#C.pointerTypes = [...s.pointerTypes]), this.#C.palmRejection = s.palmRejection ?? !1, this.#Te(), this.#V(), this.#de(), this.#te(), this.#ie(), this.#i = new ResizeObserver(() => {
+			this.#te(), this.#ie(), this.#s.reposition();
 		}), this.#i.observe(this.#t), this.#i.observe(this.#n);
 	}
 	getPaint79() {
-		return this.#Ce(), this.#o;
+		return this.#we(), this.#o;
 	}
 	setLocale(e) {
-		this.#Ce(), this.#y = i(e), this.#o.setLocale(this.#y), this.#we();
+		this.#we(), this.#y = i(e), this.#o.setLocale(this.#y), this.#Te();
 	}
 	getLocale() {
-		return this.#Ce(), this.#y;
+		return this.#we(), this.#y;
 	}
 	setColorScheme(e) {
-		this.#Ce(), this.#b = S(e, "scheme"), this.#Te();
+		this.#we(), this.#b = S(e, "scheme"), this.#Ee();
 	}
 	getColorScheme() {
-		return this.#Ce(), this.#b;
+		return this.#we(), this.#b;
 	}
 	setPalettes(e) {
-		return this.#Ce(), this.#f.load(et(e));
+		return this.#we(), this.#f.load(et(e));
 	}
 	on(e, t) {
-		this.#Ce(), this.#d.on(e, t);
+		this.#we(), this.#d.on(e, t);
 	}
 	off(e, t) {
-		if (this.#Ce(), typeof t != "function") throw TypeError("listener には関数を指定してください");
+		if (this.#we(), typeof t != "function") throw TypeError("listener には関数を指定してください");
 		this.#d.off(e, t);
 	}
 	destroy() {
@@ -4523,8 +4524,8 @@ var kt = class n {
 			this.#e.remove();
 		}
 	}
-	#z = (e, t) => st(this.#y, e, t);
-	#B() {
+	#B = (e, t) => st(this.#y, e, t);
+	#V() {
 		let e = this.#o, t = (t, n) => {
 			e.on(t, n), this.#_.push(() => {
 				try {
@@ -4533,18 +4534,18 @@ var kt = class n {
 			});
 		};
 		t("toolchange", () => {
-			this.#c.renderTool(), this.#m.renderColor(), this.#_e();
-		}), t("brushchange", () => this.#c.renderBrush()), t("historychange", () => this.#pe()), t("layerchange", () => {
-			this.#l.render(), this.#ge();
-		}), t("selectionchange", () => this.#ge()), t("readonlychange", () => this.#ue()), t("strokestart", () => this.#A = !0), t("strokeend", () => this.#k = null), t("change", () => {
-			this.#re(), this.#u.refreshSize();
+			this.#c.renderTool(), this.#m.renderColor(), this.#ve();
+		}), t("brushchange", () => this.#c.renderBrush()), t("historychange", () => this.#me()), t("layerchange", () => {
+			this.#l.render(), this.#_e();
+		}), t("selectionchange", () => this.#_e()), t("readonlychange", () => this.#de()), t("strokestart", () => this.#A = !0), t("strokeend", () => this.#k = null), t("change", () => {
+			this.#ie(), this.#u.refreshSize();
 		});
 		let n = (e, t, n, r = !1) => {
 			e.addEventListener(t, n, r), this.#_.push(() => e.removeEventListener(t, n, r));
 		};
 		n(this.#t, "pointerdown", (e) => {
 			let t = e.composedPath()[0];
-			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault(), e.pointerType === "touch" && this.#q(e));
+			t instanceof Node && this.#s.handlePointerDown(t, this.#n) && (e.stopPropagation(), e.preventDefault(), e.pointerType === "touch" && this.#J(e));
 		}, !0), n(this.#n, "pointerdown", () => this.#w = this.#o.getTool(), !0), n(this.#n, "pointerdown", (e) => {
 			this.#n.focus({ preventScroll: !0 });
 			let t = e.composedPath()[0] === this.#o.getCanvas();
@@ -4563,14 +4564,14 @@ var kt = class n {
 				id: e.pointerId,
 				type: e.pointerType
 			}, this.#M = null), this.#A = !1;
-		}), n(this.#n, "pointerdown", (e) => this.#W(e), !0), n(this.#n, "pointermove", (e) => this.#G(e), !0);
+		}), n(this.#n, "pointerdown", (e) => this.#G(e), !0), n(this.#n, "pointermove", (e) => this.#K(e), !0);
 		for (let e of [
 			"pointerup",
 			"pointercancel",
 			"lostpointercapture"
-		]) n(this.#n, e, (e) => this.#K(e), !0);
-		n(this.#n, "pointerdown", (e) => this.#J(e), !0), n(this.#n, "pointermove", (e) => this.#Y(e), !0);
-		for (let e of ["pointerup", "pointercancel"]) n(this.#n, e, (e) => this.#X(e), !0);
+		]) n(this.#n, e, (e) => this.#q(e), !0);
+		n(this.#n, "pointerdown", (e) => this.#Y(e), !0), n(this.#n, "pointermove", (e) => this.#X(e), !0);
+		for (let e of ["pointerup", "pointercancel"]) n(this.#n, e, (e) => this.#Z(e), !0);
 		for (let e of [
 			"pointerup",
 			"pointercancel",
@@ -4580,22 +4581,22 @@ var kt = class n {
 		});
 		n(this.#n, "pointermove", (e) => {
 			this.#k?.id === e.pointerId && e.pointerType === "mouse" && e.buttons === 0 && (this.#k = null);
-		}), n(this.#t, "keydown", (e) => this.#V(e)), n(this.#t, "paste", (e) => this.#xe(e)), n(this.#t, "keyup", (e) => {
-			e.key === " " && this.#U(!1);
-		}), n(this.#n, "focusout", () => this.#U(!1));
+		}), n(this.#t, "keydown", (e) => this.#H(e)), n(this.#t, "paste", (e) => this.#Se(e)), n(this.#t, "keyup", (e) => {
+			e.key === " " && this.#W(!1);
+		}), n(this.#n, "focusout", () => this.#W(!1));
 		let r = this.#e.ownerDocument.defaultView;
 		if (r) {
-			let e = () => this.#U(!1);
+			let e = () => this.#W(!1);
 			r.addEventListener("blur", e), this.#_.push(() => r.removeEventListener("blur", e));
 		}
-		let i = (e) => this.#$(e);
+		let i = (e) => this.#ee(e);
 		this.#n.addEventListener("wheel", i, { passive: !1 }), this.#_.push(() => this.#n.removeEventListener("wheel", i));
 		for (let e of [
 			"gesturestart",
 			"gesturechange",
 			"gestureend"
 		]) {
-			let t = (e) => this.#Q(e);
+			let t = (e) => this.#$(e);
 			this.#n.addEventListener(e, t), this.#_.push(() => this.#n.removeEventListener(e, t));
 		}
 		n(this.#c.layersButton, "click", () => this.#s.toggle(this.#l.el, this.#c.layersButton, {
@@ -4607,7 +4608,7 @@ var kt = class n {
 		});
 		this.#_.push(a);
 	}
-	#V(e) {
+	#H(e) {
 		let t = e.composedPath()[0], n = {
 			key: e.key,
 			code: e.code,
@@ -4621,12 +4622,12 @@ var kt = class n {
 		if (this.#h?.isOpen) return;
 		let r = this.#u.isOpen;
 		if (!r && t === this.#n && me(n)) {
-			e.preventDefault(), this.#U(!0);
+			e.preventDefault(), this.#W(!0);
 			return;
 		}
 		let i = le(n);
 		if (!r && i && t === this.#n && this.#o.getTool() === "move") {
-			e.preventDefault(), this.#me() && this.#o.moveSelectedPixels(i.dx, i.dy);
+			e.preventDefault(), this.#he() && this.#o.moveSelectedPixels(i.dx, i.dy);
 			return;
 		}
 		let a = ce(n, Tt());
@@ -4637,10 +4638,10 @@ var kt = class n {
 		if (a !== null && !r) {
 			let t = this.#o, n = t.isReadOnly();
 			if (a === "paste" || a === "pasteInPlace") {
-				this.#be(a === "pasteInPlace");
+				this.#xe(a === "pasteInPlace");
 				return;
 			}
-			e.preventDefault(), a === "undo" && !n ? t.undo() : a === "redo" && !n ? t.redo() : a === "pen" || a === "eraser" || a === "eyedropper" || a === "marquee" || a === "lasso" || a === "move" ? t.setTool(a) : a === "drawingTool" ? t.setTool(Te(t.getTool())) : a === "zoomIn" || a === "zoomOut" || a === "zoomFit" || a === "zoom100" ? this.#se(a) : a !== "undo" && a !== "redo" && this.#ve(a);
+			e.preventDefault(), a === "undo" && !n ? t.undo() : a === "redo" && !n ? t.redo() : a === "pen" || a === "eraser" || a === "eyedropper" || a === "marquee" || a === "lasso" || a === "move" ? t.setTool(a) : a === "drawingTool" ? t.setTool(Te(t.getTool())) : a === "zoomIn" || a === "zoomOut" || a === "zoomFit" || a === "zoom100" ? this.#ce(a) : a !== "undo" && a !== "redo" && this.#ye(a);
 			return;
 		}
 		if (e.key !== "Tab") return;
@@ -4650,17 +4651,17 @@ var kt = class n {
 		let s = this.#e.shadowRoot.activeElement, c = s instanceof HTMLElement ? o.indexOf(s) : -1;
 		o[e.shiftKey ? c <= 0 ? o.length - 1 : c - 1 : c < 0 || c === o.length - 1 ? 0 : c + 1].focus();
 	}
-	#H(e, t) {
+	#U(e, t) {
 		let n = this.#n.getBoundingClientRect();
 		return {
 			x: e - n.left - this.#n.clientLeft,
 			y: t - n.top - this.#n.clientTop
 		};
 	}
-	#U(e) {
+	#W(e) {
 		this.#P = e, e ? this.#n.dataset.hand = "" : delete this.#n.dataset.hand;
 	}
-	#W(e) {
+	#G(e) {
 		if (this.#P && (e.stopPropagation(), e.preventDefault(), !(this.#F && this.#F.id !== e.pointerId) && !(e.pointerType === "touch" && this.#N && !e.isPrimary) && (e.pointerType !== "mouse" || e.button === 0))) {
 			try {
 				this.#n.setPointerCapture(e.pointerId);
@@ -4672,34 +4673,34 @@ var kt = class n {
 			}, this.#n.dataset.panning = "";
 		}
 	}
-	#G(e) {
+	#K(e) {
 		let t = this.#F;
 		if (!t || e.pointerId !== t.id) return;
 		if (e.stopPropagation(), e.pointerType === "mouse" && e.buttons === 0) {
-			this.#K(e);
+			this.#q(e);
 			return;
 		}
 		let n = e.clientX - t.x, r = e.clientY - t.y;
 		if (t.x = e.clientX, t.y = e.clientY, this.#k) return;
 		let i = this.#T;
-		this.#ie({
+		this.#ae({
 			scale: i.scale,
 			x: i.x + n,
 			y: i.y + r
 		});
 	}
-	#K(e) {
+	#q(e) {
 		this.#F?.id === e.pointerId && (e.stopPropagation(), this.#F = null, delete this.#n.dataset.panning);
 	}
-	#q(e) {
+	#J(e) {
 		e.isPrimary && (this.#j.clear(), this.#M = null, this.#N = !1), this.#j.set(e.pointerId, {
 			x: e.clientX,
 			y: e.clientY
 		});
 	}
-	#J(e) {
+	#Y(e) {
 		if (e.pointerType !== "touch") return;
-		if (this.#q(e), this.#N) {
+		if (this.#J(e), this.#N) {
 			e.stopPropagation(), e.preventDefault();
 			return;
 		}
@@ -4710,7 +4711,7 @@ var kt = class n {
 			this.#n.setPointerCapture(e);
 		} catch {}
 		this.#F && (this.#F = null, delete this.#n.dataset.panning);
-		let r = this.#Z(n);
+		let r = this.#Q(n);
 		this.#M = {
 			ids: n,
 			dist: r.dist,
@@ -4718,7 +4719,7 @@ var kt = class n {
 			view: this.#T
 		}, this.#N = !0;
 	}
-	#Y(e) {
+	#X(e) {
 		if (!this.#j.has(e.pointerId) || (this.#j.set(e.pointerId, {
 			x: e.clientX,
 			y: e.clientY
@@ -4726,26 +4727,26 @@ var kt = class n {
 		e.stopPropagation();
 		let t = this.#M;
 		if (!t || !t.ids.includes(e.pointerId)) return;
-		let { dist: n, mid: r } = this.#Z(t.ids), i = t.view, a = g(i.scale * n / Math.max(1, t.dist), this.#ae());
+		let { dist: n, mid: r } = this.#Q(t.ids), i = t.view, a = g(i.scale * n / Math.max(1, t.dist), this.#oe());
 		if (i.scale <= 0) return;
 		let o = (t.mid.x - i.x) / i.scale, s = (t.mid.y - i.y) / i.scale;
-		this.#ie({
+		this.#ae({
 			scale: a,
 			x: r.x - o * a,
 			y: r.y - s * a
 		});
 	}
-	#X(e) {
+	#Z(e) {
 		this.#j.delete(e.pointerId) && (this.#M?.ids.includes(e.pointerId) && (this.#M = null), this.#j.size === 0 && (this.#N = !1));
 	}
-	#Z(e) {
+	#Q(e) {
 		let t = this.#j.get(e[0]), n = this.#j.get(e[1]);
 		return {
 			dist: Math.hypot(t.x - n.x, t.y - n.y),
-			mid: this.#H((t.x + n.x) / 2, (t.y + n.y) / 2)
+			mid: this.#U((t.x + n.x) / 2, (t.y + n.y) / 2)
 		};
 	}
-	#Q(e) {
+	#$(e) {
 		if (e.preventDefault(), e.type === "gestureend") {
 			this.#I = null;
 			return;
@@ -4757,53 +4758,53 @@ var kt = class n {
 		});
 		let t = this.#I;
 		if ((this.#j.size > 0 || this.#k) && (t.ignored = !0), t.ignored || e.type === "gesturestart") return;
-		let n = this.#H(e.clientX, e.clientY);
-		this.#oe(t.scale * e.scale / t.base, n.x, n.y);
+		let n = this.#U(e.clientX, e.clientY);
+		this.#se(t.scale * e.scale / t.base, n.x, n.y);
 	}
-	#$(e) {
+	#ee(e) {
 		let t = this.#D;
 		if (!t) return;
-		let n = this.#ne();
+		let n = this.#re();
 		if (e.ctrlKey || e.metaKey || e.altKey) {
 			if (e.preventDefault(), this.#k || this.#I) return;
-			let t = ee(e.deltaY, e.deltaMode, n.height), r = this.#H(e.clientX, e.clientY);
-			this.#oe(this.#T.scale * t, r.x, r.y);
+			let t = ee(e.deltaY, e.deltaMode, n.height), r = this.#U(e.clientX, e.clientY);
+			this.#se(this.#T.scale * t, r.x, r.y);
 			return;
 		}
 		let { dx: r, dy: i } = te(e.deltaX, e.deltaY, e.deltaMode, e.shiftKey, n.height), a = this.#T, o = r !== 0 && f(t.width, a.scale, n.width), s = i !== 0 && f(t.height, a.scale, n.height);
-		(o || s) && (e.preventDefault(), this.#k || this.#ie({
+		(o || s) && (e.preventDefault(), this.#k || this.#ae({
 			scale: a.scale,
 			x: a.x + (o ? r : 0),
 			y: a.y + (s ? i : 0)
 		}));
 	}
-	#ee() {
+	#te() {
 		let e = getComputedStyle(this.#t), t = s(parseFloat(e.width) || 0, parseFloat(e.height) || 0);
 		if (t === this.#a && this.#t.dataset.layout) return;
-		this.#a = t, this.#t.dataset.layout = t, this.#de({ restoreFocus: !1 });
+		this.#a = t, this.#t.dataset.layout = t, this.#fe({ restoreFocus: !1 });
 		let n = this.#l.el;
 		this.#c.updateRoving(), t === "compact" ? (n.setAttribute("role", "dialog"), n.setAttribute("aria-modal", "true")) : (n.removeAttribute("role"), n.removeAttribute("aria-modal"));
 	}
-	#te() {
+	#ne() {
 		try {
 			return this.#o.getSize();
 		} catch {
 			return null;
 		}
 	}
-	#ne() {
+	#re() {
 		return {
 			width: this.#n.clientWidth,
 			height: this.#n.clientHeight
 		};
 	}
-	#re() {
-		let e = this.#te();
+	#ie() {
+		let e = this.#ne();
 		if (!e) return;
 		let t = {
 			width: e.width / this.#S,
 			height: e.height / this.#S
-		}, n = this.#ne(), r = this.#D;
+		}, n = this.#re(), r = this.#D;
 		if (r && r.width === t.width && r.height === t.height || (this.#E = !0), this.#E) this.#T = _(n, t);
 		else {
 			let e = this.#T, r = (n.width - this.#O.width) / 2, i = (n.height - this.#O.height) / 2, a = {
@@ -4813,42 +4814,42 @@ var kt = class n {
 			}, o = g(e.scale, _(n, t).scale), s = o === e.scale || e.scale <= 0 ? a : h(a, o, n.width / 2, n.height / 2);
 			this.#T = m(s, n, t);
 		}
-		this.#D = t, this.#O = n, this.#ce();
+		this.#D = t, this.#O = n, this.#le();
 	}
-	#ie(e) {
+	#ae(e) {
 		let t = this.#D;
-		t && (this.#E = !1, this.#T = m(e, this.#ne(), t), this.#ce());
+		t && (this.#E = !1, this.#T = m(e, this.#re(), t), this.#le());
 	}
-	#ae() {
+	#oe() {
 		let e = this.#D;
-		return e ? _(this.#ne(), e).scale : 1;
+		return e ? _(this.#re(), e).scale : 1;
 	}
-	#oe(e, t, n) {
-		let r = g(e, this.#ae()), i = this.#ne(), a = this.#T;
-		a.scale <= 0 ? this.#ie({
+	#se(e, t, n) {
+		let r = g(e, this.#oe()), i = this.#re(), a = this.#T;
+		a.scale <= 0 ? this.#ae({
 			scale: r,
 			x: 0,
 			y: 0
-		}) : this.#ie(h(a, r, t ?? i.width / 2, n ?? i.height / 2));
+		}) : this.#ae(h(a, r, t ?? i.width / 2, n ?? i.height / 2));
 	}
-	#se(e) {
+	#ce(e) {
 		if (this.#k) return;
 		if (e === "zoomFit") {
-			this.#E = !0, this.#re();
+			this.#E = !0, this.#ie();
 			return;
 		}
 		if (e === "zoom100") {
-			this.#oe(1);
+			this.#se(1);
 			return;
 		}
 		let t = d(this.#T.scale, e === "zoomIn" ? 1 : -1);
-		t !== null && this.#oe(t);
-	}
-	#ce() {
-		let { scale: e, x: t, y: n } = this.#T, r = this.#r.style;
-		r.transform = `translate(${t}px, ${n}px) scale(${e})`, r.setProperty("--zoom", String(Math.max(e, 1e-6))), r.imageRendering = ne(e, typeof devicePixelRatio == "number" ? devicePixelRatio : 1, this.#S) ? "pixelated" : "", this.#le();
+		t !== null && this.#se(t);
 	}
 	#le() {
+		let { scale: e, x: t, y: n } = this.#T, r = this.#r.style;
+		r.transform = `translate(${t}px, ${n}px) scale(${e})`, r.setProperty("--zoom", String(Math.max(e, 1e-6))), r.imageRendering = ne(e, typeof devicePixelRatio == "number" ? devicePixelRatio : 1, this.#S) ? "pixelated" : "", this.#ue();
+	}
+	#ue() {
 		let e = this.#T.scale;
 		this.#c.renderZoom({
 			value: y(e, this.#y),
@@ -4857,10 +4858,10 @@ var kt = class n {
 			canZoomOut: d(e, -1) !== null
 		});
 	}
-	#ue() {
-		this.#c.renderTool(), this.#l.render(), this.#pe(), this.#ge(), this.#_e(), this.#o.isReadOnly() && this.#u.isOpen && this.#de();
+	#de() {
+		this.#c.renderTool(), this.#l.render(), this.#me(), this.#_e(), this.#ve(), this.#o.isReadOnly() && this.#u.isOpen && this.#fe();
 	}
-	#de(e) {
+	#fe(e) {
 		let t = this.#s.current;
 		if (!t) return;
 		let n = this.#e.shadowRoot, r = t.contains(n.activeElement);
@@ -4868,17 +4869,17 @@ var kt = class n {
 		let i = n.activeElement, a = i instanceof HTMLElement && i.getClientRects().length > 0 && !i.disabled;
 		r && !a && this.#n.focus({ preventScroll: !0 });
 	}
-	#fe(e) {
+	#pe(e) {
 		this.#u.isOpen ? this.#s.close() : this.#o.isReadOnly() || this.#u.open(e);
 	}
-	#pe() {
+	#me() {
 		this.#c.renderHistory(this.#o.isReadOnly());
 	}
-	#me() {
+	#he() {
 		let e = this.#o, t = e.getLayer(e.getActiveLayerId());
 		return !e.isReadOnly() && !!t && t.visible && !t.locked;
 	}
-	#he() {
+	#ge() {
 		let e = this.#o, t = e.getLayer(e.getActiveLayerId()), n = e.hasSelection();
 		return de({
 			hasSelection: n,
@@ -4887,14 +4888,14 @@ var kt = class n {
 			layerDrawable: !!t && t.visible && !t.locked
 		});
 	}
-	#ge() {
-		this.#c.renderSelection(this.#he());
-	}
 	#_e() {
+		this.#c.renderSelection(this.#ge());
+	}
+	#ve() {
 		this.#n.dataset.tool = this.#o.getTool();
 	}
-	#ve(e) {
-		if (!this.#he()[e]) return;
+	#ye(e) {
+		if (!this.#ge()[e]) return;
 		let t = this.#o;
 		switch (e) {
 			case "selectAll":
@@ -4912,42 +4913,48 @@ var kt = class n {
 			case "cut":
 			case "copy":
 			case "copyMerged":
-				this.#ye(e);
+				this.#be(e);
 				break;
 			case "paste":
-			case "pasteInPlace": this.#Se(e === "pasteInPlace", void 0);
+			case "pasteInPlace": this.#Ce(e === "pasteInPlace", void 0);
 		}
 	}
-	#ye(e) {
-		let t = this.#o, n = t.getSelectionBounds(), r = e === "cut" ? t.cut() : t.copy(e === "copyMerged" ? { merged: !0 } : void 0);
-		this.#L = {
+	#be(e) {
+		let t = this.#o, n = t.getSelectionBounds(), r = e === "cut" ? t.cut() : t.copy(e === "copyMerged" ? { merged: !0 } : void 0), i = this.#L, a = {
 			blob: r.catch(() => null),
 			x: n?.x ?? 0,
 			y: n?.y ?? 0,
 			synced: Dt(r)
 		};
+		a.synced.then((e) => a.syncedValue = e), a.blob.then((e) => {
+			!e && this.#L === a && (this.#L = i);
+		}), this.#L = a;
 	}
-	#be(e) {
+	#xe(e) {
 		this.#R && clearTimeout(this.#R.timer);
 		let t = setTimeout(() => {
-			this.#R = null, this.#he()[e ? "pasteInPlace" : "paste"] && this.#Se(e, null);
+			this.#R = null, this.#z = performance.now() + 1e3, this.#ge()[e ? "pasteInPlace" : "paste"] && this.#Ce(e, null);
 		}, 100);
 		this.#R = {
 			inPlace: e,
 			timer: t
 		};
 	}
-	#xe(e) {
+	#Se(e) {
 		let t = this.#R;
-		if (t && clearTimeout(t.timer), this.#R = null, $(e.composedPath()[0]) || this.#u.isOpen || this.#h?.isOpen) return;
+		if (t && clearTimeout(t.timer), this.#R = null, !t && performance.now() < this.#z) {
+			this.#z = 0, e.preventDefault();
+			return;
+		}
+		if ($(e.composedPath()[0]) || this.#u.isOpen || this.#h?.isOpen) return;
 		let n = t?.inPlace ?? !1;
-		if (!this.#he()[n ? "pasteInPlace" : "paste"]) return;
+		if (!this.#ge()[n ? "pasteInPlace" : "paste"]) return;
 		e.preventDefault();
 		let r = Array.from(e.clipboardData?.items ?? []).find((e) => e.kind === "file" && e.type.startsWith("image/"));
-		this.#Se(n, r?.getAsFile() ?? null);
+		this.#Ce(n, r?.getAsFile() ?? null);
 	}
-	async #Se(e, t) {
-		let n = this.#L, r = n ? await n.synced : !1, i = fe(e, n ? { synced: r } : null), a, o = null;
+	async #Ce(e, t) {
+		let n = this.#L, r = n ? n.syncedValue ?? await n.synced : !1, i = fe(e, n ? { synced: r } : null), a, o = null;
 		if (i === "internalInPlace" ? (a = await n.blob, o = {
 			x: n.x,
 			y: n.y
@@ -4965,17 +4972,17 @@ var kt = class n {
 			s.close();
 		}
 	}
-	#Ce() {
+	#we() {
 		if (this.#x) throw Error("この Paint79Editor インスタンスは destroy() 済みです");
 	}
-	#we() {
-		let e = this.#y;
-		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", st(e, "drawingArea")), this.#c.applyLocale(), this.#le(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
-	}
 	#Te() {
+		let e = this.#y;
+		this.#t.lang = e, this.#t.dir = a(e) ? "rtl" : "ltr", this.#n.setAttribute("aria-label", st(e, "drawingArea")), this.#c.applyLocale(), this.#ue(), this.#l.applyLocale(), this.#u.applyLocale(), this.#m.applyLocale(), this.#h?.applyLocale(), this.#s.reposition();
+	}
+	#Ee() {
 		this.#t.dataset.scheme = this.#b, this.#h?.applyColorScheme();
 	}
-	#Ee(e, t) {
+	#De(e, t) {
 		Q = { store: this.#f };
 		try {
 			return new n(e, {
@@ -4990,7 +4997,7 @@ var kt = class n {
 			Q = null;
 		}
 	}
-	#De(e) {
+	#Oe(e) {
 		this.#s.close({ restoreFocus: !1 }), this.#g.inert = e;
 	}
 };

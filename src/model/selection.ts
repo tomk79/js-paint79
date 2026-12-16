@@ -89,6 +89,9 @@ export function isSelected(m: Mask, x: number, y: number): boolean {
  * キャンバスの外の部分は含めない。選択される画素がなければ null
  */
 export function rectMask(a: Point, b: Point, canvas: CanvasSize): Mask | null {
+  // 動かさずに離した場合(クリック)は、図形の内側がない(docs/specs/selection.md の「選択ツール」)。
+  // 中心が辺の上の画素を選ぶ規則を当てはめると、画素の中心を押したときに 1 画素が選ばれてしまう
+  if (a.x === b.x && a.y === b.y) return null;
   // 画素 x の中心 x + 0.5 が [min, max] に入る x の範囲
   const { x0, y0, x1, y1 } = clipToCanvas(
     Math.ceil(Math.min(a.x, b.x) - 0.5),
@@ -267,40 +270,76 @@ export function maskRunsPath(m: Mask): string {
   return parts.join('');
 }
 
+// 辺の向き(y は下向き)。右回りの順に並べ、右に曲がる向きを (i + 1) % 4 で求められるようにする
+const DIRS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+
 /**
  * 選択範囲の境界(選択されている画素と、されていない画素の間の辺)だけを表すパス(SVG のパスの書式)。
- * 同じ直線上で続く辺は 1 本にまとめる。選択範囲の枠の表示に使う
+ * 輪郭ごとに 1 本の閉じたパスにし、同じ直線上で続く辺はまとめる。選択範囲の枠の表示に使う。
+ * 辺を短く分けると、破線の模様が辺ごとにやり直しになり、斜めの辺の階段で線が見えなくなることがあるため、
+ * 輪郭をたどってつなげる
  */
 export function maskEdgesPath(m: Mask): string {
+  const { width: w, height: h } = m;
   const at = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < m.width && y < m.height && m.data[y * m.width + x] === 1;
-  const parts: string[] = [];
-  // 横の辺: 行 y - 1 と行 y の境目
-  for (let y = 0; y <= m.height; y++) {
-    let x = 0;
-    while (x < m.width) {
-      if (at(x, y - 1) === at(x, y)) {
-        x++;
-        continue;
-      }
-      const start = x;
+    x >= 0 && y >= 0 && x < w && y < h && m.data[y * w + x] === 1;
+  // 頂点 (x, y) から出る、まだたどっていない辺の向き(DIRS の番号のビット)。
+  // 選択されている画素が、進む向きの右側になるように向きを付ける(外側の輪郭は右回り、穴は左回り)
+  const stride = w + 1;
+  const out = new Uint8Array(stride * (h + 1));
+  for (let y = 0; y <= h; y++) {
+    for (let x = 0; x < w; x++) {
       const above = at(x, y - 1);
-      while (x < m.width && at(x, y - 1) !== at(x, y) && at(x, y - 1) === above) x++;
-      parts.push(`M${m.x + start} ${m.y + y}H${m.x + x}`);
+      const below = at(x, y);
+      if (below && !above) out[y * stride + x]! |= 1 << 0;
+      else if (above && !below) out[y * stride + x + 1]! |= 1 << 2;
     }
   }
-  // 縦の辺: 列 x - 1 と列 x の境目
-  for (let x = 0; x <= m.width; x++) {
-    let y = 0;
-    while (y < m.height) {
-      if (at(x - 1, y) === at(x, y)) {
-        y++;
-        continue;
-      }
-      const start = y;
+  for (let x = 0; x <= w; x++) {
+    for (let y = 0; y < h; y++) {
       const left = at(x - 1, y);
-      while (y < m.height && at(x - 1, y) !== at(x, y) && at(x - 1, y) === left) y++;
-      parts.push(`M${m.x + x} ${m.y + start}V${m.y + y}`);
+      const right = at(x, y);
+      if (left && !right) out[y * stride + x]! |= 1 << 1;
+      else if (right && !left) out[(y + 1) * stride + x]! |= 1 << 3;
+    }
+  }
+  const parts: string[] = [];
+  // 横の辺から始める(最初の区間を H で書き、閉じる区間を Z で表す)
+  for (let v = 0; v < out.length; v++) {
+    let bits = out[v]! & ((1 << 0) | (1 << 2));
+    while (bits) {
+      const first = bits & (1 << 0) ? 0 : 2;
+      const x0 = v % stride;
+      const y0 = Math.floor(v / stride);
+      let x = x0;
+      let y = y0;
+      let dir = first;
+      const corners: [number, number][] = [];
+      for (;;) {
+        out[y * stride + x]! &= ~(1 << dir);
+        x += DIRS[dir]![0];
+        y += DIRS[dir]![1];
+        if (x === x0 && y === y0) break;
+        // 角だけで接する画素を別の輪郭にするため、右、まっすぐ、左の順に選ぶ
+        const here = out[y * stride + x]!;
+        const next = [1, 0, 3].map((t) => (dir + t) % 4).find((d) => here & (1 << d));
+        if (next === undefined) break;
+        if (next !== dir) corners.push([x, y]);
+        dir = next;
+      }
+      let d = `M${m.x + x0} ${m.y + y0}`;
+      let horizontal = true;
+      for (const [cx, cy] of corners) {
+        d += horizontal ? `H${m.x + cx}` : `V${m.y + cy}`;
+        horizontal = !horizontal;
+      }
+      parts.push(`${d}Z`);
+      bits = out[v]! & ((1 << 0) | (1 << 2));
     }
   }
   return parts.join('');

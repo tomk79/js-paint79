@@ -66,6 +66,8 @@ export declare function maskBoundsWithin(m: Mask, canvas: CanvasSize): PixelRect
 export declare function maskRunsPath(m: Mask): string;
 /**
  * 選択範囲の境界(選択されている画素と、されていない画素の間の辺)だけを表すパス(SVG のパスの書式)。
- * 同じ直線上で続く辺は 1 本にまとめる。選択範囲の枠の表示に使う
+ * 輪郭ごとに 1 本の閉じたパスにし、同じ直線上で続く辺はまとめる。選択範囲の枠の表示に使う。
+ * 辺を短く分けると、破線の模様が辺ごとにやり直しになり、斜めの辺の階段で線が見えなくなることがあるため、
+ * 輪郭をたどってつなげる
  */
 export declare function maskEdgesPath(m: Mask): string;

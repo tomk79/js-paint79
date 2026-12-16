@@ -226,6 +226,16 @@ test.describe('システムのクリップボードに書き込める場合', ()
     expectColor(await pixel(page, 25, 35), RED, 0);
   });
 
+  test('Mod + X でカットし、システムのクリップボードに書き込む', async ({ page }) => {
+    await focusArea(page);
+    await page.keyboard.press('ControlOrMeta+x');
+    await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);
+    expectColor(await pixel(page, 25, 35), [0, 0, 0, 0], 0);
+    await page.keyboard.press('ControlOrMeta+Shift+V');
+    await waitLayers(page, 2);
+    expectColor(await pixel(page, 25, 35), RED, 0);
+  });
+
   test('読み取り専用モードでは、ペーストしない', async ({ page }) => {
     await menuItem(page, 'コピー');
     await expect.poll(() => page.evaluate(() => window.__clip.written.length)).toBe(1);

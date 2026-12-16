@@ -47,6 +47,10 @@ describe('rectMask', () => {
     expect(m).toMatchObject({ x: 1, y: 1, width: 3, height: 1 });
   });
 
+  test('2 点が同じ(動かさずに離した)場合は、画素の中心にあっても null(図形の内側がない)', () => {
+    expect(rectMask({ x: 2.5, y: 2.5 }, { x: 2.5, y: 2.5 }, canvas)).toBeNull();
+  });
+
   test('中心を含まない矩形は null(選択範囲なし)', () => {
     expect(rectMask({ x: 2, y: 2 }, { x: 2, y: 2 }, canvas)).toBeNull();
     expect(rectMask({ x: 1.6, y: 1 }, { x: 2.4, y: 5 }, canvas)).toBeNull();
@@ -251,7 +255,43 @@ describe('パス', () => {
     expect(maskRunsPath(l)).toBe('M1 1h3v1h-3zM1 2h1v1h-1z');
   });
 
-  test('maskEdgesPath は境界の辺だけをまとめて表す', () => {
-    expect(maskEdgesPath(l)).toBe('M1 1H4M2 2H4M1 3H2M1 1V3M2 2V3M4 1V2');
+  // 枠の破線を途切れずに流すため、境界は輪郭ごとに 1 本の閉じたパスにする
+  test('maskEdgesPath は、境界を輪郭ごとに 1 本の閉じたパスで表す(同じ直線上の辺はまとめる)', () => {
+    expect(maskEdgesPath(l)).toBe('M1 1H4V2H2V3H1Z');
+  });
+
+  test('maskEdgesPath は、穴の輪郭も別の閉じたパスで表す', () => {
+    const ring = combineMasks(
+      rectMask({ x: 0, y: 0 }, { x: 3, y: 3 }, canvas),
+      rectMask({ x: 1, y: 1 }, { x: 2, y: 2 }, canvas),
+      'subtract',
+      canvas,
+    )!;
+    expect(maskEdgesPath(ring)).toBe('M0 0H3V3H0ZM2 1H1V2H2Z');
+  });
+
+  test('maskEdgesPath は、角だけで接する画素を別の輪郭にする', () => {
+    const diagonal = combineMasks(
+      rectMask({ x: 0, y: 0 }, { x: 1, y: 1 }, canvas),
+      rectMask({ x: 1, y: 1 }, { x: 2, y: 2 }, canvas),
+      'add',
+      canvas,
+    )!;
+    expect(maskEdgesPath(diagonal)).toBe('M0 0H1V1H0ZM1 1H2V2H1Z');
+  });
+
+  test('maskEdgesPath は、斜めの辺の階段も 1 本につなげる', () => {
+    const stairs = polygonMask(
+      [
+        { x: 0, y: 0 },
+        { x: 3, y: 0 },
+        { x: 0, y: 3 },
+      ],
+      canvas,
+    )!;
+    // 輪郭が 1 つなら、M と Z は 1 つずつ
+    const d = maskEdgesPath(stairs);
+    expect(d.match(/M/g)).toHaveLength(1);
+    expect(d.match(/Z/g)).toHaveLength(1);
   });
 });

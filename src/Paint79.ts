@@ -945,6 +945,9 @@ export default class Paint79 {
     const x = options?.x === undefined ? undefined : validateInteger(options.x, 'x');
     const y = options?.y === undefined ? undefined : validateInteger(options.y, 'y');
     this.#settleDrying();
+    // 操作中の選択・移動は、呼び出した時点で取り消す(docs/specs/selection.md の「操作中の扱い」)。
+    // 読み込みを待つ間に離された移動が、確定して履歴に残らないようにするため
+    this.#cancelRegion();
     const image = await toDrawable(source);
     this.#alive();
     // 読み込みを待つ間に描いた水彩のストロークを、先に乾かす
@@ -2001,12 +2004,17 @@ export default class Paint79 {
       // 変更された範囲だけを保存して、履歴のメモリ使用量を抑える
       const before = copyRect(backup, rect);
       const after = copyRect(layer.surface, rect);
-      // アンドゥでは描き始める前の(浮いた状態を含む)選択範囲に、リドゥでは記録した時点の選択範囲に戻す
-      const sel = this.#sel;
+      // ストロークは選択範囲を変えない。描き始めてから選択範囲が変わっていなければ、アンドゥでは
+      // 描き始める前の(浮いた状態を含む)選択範囲に戻す。描画中に paste() 等で選択範囲が変わった場合は、
+      // その後の選択範囲を保つ(ストロークのアンドゥで、ほかの操作の選択範囲を戻さないため)
+      const undoSel = this.#sel.mask === stroke.selBefore.mask ? stroke.selBefore : this.#sel;
+      // 履歴に記録される操作なので、浮いた状態は終わる
+      const sel = { mask: this.#sel.mask, floating: null };
+      this.#sel = sel;
       this.#history.push({
         undo: () => {
           restoreRect(layer.surface, before, rect);
-          this.#applySel(stroke.selBefore);
+          this.#applySel(undoSel);
           this.#afterChange(false);
         },
         redo: () => {

@@ -482,6 +482,12 @@ select {
   justify-content: flex-start;
 }
 
+/* 項目を縦に並べ、幅を最も長い項目に合わせる(左端のトリガーから開いても、横いっぱいに広がらないように) */
+.selection-menu {
+  display: flex;
+  flex-direction: column;
+}
+
 .zoom-heading {
   gap: 16px;
   padding: 6px 10px;

@@ -216,7 +216,7 @@ export class Toolbar {
     this.#moreSelectionItems = selectionItems();
     this.selectionMenu = h(
       'div',
-      { class: 'popup menu', role: 'menu', tabindex: -1, hidden: true },
+      { class: 'popup menu selection-menu', role: 'menu', tabindex: -1, hidden: true },
       [...this.#selectionMenuItems.values()],
     );
     this.#swatch = h('span', { class: 'swatch', 'aria-hidden': 'true' });

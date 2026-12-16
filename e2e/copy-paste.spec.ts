@@ -394,3 +394,22 @@ test.describe('paste()', () => {
     expect(r).toEqual({ error: 'Error', layers: 1 });
   });
 });
+
+test.describe('浮いた状態の終了(レビューで見つかった抜け)', () => {
+  test('cut() の後は浮いた状態が終わり、キャンバスの外に出ていた画素は戻らない', async ({
+    page,
+  }) => {
+    await setup(page, { width: 100, height: 80, background: null });
+    await fillRect(page, 0, 0, 20, 10, '#ff0000');
+    await page.evaluate(async () => {
+      const p = window.paint79;
+      p.selectRect(0, 0, 20, 10);
+      // 半分(x: -10〜-1)をキャンバスの外に出し、浮いた状態にする
+      p.moveSelectedPixels(-10, 0);
+      await p.cut();
+      // 浮いた状態が続いていれば、外に出ていた画素が x: 10〜19 に戻る
+      p.moveSelectedPixels(20, 0);
+    });
+    expectColor(await pixel(page, 15, 5), TRANSPARENT, 0);
+  });
+});

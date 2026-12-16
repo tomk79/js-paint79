@@ -250,3 +250,75 @@ test.describe('選択ツールの共通の振る舞い', () => {
     expect(await hasSelection(page)).toBe(false);
   });
 });
+
+test.describe('レビューで見つかった抜け', () => {
+  test('画素の中心ちょうどを押して動かさずに離しても、選択を解除する', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, tool: 'marquee' });
+    await page.evaluate(() => window.paint79.selectAll());
+    await drawStroke(page, [[40.5, 40.5]]);
+    expect(await hasSelection(page)).toBe(false);
+  });
+
+  test('lostpointercapture を受けたら、離したものとして選択を確定する', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, tool: 'marquee' });
+    await drawStroke(
+      page,
+      [
+        [10, 10],
+        [30, 20],
+      ],
+      { keepDown: true },
+    );
+    await page.evaluate(() =>
+      window.paint79
+        .getCanvas()
+        .dispatchEvent(
+          new PointerEvent('lostpointercapture', { pointerId: 1, pointerType: 'mouse' }),
+        ),
+    );
+    expect(await bounds(page)).toEqual({ x: 10, y: 10, width: 20, height: 10 });
+    // 確定した後の移動は、選択範囲を変えない
+    await sendPointer(page, 'pointermove', [60, 60]);
+    expect(await bounds(page)).toEqual({ x: 10, y: 10, width: 20, height: 10 });
+  });
+
+  test('パームリジェクション: タッチの選択の操作中にペンが押されたら、タッチを取り消してペンで選択する', async ({
+    page,
+  }) => {
+    await setup(page, { width: 100, height: 80, tool: 'marquee', palmRejection: true });
+    await drawStroke(
+      page,
+      [
+        [5, 5],
+        [90, 70],
+      ],
+      { pointerType: 'touch', pointerId: 5, keepDown: true },
+    );
+    await drawStroke(
+      page,
+      [
+        [10, 10],
+        [20, 30],
+      ],
+      { pointerType: 'pen', pointerId: 6 },
+    );
+    expect(await bounds(page)).toEqual({ x: 10, y: 10, width: 10, height: 20 });
+    // 取り消したタッチのその後の操作は無視する
+    await sendPointer(page, 'pointerup', [90, 70], { pointerType: 'touch', pointerId: 5 });
+    expect(await bounds(page)).toEqual({ x: 10, y: 10, width: 10, height: 20 });
+  });
+
+  test('乾燥中の水彩は、選択範囲を変更する前に乾かして履歴に記録する', async ({ page }) => {
+    await setup(page, { width: 100, height: 80, tool: 'watercolor', lineWidth: 10 });
+    await drawStroke(page, [
+      [10, 40],
+      [90, 40],
+    ]);
+    expect(
+      await page.evaluate(() => {
+        window.paint79.selectRect(0, 0, 10, 10);
+        return window.paint79.canUndo();
+      }),
+    ).toBe(true);
+  });
+});

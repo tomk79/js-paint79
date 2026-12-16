@@ -114,6 +114,11 @@ interface ClipEntry {
   y: number;
   /** システムのクリップボードに書き込めたか */
   synced: Promise<boolean>;
+  /**
+   * synced の結果(決着していなければ undefined)。決着していれば、貼り付けの際に待たずに
+   * navigator.clipboard.read() を呼べる(Safari は、利用者の操作の中で呼ぶ必要があるため)
+   */
+  syncedValue?: boolean;
 }
 
 /** システムのクリップボードから、最初の画像を読み取る。読めない場合は null */
@@ -249,6 +254,11 @@ export default class Paint79Editor {
    * ブラウザでは、タイマーで(システムの画像なしとして)貼り付ける
    */
   #pendingPaste: { inPlace: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  /**
+   * タイマーで貼り付けた後、遅れて届いた paste イベントを無視する期限(performance.now() の値)。
+   * 同じキー入力で二重に貼り付けないため
+   */
+  #ignorePasteUntil = 0;
 
   constructor(container: HTMLElement, options?: Paint79EditorOptions) {
     const nested = pendingNested;
@@ -1147,13 +1157,20 @@ export default class Paint79Editor {
     const bounds = p.getSelectionBounds();
     const image =
       kind === 'cut' ? p.cut() : p.copy(kind === 'copyMerged' ? { merged: true } : undefined);
-    this.#clip = {
+    const previous = this.#clip;
+    const entry: ClipEntry = {
       blob: image.catch(() => null),
       x: bounds?.x ?? 0,
       y: bounds?.y ?? 0,
       // 利用者の操作の中で書き込みを始める(Safari の制約)
       synced: writeSystemImage(image),
     };
+    void entry.synced.then((v) => (entry.syncedValue = v));
+    // 画像を取り出せなかった場合は、前にコピーした画像を残す(以後のペーストが何もしなくならないように)
+    void entry.blob.then((b) => {
+      if (!b && this.#clip === entry) this.#clip = previous;
+    });
+    this.#clip = entry;
   }
 
   /** Mod + V / Mod + Shift + V を受けた。paste イベントが届かなければ、タイマーで貼り付ける */
@@ -1161,6 +1178,7 @@ export default class Paint79Editor {
     if (this.#pendingPaste) clearTimeout(this.#pendingPaste.timer);
     const timer = setTimeout(() => {
       this.#pendingPaste = null;
+      this.#ignorePasteUntil = performance.now() + 1000;
       if (this.#selectionMenuState()[inPlace ? 'pasteInPlace' : 'paste']) {
         void this.#paste(inPlace, null);
       }
@@ -1172,6 +1190,12 @@ export default class Paint79Editor {
     const pending = this.#pendingPaste;
     if (pending) clearTimeout(pending.timer);
     this.#pendingPaste = null;
+    // 同じキー入力をタイマーで貼り付けた後に、遅れて届いた paste イベント
+    if (!pending && performance.now() < this.#ignorePasteUntil) {
+      this.#ignorePasteUntil = 0;
+      e.preventDefault();
+      return;
+    }
     // テキストの入力欄への貼り付けと、モーダルなダイアログを開いている間は扱わない
     if (isTextField(e.composedPath()[0])) return;
     if (this.#imageSize.isOpen || this.#paletteDialog?.isOpen) return;
@@ -1189,7 +1213,9 @@ export default class Paint79Editor {
    */
   async #paste(inPlace: boolean, system: Blob | null | undefined): Promise<void> {
     const clip = this.#clip;
-    const synced = clip ? await clip.synced : false;
+    // 書き込みの結果が決着していれば待たない。システムのクリップボードを読む場合に、利用者の操作の中で
+    // read() を呼ぶため(Safari の制約)
+    const synced = !clip ? false : (clip.syncedValue ?? (await clip.synced));
     const plan = pastePlan(inPlace, clip ? { synced } : null);
     let blob: Blob | null;
     let position: { x: number; y: number } | null = null;
