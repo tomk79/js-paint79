@@ -77,7 +77,7 @@ new Paint79Editor(container, options);
 - `Paint79` のオプションの検証は、[API 仕様の「引数の検証」](api.md#引数の検証) に従います
 - `colorScheme` / `setColorScheme()` の値が文字列でない場合は `TypeError`、`'auto'` / `'light'` / `'dark'` のいずれでもない場合は `RangeError` を投げます
 - `library` / `setLibrary()` の値は、次の場合に例外を投げます(`setLibrary()` は reject せず、呼び出した時点で投げます)
-  - `Blob` でも、配列でないオブジェクトでもない場合は `TypeError`(配列を直接渡した場合を含む)
+  - `Blob` でも、プレーンなオブジェクトでもない場合は `TypeError`。プレーンなオブジェクトとは、プロトタイプが `null` か、プロトタイプのプロトタイプが `null` のオブジェクト(オブジェクトリテラル、`Object.create(null)` で作ったもの等)です。配列、`await` し忘れた `Promise`、`ArrayBuffer` 等を、空の `LibraryInput` として受け付けてしまわないためです
   - `palettes` が `undefined` でも配列でもない場合は `TypeError`
   - `palettes` の要素がオブジェクトでない、`name` が文字列でない、`image` が `Blob` でも文字列でもない場合は `TypeError`
   - `name` が空(前後の空白を除いた結果が空)の場合は `RangeError`
