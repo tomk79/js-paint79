@@ -1,16 +1,16 @@
-// 互換性テスト用のフィクスチャ test/fixtures/palettes-v1.json(パレットの一式、形式バージョン 1)を生成する。
+// 互換性テスト用のフィクスチャ test/fixtures/library-v1.json(ライブラリ、形式バージョン 1)を生成する。
 // 注意: フィクスチャは形式バージョン 1 の互換性を保証するためのもの。既存のファイルを上書きしてはいけない
 // (AGENTS.md の「データ形式の互換性」)。そのため、ファイルが存在する場合は何もしない。
 //
-// 手で組み立てた JSON ではなく、実際のエディタが palettechange で渡す一式を保存する。
+// 手で組み立てた JSON ではなく、実際のエディタが librarychange で渡すライブラリを保存する。
 // 利用者の操作(新しいパレットを作り、線を描いて保存する)を UI で行う
 import { existsSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
-const out = new URL('../test/fixtures/palettes-v1.json', import.meta.url);
+const out = new URL('../test/fixtures/library-v1.json', import.meta.url);
 if (existsSync(out)) {
-  console.error('test/fixtures/palettes-v1.json は既に存在するため、生成しません。');
+  console.error('test/fixtures/library-v1.json は既に存在するため、生成しません。');
   process.exit(1);
 }
 
@@ -38,10 +38,10 @@ try {
       pixelRatio: 1,
       // 操作する UI の文言を日本語に固定する(既定ではブラウザの言語に従う)
       locale: 'ja',
-      palettes: [{ name: '三原色', image }],
+      library: { palettes: [{ name: '三原色', image }] },
     });
-    window.__palettes = new Promise((resolve) => {
-      editor.on('palettechange', (e) => resolve(e.palettes.text()));
+    window.__library = new Promise((resolve) => {
+      editor.on('librarychange', (e) => resolve(e.library.text()));
     });
   });
 
@@ -65,7 +65,7 @@ try {
   await page.mouse.up();
   await save.click();
 
-  const text = await page.evaluate(() => window.__palettes);
+  const text = await page.evaluate(() => window.__library);
   // 書き出したままの内容を保存する。読みやすさのための整形もしない
   writeFileSync(out, text);
   console.log(`生成しました: ${out.pathname}(${text.length} 文字)`);

@@ -40,7 +40,7 @@ export declare class PaletteEditDialog {
     open(item: PaletteItem, mode: 'edit' | 'new'): void;
     /** キャンセル(キャンセルのボタン、Esc キー)。変更がある場合は確認する */
     cancel(): void;
-    /** 一式・読み込み状態の変化に合わせる(docs/specs/editor.md の「一式の差し替え」) */
+    /** ライブラリ・読み込み状態の変化に合わせる(docs/specs/editor.md の「ライブラリの差し替え」) */
     sync(): void;
     applyLocale(): void;
     applyColorScheme(): void;

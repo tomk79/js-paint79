@@ -10,7 +10,7 @@ import {
   reconcileSelection,
   STANDARD_PALETTE_SIZE,
   standardPaletteChips,
-  validatePaletteInput,
+  validateLibraryInput,
 } from '../../src/editor/palette-logic';
 import { concat, ihdr, makePng, SIGNATURE } from '../helpers/png';
 
@@ -100,21 +100,23 @@ describe('generatePaletteId()', () => {
   });
 });
 
-describe('validatePaletteInput()', () => {
-  test('Blob は一式として受け付ける', () => {
+describe('validateLibraryInput()', () => {
+  test('Blob はライブラリとして受け付ける', () => {
     const blob = new Blob(['{}']);
-    expect(validatePaletteInput(blob)).toEqual({ kind: 'set', blob });
+    expect(validateLibraryInput(blob)).toEqual({ kind: 'blob', blob });
   });
 
-  test('配列は、名前の前後の空白を除いて受け付ける', () => {
+  test('palettes の配列は、名前の前後の空白を除いて受け付ける', () => {
     const image = new Blob([]);
     expect(
-      validatePaletteInput([
-        { name: ' ブランド色 ', image },
-        { name: 'B', image: '/b.png' },
-      ]),
+      validateLibraryInput({
+        palettes: [
+          { name: ' ブランド色 ', image },
+          { name: 'B', image: '/b.png' },
+        ],
+      }),
     ).toEqual({
-      kind: 'list',
+      kind: 'input',
       items: [
         { name: 'ブランド色', image },
         { name: 'B', image: '/b.png' },
@@ -123,45 +125,74 @@ describe('validatePaletteInput()', () => {
   });
 
   test('空の配列も受け付ける', () => {
-    expect(validatePaletteInput([])).toEqual({ kind: 'list', items: [] });
+    expect(validateLibraryInput({ palettes: [] })).toEqual({ kind: 'input', items: [] });
+  });
+
+  test('palettes を省略した場合は、パレットなしとして受け付ける', () => {
+    expect(validateLibraryInput({})).toEqual({ kind: 'input', items: [] });
+    expect(validateLibraryInput({ palettes: undefined })).toEqual({ kind: 'input', items: [] });
+  });
+
+  test('未知のプロパティは無視する', () => {
+    expect(validateLibraryInput({ palettes: [], presets: [1] })).toEqual({
+      kind: 'input',
+      items: [],
+    });
   });
 
   test.each([
     ['文字列', 'x'],
     ['null', null],
-    ['オブジェクト', {}],
-    ['配列の要素が null', [null]],
+    ['undefined', undefined],
+    // 配列を直接渡す形(以前の形)は受け付けない
+    ['配列', []],
+    ['palettes が null', { palettes: null }],
+    ['palettes がオブジェクト', { palettes: {} }],
+    ['palettes の要素が null', { palettes: [null] }],
     // map() 等は穴を飛ばすが、undefined の要素と同じく検証する
-    ['配列に穴がある', new Array(1)],
+    ['palettes に穴がある', { palettes: new Array(1) }],
     [
-      '配列の途中に穴がある',
-      Object.assign([{ name: 'A', image: '/a.png' }], { 2: { name: 'B', image: '/b.png' } }),
+      'palettes の途中に穴がある',
+      {
+        palettes: Object.assign([{ name: 'A', image: '/a.png' }], {
+          2: { name: 'B', image: '/b.png' },
+        }),
+      },
     ],
-    ['name が文字列でない', [{ name: 1, image: '/a.png' }]],
-    ['image がない', [{ name: 'A' }]],
-    ['image が数値', [{ name: 'A', image: 1 }]],
+    ['name が文字列でない', { palettes: [{ name: 1, image: '/a.png' }] }],
+    ['image がない', { palettes: [{ name: 'A' }] }],
+    ['image が数値', { palettes: [{ name: 'A', image: 1 }] }],
   ])('%s の場合は TypeError', (_, value) => {
-    expect(() => validatePaletteInput(value)).toThrow(TypeError);
+    expect(() => validateLibraryInput(value)).toThrow(TypeError);
+  });
+
+  test('エラーメッセージは、引数の名前からのパスで示す', () => {
+    expect(() => validateLibraryInput({ palettes: [{ name: 1, image: '' }] })).toThrow(
+      'library.palettes[0].name',
+    );
+    expect(() => validateLibraryInput({ palettes: 1 }, 'x')).toThrow('x.palettes');
   });
 
   test('name が空の場合は RangeError', () => {
-    expect(() => validatePaletteInput([{ name: '  ', image: '/a.png' }])).toThrow(RangeError);
+    expect(() => validateLibraryInput({ palettes: [{ name: '  ', image: '/a.png' }] })).toThrow(
+      RangeError,
+    );
   });
 
-  test('配列の要素は 31 個まで受け付け、超える場合は RangeError(標準パレットを補うと 32 個を超えるため)', () => {
+  test('palettes の要素は 31 個まで受け付け、超える場合は RangeError(標準パレットを補うと 32 個を超えるため)', () => {
     const list = (n: number) =>
       Array.from({ length: n }, (_, i) => ({ name: `p${i}`, image: '/a.png' }));
-    expect(validatePaletteInput(list(31))).toMatchObject({ kind: 'list' });
-    expect(() => validatePaletteInput(list(32))).toThrow(RangeError);
+    expect(validateLibraryInput({ palettes: list(31) })).toMatchObject({ kind: 'input' });
+    expect(() => validateLibraryInput({ palettes: list(32) })).toThrow(RangeError);
   });
 });
 
 describe('reconcileSelection()', () => {
-  test('選んでいたパレットが新しい一式にあれば、それを選ぶ', () => {
+  test('選んでいたパレットが新しいライブラリにあれば、それを選ぶ', () => {
     expect(reconcileSelection('b', ['a', 'b', 'c'])).toBe('b');
   });
 
-  test('新しい一式にない場合は、先頭を選ぶ', () => {
+  test('新しいライブラリにない場合は、先頭を選ぶ', () => {
     expect(reconcileSelection('x', ['a', 'b'])).toBe('a');
     expect(reconcileSelection(null, ['a', 'b'])).toBe('a');
   });

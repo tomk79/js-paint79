@@ -1,4 +1,4 @@
-// Paint79Editor のパレット: 色の選択と一式の受け渡し(docs/specs/editor.md の「パレット」)
+// Paint79Editor のパレット: 色の選択とライブラリの受け渡し(docs/specs/editor.md の「パレット」)
 import { expect, test, type Page } from '@playwright/test';
 import type * as PngModule from '../src/format/png';
 import { COMPACT, setupEditor } from './helpers/editor';
@@ -11,8 +11,8 @@ import {
   imagePoint,
   installPaletteHelpers,
   openPalette,
-  paletteEvents,
-  recordPaletteEvents,
+  libraryEvents,
+  recordLibraryEvents,
 } from './helpers/palette';
 
 async function setup(page: Page, size = { width: 800, height: 600 }) {
@@ -27,7 +27,7 @@ async function setRedBlue(page: Page) {
       [0, 0, 10, 10, '#ff0000'],
       [10, 0, 10, 10, '#0000ff'],
     ]);
-    await window.editor.setPalettes([{ name: '赤青', image }]);
+    await window.editor.setLibrary({ palettes: [{ name: '赤青', image }] });
   });
 }
 
@@ -246,10 +246,12 @@ test.describe('カラーコード', () => {
   });
 });
 
-test.describe('パレットの一式', () => {
+test.describe('ライブラリ', () => {
   test.beforeEach(async ({ page }) => setup(page));
 
-  test('配列で渡したパレットを、標準パレットの後に並べ、切り替えて色を取れる', async ({ page }) => {
+  test('LibraryInput で渡したパレットを、標準パレットの後に並べ、切り替えて色を取れる', async ({
+    page,
+  }) => {
     await setRedBlue(page);
     const popover = await openPalette(page);
     const select = popover.getByRole('combobox', { name: 'パレット' });
@@ -288,7 +290,7 @@ test.describe('パレットの一式', () => {
       const ctx = c.getContext('2d')!;
       ctx.drawImage(bitmap, 0, 0);
       const [r, g, b] = ctx.getImageData(5, 5, 1, 1).data;
-      await window.editor.setPalettes([{ name: 'ガンマ', image }]);
+      await window.editor.setLibrary({ palettes: [{ name: 'ガンマ', image }] });
       return '#' + [r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('');
     });
     const popover = await openPalette(page);
@@ -297,14 +299,14 @@ test.describe('パレットの一式', () => {
     expect(await getColor(page)).toBe(expected);
   });
 
-  test('palettes オプションで渡した配列のパレットを表示する', async ({ page }) => {
+  test('library オプションに LibraryInput で渡したパレットを表示する', async ({ page }) => {
     await page.evaluate(async () => {
       const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#00ff00']]);
       window.editor.destroy();
       window.editor = new window.Paint79Editor(document.getElementById('editor-area')!, {
         pixelRatio: 1,
         locale: 'ja',
-        palettes: [{ name: ' 緑 ', image }],
+        library: { palettes: [{ name: ' 緑 ', image }] },
       });
       window.paint79 = window.editor.getPaint79();
     });
@@ -319,7 +321,7 @@ test.describe('パレットの一式', () => {
       const url = await window.__dataUrl(
         await window.__palettePng(4, 4, [[0, 0, 4, 4, '#336699']]),
       );
-      await window.editor.setPalettes([{ name: 'URL', image: url }]);
+      await window.editor.setLibrary({ palettes: [{ name: 'URL', image: url }] });
     });
     const popover = await openPalette(page);
     await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: 'URL' });
@@ -327,9 +329,9 @@ test.describe('パレットの一式', () => {
     expect(await getColor(page)).toBe('#336699');
   });
 
-  test('一式の Blob を受け付ける。編集した標準パレットの画像を使う', async ({ page }) => {
+  test('ライブラリの Blob を受け付ける。編集した標準パレットの画像を使う', async ({ page }) => {
     await page.evaluate(async () => {
-      const set = await window.__set([
+      const set = await window.__library([
         {
           id: 'standard',
           standard: true,
@@ -337,7 +339,7 @@ test.describe('パレットの一式', () => {
         },
         { id: 'p1', name: '黄', image: { width: 4, height: 4, rects: [[0, 0, 4, 4, '#ffff00']] } },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
     });
     const popover = await openPalette(page);
     const select = popover.getByRole('combobox', { name: 'パレット' });
@@ -346,10 +348,10 @@ test.describe('パレットの一式', () => {
     expect(await getColor(page)).toBe('#abcdef');
   });
 
-  test('setPalettes() とオプションでは palettechange を発生させない', async ({ page }) => {
-    await recordPaletteEvents(page);
+  test('setLibrary() とオプションでは librarychange を発生させない', async ({ page }) => {
+    await recordLibraryEvents(page);
     await setRedBlue(page);
-    expect(await paletteEvents(page)).toEqual([]);
+    expect(await libraryEvents(page)).toEqual([]);
   });
 
   test('選んでいたパレットは、id が同じであれば差し替え後も選び、なければ先頭を選ぶ', async ({
@@ -357,28 +359,28 @@ test.describe('パレットの一式', () => {
   }) => {
     const rects: [number, number, number, number, string][] = [[0, 0, 4, 4, '#ff0000']];
     await page.evaluate(async (rects) => {
-      const set = await window.__set([
+      const set = await window.__library([
         { id: 'a', name: 'A', image: { width: 4, height: 4, rects } },
         { id: 'b', name: 'B', image: { width: 4, height: 4, rects } },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
     }, rects);
     const popover = await openPalette(page);
     const select = popover.getByRole('combobox', { name: 'パレット' });
     await select.selectOption({ label: 'B' });
     await page.evaluate(async (rects) => {
-      const set = await window.__set([
+      const set = await window.__library([
         { id: 'b', name: 'B2', image: { width: 4, height: 4, rects } },
         { id: 'a', name: 'A', image: { width: 4, height: 4, rects } },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
     }, rects);
     await expect(popover.getByRole('img', { name: 'B2' })).toBeVisible();
     await page.evaluate(async (rects) => {
-      const set = await window.__set([
+      const set = await window.__library([
         { id: 'c', name: 'C', image: { width: 4, height: 4, rects } },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
     }, rects);
     await expect(popover.getByRole('img', { name: '標準' })).toBeVisible();
   });
@@ -392,8 +394,8 @@ test.describe('パレットの一式', () => {
     });
     const result = await page.evaluate(async () => {
       const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#ff0000']]);
-      const first = window.editor.setPalettes([{ name: '遅い', image: '/slow.png' }]);
-      const second = window.editor.setPalettes([{ name: '速い', image }]);
+      const first = window.editor.setLibrary({ palettes: [{ name: '遅い', image: '/slow.png' }] });
+      const second = window.editor.setLibrary({ palettes: [{ name: '速い', image }] });
       await Promise.all([first, second]);
       return 'ok';
     });
@@ -404,11 +406,13 @@ test.describe('パレットの一式', () => {
     ).toHaveText(['標準', '速い']);
   });
 
-  test('前の呼び出しは、読めない一式であっても、一式を反映せずに解決する', async ({ page }) => {
+  test('前の呼び出しは、読めないライブラリであっても、ライブラリを反映せずに解決する', async ({
+    page,
+  }) => {
     const result = await page.evaluate(async () => {
       const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#ff0000']]);
-      const first = window.editor.setPalettes(new Blob(['{']));
-      const second = window.editor.setPalettes([{ name: '後', image }]);
+      const first = window.editor.setLibrary(new Blob(['{']));
+      const second = window.editor.setLibrary({ palettes: [{ name: '後', image }] });
       return Promise.all([first, second]).then(
         () => 'resolved',
         (e: Error) => `rejected: ${e.message}`,
@@ -437,13 +441,15 @@ test.describe('パレットの一式', () => {
       await route.fulfill({ status: 200, contentType: 'image/png', body });
     });
     await page.evaluate(() => {
-      window.__pending = window.editor.setPalettes([{ name: '遅い', image: '/slow.png' }]);
+      window.__pending = window.editor.setLibrary({
+        palettes: [{ name: '遅い', image: '/slow.png' }],
+      });
     });
     const popover = await openPalette(page);
     await expect(popover.getByText('読み込み中')).toBeVisible();
     await expect(popover.getByRole('button', { name: '編集' })).toBeDisabled();
     await expect(popover.getByRole('button', { name: '新しいパレット' })).toBeDisabled();
-    // 読み込みの間も、それまでの一式で色を取れる
+    // 読み込みの間も、それまでのライブラリで色を取れる
     await clickImage(page, popover.getByRole('img', { name: '標準' }), ...chip(0, 2));
     expect(await getColor(page)).toBe('#ff0000');
     release();
@@ -454,16 +460,16 @@ test.describe('パレットの一式', () => {
   });
 });
 
-test.describe('読めない一式・読み込めないパレット', () => {
+test.describe('読めないライブラリ・読み込めないパレット', () => {
   test.beforeEach(async ({ page }) => setup(page));
 
-  test('読めない一式を setPalettes() に渡すと reject し、標準パレットだけで編集を無効にする', async ({
+  test('読めないライブラリを setLibrary() に渡すと reject し、標準パレットだけで編集を無効にする', async ({
     page,
   }) => {
     await setRedBlue(page);
     const message = await page.evaluate(async () => {
       try {
-        await window.editor.setPalettes(new Blob(['{']));
+        await window.editor.setLibrary(new Blob(['{']));
         return null;
       } catch (e) {
         return e instanceof Error ? e.constructor.name : String(e);
@@ -477,25 +483,27 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await expect(popover.getByRole('button', { name: '新しいパレット' })).toBeDisabled();
     await clickImage(page, popover.getByRole('img', { name: '標準' }), ...chip(0, 2));
     expect(await getColor(page)).toBe('#ff0000');
-    // 読める一式を渡すと、元に戻る
+    // 読めるライブラリを渡すと、元に戻る
     await setRedBlue(page);
     await openPalette(page);
     await expect(popover.getByText('パレットを読み込めません')).toBeHidden();
     await expect(popover.getByRole('button', { name: '編集' })).toBeEnabled();
   });
 
-  test('UTF-8 として正しくないバイト列を含む一式は、読めない一式として扱う', async ({ page }) => {
+  test('UTF-8 として正しくないバイト列を含むライブラリは、読めないライブラリとして扱う', async ({
+    page,
+  }) => {
     const rejected = await page.evaluate(async () => {
       const image = await window.__palettePng(4, 4, [[0, 0, 4, 4, '#ff0000']]);
       const text = await (
-        await window.__set([{ id: 'a', name: '@', image: await window.__dataUrl(image) }])
+        await window.__library([{ id: 'a', name: '@', image: await window.__dataUrl(image) }])
       ).text();
       const bytes = new TextEncoder().encode(text);
-      // 置き換える前の一式は読める
-      await window.editor.setPalettes(new Blob([bytes]));
+      // 置き換える前のライブラリは読める
+      await window.editor.setLibrary(new Blob([bytes]));
       // 名前の「@」を、UTF-8 にならないバイト 0xFF に置き換える
       bytes[bytes.indexOf(0x40)] = 0xff;
-      return window.editor.setPalettes(new Blob([bytes])).then(
+      return window.editor.setLibrary(new Blob([bytes])).then(
         () => false,
         () => true,
       );
@@ -505,10 +513,10 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await expect(popover.getByText('パレットを読み込めません')).toBeVisible();
   });
 
-  test('新しい形式バージョンの一式も、読めない一式として扱う', async ({ page }) => {
+  test('新しい形式バージョンのライブラリも、読めないライブラリとして扱う', async ({ page }) => {
     const rejected = await page.evaluate(async () => {
-      const set = await window.__set([{ id: 'standard', standard: true, image: null }], 2);
-      return window.editor.setPalettes(set).then(
+      const set = await window.__library([{ id: 'standard', standard: true, image: null }], 2);
+      return window.editor.setLibrary(set).then(
         () => false,
         () => true,
       );
@@ -518,7 +526,7 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await expect(popover.getByRole('button', { name: '編集' })).toBeDisabled();
   });
 
-  test('palettes オプションで読めない一式を渡しても例外を投げず、編集を無効にする', async ({
+  test('library オプションで読めないライブラリを渡しても例外を投げず、編集を無効にする', async ({
     page,
   }) => {
     await page.evaluate(() => {
@@ -526,7 +534,7 @@ test.describe('読めない一式・読み込めないパレット', () => {
       window.editor = new window.Paint79Editor(document.getElementById('editor-area')!, {
         pixelRatio: 1,
         locale: 'ja',
-        palettes: new Blob(['not json']),
+        library: new Blob(['not json']),
       });
       window.paint79 = window.editor.getPaint79();
     });
@@ -540,11 +548,11 @@ test.describe('読めない一式・読み込めないパレット', () => {
   }) => {
     await page.evaluate(async () => {
       const big = await window.__palettePng(2049, 1, [[0, 0, 2049, 1, '#ff0000']]);
-      const set = await window.__set([
+      const set = await window.__library([
         { id: 'broken', name: '壊れた', image: 'data:image/png;base64,AAAA' },
         { id: 'big', name: '大きい', image: await window.__dataUrl(big) },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
     });
     const popover = await openPalette(page);
     const select = popover.getByRole('combobox', { name: 'パレット' });
@@ -562,10 +570,10 @@ test.describe('読めない一式・読み込めないパレット', () => {
 
   test('削除の確認を表示している間に言語を変えると、確認の文言も切り替える', async ({ page }) => {
     await page.evaluate(async () => {
-      const set = await window.__set([
+      const set = await window.__library([
         { id: 'broken', name: '壊れた', image: 'data:image/png;base64,AAAA' },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
     });
     const popover = await openPalette(page);
     await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: '壊れた' });
@@ -576,17 +584,17 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await expect(en.getByText('Delete "壊れた"?')).toBeVisible();
   });
 
-  test('読み込めないパレットを削除すると palettechange が発生し、ほかのパレットは元のデータのまま書き出す', async ({
+  test('読み込めないパレットを削除すると librarychange が発生し、ほかのパレットは元のデータのまま書き出す', async ({
     page,
   }) => {
-    await recordPaletteEvents(page);
+    await recordLibraryEvents(page);
     const kept = await page.evaluate(async () => {
       const keep = 'data:image/png;base64,broken-but-kept';
-      const set = await window.__set([
+      const set = await window.__library([
         { id: 'broken', name: '壊れた', image: 'data:image/png;base64,AAAA' },
         { id: 'kept', name: '残す', image: keep },
       ]);
-      await window.editor.setPalettes(set);
+      await window.editor.setLibrary(set);
       return keep;
     });
     const popover = await openPalette(page);
@@ -594,20 +602,47 @@ test.describe('読めない一式・読み込めないパレット', () => {
     await popover.getByRole('button', { name: '削除' }).click();
     await expect(popover.getByText('「壊れた」を削除しますか？')).toBeVisible();
     await popover.getByRole('button', { name: '削除' }).last().click();
-    await expect.poll(async () => (await paletteEvents(page)).length).toBe(1);
-    const [set] = await paletteEvents(page);
-    expect(set!.format).toBe('paint79-palettes');
+    await expect.poll(async () => (await libraryEvents(page)).length).toBe(1);
+    const [set] = await libraryEvents(page);
+    expect(set!.format).toBe('paint79-library');
     expect(set!.palettes).toEqual([
       { id: 'standard', standard: true, image: null },
       { id: 'kept', name: '残す', image: kept },
     ]);
+  });
+
+  test('パレットを削除した場合も、トップレベルの未知のプロパティを値のまま書き出す', async ({
+    page,
+  }) => {
+    await recordLibraryEvents(page);
+    const extras = { presets: [{ tool: 'gpen', color: '#000000' }], future: 1 };
+    await page.evaluate(async (extras) => {
+      const set = await window.__library(
+        [{ id: 'broken', name: '壊れた', image: 'data:image/png;base64,AAAA' }],
+        1,
+        extras,
+      );
+      await window.editor.setLibrary(set);
+    }, extras);
+    const popover = await openPalette(page);
+    await popover.getByRole('combobox', { name: 'パレット' }).selectOption({ label: '壊れた' });
+    await popover.getByRole('button', { name: '削除' }).click();
+    await popover.getByRole('button', { name: '削除' }).last().click();
+    await expect.poll(async () => (await libraryEvents(page)).length).toBe(1);
+    const [set] = await libraryEvents(page);
+    expect(set).toEqual({
+      format: 'paint79-library',
+      version: 1,
+      palettes: [{ id: 'standard', standard: true, image: null }],
+      ...extras,
+    });
   });
 });
 
 test.describe('引数の検証', () => {
   test.beforeEach(async ({ page }) => setup(page));
 
-  test('palettes / setPalettes() の値が不正な場合は、呼び出した時点で例外を投げる', async ({
+  test('library / setLibrary() の値が不正な場合は、呼び出した時点で例外を投げる', async ({
     page,
   }) => {
     const results = await page.evaluate(() => {
@@ -620,21 +655,32 @@ test.describe('引数の検証', () => {
         }
       };
       const el = document.getElementById('editor-area')!;
-      const create = (palettes: unknown) => () => {
-        const editor = new window.Paint79Editor(el, { palettes } as never);
+      const create = (library: unknown) => () => {
+        const editor = new window.Paint79Editor(el, { library } as never);
         editor.destroy();
       };
       return {
-        string: name(() => window.editor.setPalettes('x' as never)),
-        nullName: name(() => window.editor.setPalettes([{ name: null, image: 'a' }] as never)),
-        badImage: name(() => window.editor.setPalettes([{ name: 'A', image: 1 }] as never)),
-        emptyName: name(() => window.editor.setPalettes([{ name: ' ', image: 'a' }])),
+        string: name(() => window.editor.setLibrary('x' as never)),
+        // 配列を直接渡す形は受け付けない
+        array: name(() => window.editor.setLibrary([] as never)),
+        nullPalettes: name(() => window.editor.setLibrary({ palettes: null } as never)),
+        optionArray: name(create([{ name: 'A', image: 'a' }])),
+        nullName: name(() =>
+          window.editor.setLibrary({ palettes: [{ name: null, image: 'a' }] as never }),
+        ),
+        badImage: name(() =>
+          window.editor.setLibrary({ palettes: [{ name: 'A', image: 1 }] as never }),
+        ),
+        emptyName: name(() => window.editor.setLibrary({ palettes: [{ name: ' ', image: 'a' }] })),
         optionString: name(create('x')),
-        optionEmptyName: name(create([{ name: '', image: 'a' }])),
+        optionEmptyName: name(create({ palettes: [{ name: '', image: 'a' }] })),
       };
     });
     expect(results).toEqual({
       string: 'TypeError',
+      array: 'TypeError',
+      nullPalettes: 'TypeError',
+      optionArray: 'TypeError',
       nullName: 'TypeError',
       badImage: 'TypeError',
       emptyName: 'RangeError',
@@ -657,18 +703,18 @@ test.describe('引数の検証', () => {
       };
       const fn = () => {};
       return [
-        name(() => window.editor.on('palettechange', fn)),
-        name(() => window.editor.off('palettechange', fn)),
+        name(() => window.editor.on('librarychange', fn)),
+        name(() => window.editor.off('librarychange', fn)),
         name(() => window.editor.on('change' as never, fn)),
         name(() => window.editor.off('x' as never, fn)),
-        name(() => window.editor.on('palettechange', 1 as never)),
-        name(() => window.editor.off('palettechange', 1 as never)),
+        name(() => window.editor.on('librarychange', 1 as never)),
+        name(() => window.editor.off('librarychange', 1 as never)),
       ];
     });
     expect(results).toEqual(['ok', 'ok', 'TypeError', 'TypeError', 'TypeError', 'TypeError']);
   });
 
-  test('destroy() の後は setPalettes() / on() / off() が Error を投げる', async ({ page }) => {
+  test('destroy() の後は setLibrary() / on() / off() が Error を投げる', async ({ page }) => {
     const results = await page.evaluate(() => {
       window.editor.destroy();
       const name = (fn: () => unknown) => {
@@ -680,9 +726,9 @@ test.describe('引数の検証', () => {
         }
       };
       return [
-        name(() => window.editor.setPalettes([])),
-        name(() => window.editor.on('palettechange', () => {})),
-        name(() => window.editor.off('palettechange', () => {})),
+        name(() => window.editor.setLibrary({ palettes: [] })),
+        name(() => window.editor.on('librarychange', () => {})),
+        name(() => window.editor.off('librarychange', () => {})),
       ];
     });
     expect(results).toEqual(['Error', 'Error', 'Error']);

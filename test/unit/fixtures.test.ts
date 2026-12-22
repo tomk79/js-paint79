@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { extractPaint79Data, hasPaint79Data } from '../../src/format/paint79-chunk';
-import { decodeDataUrl, parsePaletteSet, serializePaletteSet } from '../../src/format/palette-set';
+import { decodeDataUrl, parseLibrary, serializeLibrary } from '../../src/format/library';
 import { hasUnsafeToCopyPrivateChunk, readChunks, readImageSize } from '../../src/format/png';
 
 describe('形式バージョン 1(test/fixtures/paint79-v1.png)', () => {
@@ -59,13 +59,14 @@ describe('形式バージョン 1、pixelRatio 2 で書き出したもの(test/f
   });
 });
 
-// パレットの一式(docs/specs/palette-format.md)の形式バージョン 1。
-// scripts/generate-fixture-palettes-v1.mjs で、実際のエディタが palettechange で渡したものを保存した
-describe('パレットの一式の形式バージョン 1(test/fixtures/palettes-v1.json)', () => {
-  const text = readFileSync(join(__dirname, '../fixtures/palettes-v1.json'), 'utf8');
+// ライブラリ(docs/specs/library-format.md)の形式バージョン 1。
+// scripts/generate-fixture-library-v1.mjs で、実際のエディタが librarychange で渡したものを保存した
+describe('ライブラリの形式バージョン 1(test/fixtures/library-v1.json)', () => {
+  const text = readFileSync(join(__dirname, '../fixtures/library-v1.json'), 'utf8');
 
-  test('標準パレット、配列で渡したパレット、利用者が作ったパレットを読み込める', () => {
-    const entries = parsePaletteSet(text);
+  test('標準パレット、LibraryInput で渡したパレット、利用者が作ったパレットを読み込める', () => {
+    const { palettes: entries, extras } = parseLibrary(text);
+    expect(extras).toEqual({});
     expect(entries.map((e) => [e.id, e.standard, e.name])).toEqual([
       ['standard', true, null],
       [expect.stringMatching(/^[0-9a-f]{16}$/), false, '三原色'],
@@ -73,7 +74,7 @@ describe('パレットの一式の形式バージョン 1(test/fixtures/palettes
     ]);
     // 未編集の標準パレット
     expect(entries[0]!.image).toBeNull();
-    // 配列で渡した画像は、受け取ったバイト列のまま(60 × 20 の PNG)
+    // LibraryInput で渡した画像は、受け取ったバイト列のまま(60 × 20 の PNG)
     const given = decodeDataUrl(entries[1]!.image!)!;
     expect(given.mime).toBe('image/png');
     expect(hasPaint79Data(given.bytes)).toBe(false);
@@ -87,6 +88,7 @@ describe('パレットの一式の形式バージョン 1(test/fixtures/palettes
   });
 
   test('読み込んで書き出すと、同じ内容になる', () => {
-    expect(JSON.parse(serializePaletteSet(parsePaletteSet(text)))).toEqual(JSON.parse(text));
+    const { palettes, extras } = parseLibrary(text);
+    expect(JSON.parse(serializeLibrary(palettes, extras))).toEqual(JSON.parse(text));
   });
 });

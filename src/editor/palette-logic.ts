@@ -1,5 +1,5 @@
 // Paint79Editor のパレットの判断ロジック(DOM 非依存)。仕様: docs/specs/editor.md の「パレット」
-import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
+import { LIBRARY_MAX_PALETTES } from '../format/library.js';
 import { readImageSize } from '../format/png.js';
 
 /** 標準パレットの画像の大きさ(docs/specs/editor.md の「標準パレット」) */
@@ -84,7 +84,7 @@ export function parseColorCode(text: string): string | null {
 }
 
 /**
- * パレットの id を作る(docs/specs/palette-format.md の「識別子」)。fill は乱数でバイト列を埋める関数
+ * パレットの id を作る(docs/specs/library-format.md の「識別子」)。fill は乱数でバイト列を埋める関数
  * (crypto.getRandomValues。テストで値を固定できるよう、引数で受け取る)
  */
 export function generatePaletteId(
@@ -93,23 +93,31 @@ export function generatePaletteId(
   return [...fill(new Uint8Array(8))].map(hex2).join('');
 }
 
-/** アプリケーションが渡すパレットの一式(palettes オプション、setPalettes() の引数) */
-export type PaletteInput =
-  { kind: 'set'; blob: Blob } | { kind: 'list'; items: { name: string; image: Blob | string }[] };
+/** アプリケーションが渡すライブラリを、読み込む形にしたもの(library オプション、setLibrary() の引数) */
+export type LibrarySource =
+  { kind: 'blob'; blob: Blob } | { kind: 'input'; items: { name: string; image: Blob | string }[] };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** palettes オプション・setPalettes() の引数を検証する(docs/specs/editor.md の「引数の検証」) */
-export function validatePaletteInput(value: unknown, name = 'palettes'): PaletteInput {
-  if (value instanceof Blob) return { kind: 'set', blob: value };
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${name} には Blob または配列を指定してください`);
+/**
+ * library オプション・setLibrary() の引数を検証する(docs/specs/editor.md の「引数の検証」)。
+ * LibraryInput の未知のプロパティは、データ形式の未知のプロパティと同じく無視する
+ */
+export function validateLibraryInput(value: unknown, name = 'library'): LibrarySource {
+  if (value instanceof Blob) return { kind: 'blob', blob: value };
+  if (!isRecord(value)) {
+    throw new TypeError(`${name} には Blob またはオブジェクト({ palettes })を指定してください`);
+  }
+  const palettes = value.palettes;
+  if (palettes === undefined) return { kind: 'input', items: [] };
+  if (!Array.isArray(palettes)) {
+    throw new TypeError(`${name}.palettes には配列を指定してください`);
   }
   // map() は配列の穴を飛ばすため、Array.from() ですべての添字を調べる(穴は undefined として検証する)
-  const items = Array.from(value as unknown[], (item: unknown, i) => {
-    const at = `${name}[${i}]`;
+  const items = Array.from(palettes as unknown[], (item: unknown, i) => {
+    const at = `${name}.palettes[${i}]`;
     if (!isRecord(item)) throw new TypeError(`${at} にはオブジェクトを指定してください`);
     if (typeof item.name !== 'string') {
       throw new TypeError(`${at}.name には文字列を指定してください`);
@@ -122,16 +130,16 @@ export function validatePaletteInput(value: unknown, name = 'palettes'): Palette
     }
     return { name: trimmed, image };
   });
-  // 先頭に標準パレットを補うため、配列で渡せるのは上限より 1 個少ない数まで
-  if (items.length > PALETTE_SET_MAX_PALETTES - 1) {
+  // 先頭に標準パレットを補うため、渡せるのは上限より 1 個少ない数まで
+  if (items.length > LIBRARY_MAX_PALETTES - 1) {
     throw new RangeError(
-      `${name} には ${PALETTE_SET_MAX_PALETTES - 1} 個までのパレットを指定してください(標準パレットを含めて ${PALETTE_SET_MAX_PALETTES} 個まで)`,
+      `${name}.palettes には ${LIBRARY_MAX_PALETTES - 1} 個までのパレットを指定してください(標準パレットを含めて ${LIBRARY_MAX_PALETTES} 個まで)`,
     );
   }
-  return { kind: 'list', items };
+  return { kind: 'input', items };
 }
 
-/** 一式を差し替えた後に選ぶパレット。選んでいたパレットがなければ先頭 */
+/** ライブラリを差し替えた後に選ぶパレット。選んでいたパレットがなければ先頭 */
 export function reconcileSelection(id: string | null, ids: readonly string[]): string | null {
   return id !== null && ids.includes(id) ? id : (ids[0] ?? null);
 }

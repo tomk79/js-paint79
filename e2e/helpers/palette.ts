@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /** 塗る矩形: [x, y, 幅, 高さ, 色] */
 export type Rect = [number, number, number, number, string];
 
-/** 一式の中のパレット(docs/specs/palette-format.md) */
+/** ライブラリの中のパレット(docs/specs/library-format.md) */
 export interface SetEntry {
   id: string;
   standard?: boolean;
@@ -18,13 +18,17 @@ declare global {
     /** 透明な画像に矩形を塗った PNG の Blob を作る */
     __palettePng: (width: number, height: number, rects: Rect[]) => Promise<Blob>;
     __dataUrl: (blob: Blob) => Promise<string>;
-    /** パレットの一式の Blob を作る */
-    __set: (palettes: SetEntry[], version?: number) => Promise<Blob>;
-    __paletteEvents: { palettes: Blob }[];
+    /** ライブラリの Blob を作る。extras は、トップレベルに足す未知のプロパティ */
+    __library: (
+      palettes: SetEntry[],
+      version?: number,
+      extras?: Record<string, unknown>,
+    ) => Promise<Blob>;
+    __libraryEvents: { library: Blob }[];
   }
 }
 
-/** ページに、テスト用の画像・一式を作る関数を用意する */
+/** ページに、テスト用の画像・ライブラリを作る関数を用意する */
 export async function installPaletteHelpers(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.__palettePng = (width, height, rects) =>
@@ -45,7 +49,7 @@ export async function installPaletteHelpers(page: Page): Promise<void> {
         r.onload = () => resolve(String(r.result));
         r.readAsDataURL(blob);
       });
-    window.__set = async (palettes, version = 1) => {
+    window.__library = async (palettes, version = 1, extras = {}) => {
       const list = [];
       for (const p of palettes) {
         const image =
@@ -56,27 +60,32 @@ export async function installPaletteHelpers(page: Page): Promise<void> {
             : p.image;
         list.push({ ...p, image });
       }
-      const text = JSON.stringify({ format: 'paint79-palettes', version, palettes: list });
+      const text = JSON.stringify({
+        format: 'paint79-library',
+        version,
+        palettes: list,
+        ...extras,
+      });
       return new Blob([text], { type: 'application/json' });
     };
-    window.__paletteEvents = [];
+    window.__libraryEvents = [];
   });
 }
 
-/** palettechange を window.__paletteEvents に記録する */
-export async function recordPaletteEvents(page: Page): Promise<void> {
+/** librarychange を window.__libraryEvents に記録する */
+export async function recordLibraryEvents(page: Page): Promise<void> {
   await page.evaluate(() => {
-    window.__paletteEvents = [];
-    window.editor.on('palettechange', (e) => window.__paletteEvents.push(e));
+    window.__libraryEvents = [];
+    window.editor.on('librarychange', (e) => window.__libraryEvents.push(e));
   });
 }
 
-/** 記録した palettechange の一式を、JSON として解析して返す */
-export async function paletteEvents(
+/** 記録した librarychange のライブラリを、JSON として解析して返す */
+export async function libraryEvents(
   page: Page,
-): Promise<{ format: string; version: number; palettes: SetEntry[] }[]> {
+): Promise<{ format: string; version: number; palettes: SetEntry[]; [key: string]: unknown }[]> {
   return page.evaluate(async () =>
-    Promise.all(window.__paletteEvents.map(async (e) => JSON.parse(await e.palettes.text()))),
+    Promise.all(window.__libraryEvents.map(async (e) => JSON.parse(await e.library.text()))),
   );
 }
 

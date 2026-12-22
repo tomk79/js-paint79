@@ -30,7 +30,7 @@ export declare class PalettePopover {
     applyLocale(): void;
     /** パレットの名前(標準パレットは UI の言語) */
     name(item: PaletteItem): string;
-    /** 一式・選択・読み込み状態を表示に反映する */
+    /** ライブラリ・選択・読み込み状態を表示に反映する */
     render(): void;
     /** カラーコードの欄と見本を、現在の描画色に合わせる。force でない場合、入力中の値は書き換えない */
     renderColor(force?: boolean): void;
