@@ -39,7 +39,7 @@ import {
   type View,
 } from './logic.js';
 import { PaletteEditDialog } from './PaletteEditDialog.js';
-import { validatePaletteInput } from './palette-logic.js';
+import { validateLibraryInput } from './palette-logic.js';
 import { PalettePopover } from './PalettePopover.js';
 import { PaletteStore, type PaletteItem } from './PaletteStore.js';
 import { PopupController } from './popup.js';
@@ -48,7 +48,7 @@ import { Toolbar, type ZoomAction } from './Toolbar.js';
 
 export type { ColorScheme } from './logic.js';
 
-/** アプリケーションが用意するパレット(docs/specs/editor.md の「パレットの一式」) */
+/** アプリケーションが用意するパレット(docs/specs/editor.md の「ライブラリ」) */
 export interface PaletteInput {
   /** パレット名 */
   name: string;
@@ -56,24 +56,30 @@ export interface PaletteInput {
   image: Blob | string;
 }
 
-export interface Paint79EditorOptions extends Paint79Options {
-  colorScheme?: ColorScheme;
-  /** パレットの一式。palettechange で受け取った Blob、または PaletteInput の配列 */
-  palettes?: Blob | PaletteInput[];
+/** アプリケーションが用意するライブラリ(docs/specs/editor.md の「ライブラリ」) */
+export interface LibraryInput {
+  /** パレットの配列。先頭に、未編集の標準パレットを補う */
+  palettes?: PaletteInput[];
 }
 
-/** palettechange イベントのイベントオブジェクト */
-export interface PaletteChangeEvent {
-  /** 変更後のパレットの一式(docs/specs/palette-format.md) */
-  palettes: Blob;
+export interface Paint79EditorOptions extends Paint79Options {
+  colorScheme?: ColorScheme;
+  /** ライブラリ。librarychange で受け取った Blob、または LibraryInput */
+  library?: Blob | LibraryInput;
+}
+
+/** librarychange イベントのイベントオブジェクト */
+export interface LibraryChangeEvent {
+  /** 変更後のライブラリ(docs/specs/library-format.md) */
+  library: Blob;
 }
 
 export interface Paint79EditorEventMap {
-  palettechange: PaletteChangeEvent;
+  librarychange: LibraryChangeEvent;
 }
 
 /** エディタが発行するイベント(docs/specs/editor.md の「イベント」) */
-const EVENT_NAMES = ['palettechange'] as const;
+const EVENT_NAMES = ['librarychange'] as const;
 
 /**
  * 編集画面の中のエディタ(docs/specs/editor.md の「パレットの編集画面」)を作るときの設定。
@@ -188,7 +194,7 @@ export default class Paint79Editor {
   readonly #panel: LayerPanel;
   readonly #imageSize: ImageSizeDialog;
   readonly #emitter = new Emitter(EVENT_NAMES);
-  /** パレットの一式。編集画面の中のエディタは、外側のエディタのものを共有する */
+  /** ライブラリ。編集画面の中のエディタは、外側のエディタのものを共有する */
   readonly #store: PaletteStore;
   readonly #ownsStore: boolean;
   readonly #palette: PalettePopover;
@@ -283,9 +289,9 @@ export default class Paint79Editor {
     if (options === undefined || options === null) options = {};
     if (!isRecord(options)) throw new TypeError('options にはオブジェクトを指定してください');
     // 各値の検証は、validateColorScheme / validateLocale と Paint79 のコンストラクタが行う
-    const { colorScheme, palettes, ...paintOptions } = options as Paint79EditorOptions;
+    const { colorScheme, library, ...paintOptions } = options as Paint79EditorOptions;
     this.#colorScheme = colorScheme === undefined ? 'auto' : validateColorScheme(colorScheme);
-    const paletteInput = palettes === undefined ? null : validatePaletteInput(palettes);
+    const librarySource = library === undefined ? null : validateLibraryInput(library);
     this.#locale =
       paintOptions.locale === undefined ? browserLocale() : validateLocale(paintOptions.locale);
 
@@ -306,7 +312,7 @@ export default class Paint79Editor {
     this.#ownsStore = !nested;
     this.#store =
       nested?.store ??
-      new PaletteStore((blob) => this.#emitter.emit('palettechange', { palettes: blob }));
+      new PaletteStore((blob) => this.#emitter.emit('librarychange', { library: blob }));
     // UI の部品で共有する。paint79 はゲッターのため、オブジェクトを複製(スプレッド構文等)すると、
     // その時点の値(作成前の undefined)に固定される。部品ごとに必要な項目も、ここにまとめる
     const ctx = {
@@ -384,8 +390,8 @@ export default class Paint79Editor {
       this.#host.remove();
       throw e;
     }
-    // 読めない一式も、オプションの場合は例外を投げない(docs/specs/editor.md の「読めない一式」)
-    if (paletteInput) this.#store.load(paletteInput).catch(() => {});
+    // 読めないライブラリも、オプションの場合は例外を投げない(docs/specs/editor.md の「読めないライブラリ」)
+    if (librarySource) this.#store.load(librarySource).catch(() => {});
     // Paint79 のコンストラクタで検証済み。呼び出し側の配列が後で変更されても影響されないよう、複製する
     if (paintOptions.pointerTypes !== undefined) {
       this.#input.pointerTypes = [...paintOptions.pointerTypes];
@@ -435,9 +441,9 @@ export default class Paint79Editor {
     return this.#colorScheme;
   }
 
-  setPalettes(palettes: Blob | PaletteInput[]): Promise<void> {
+  setLibrary(library: Blob | LibraryInput): Promise<void> {
     this.#alive();
-    return this.#store.load(validatePaletteInput(palettes));
+    return this.#store.load(validateLibraryInput(library));
   }
 
   on<K extends keyof Paint79EditorEventMap>(
@@ -1320,7 +1326,7 @@ export default class Paint79Editor {
     this.#paletteDialog?.applyColorScheme();
   }
 
-  /** 編集画面の中のエディタを作る。パレットの一式は、このエディタのものを共有する */
+  /** 編集画面の中のエディタを作る。ライブラリは、このエディタのものを共有する */
   #createNested(container: HTMLElement, size: { width: number; height: number }): Paint79Editor {
     pendingNested = { store: this.#store };
     try {

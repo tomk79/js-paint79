@@ -132,8 +132,8 @@ URL の `0.2.0` は、利用するバージョンに置き換えてください�
   const paint79 = editor.getPaint79();
   const blob = await paint79.exportPNG();
 
-  // 利用者が編集したパレットの一式を受け取り、保存する(次回は palettes オプションに渡す)
-  editor.on('palettechange', (event) => savePalettes(event.palettes));
+  // 利用者が編集したパレット等のライブラリを受け取り、保存する(次回は library オプションに渡す)
+  editor.on('librarychange', (event) => saveLibrary(event.library));
 </script>
 ```
 
@@ -145,8 +145,8 @@ URL の `0.2.0` は、利用するバージョンに置き換えてください�
 - 範囲選択とコピー・ペーストは、Photoshop と同じショートカット(`M` / `L` / `V`、`Ctrl`/`Cmd` + `A` / `D` / `C` / `X` / `V` 等)でも操作できます。コピーした画像は、可能であればシステムのクリップボードにも書き込み、ほかのアプリケーションでコピーした画像も貼り付けられます
 - UI は Shadow DOM の中に構築され、ページの CSS の影響を受けません。見た目の調整には対応していません(書体だけは親要素から継承します)
 - 描画色は、パレット(色を並べた画像)の上を押して選びます。カラーコード(`#rrggbb`)も入力できます。OS 標準の色選択は使わないため、プラットフォームによらず同じ操作で選べます
-  - 標準パレットに加えて、アプリケーションが用意したパレットを `palettes` オプションで名前付きで渡せます。利用者は、パレットを編集・追加・削除・改名できます。パレットは標準パレットを含めて 32 個まで、一式の大きさは 16 MiB までです
-  - 利用者がパレットを変更すると、`palettechange` イベントでパレットの一式を 1 つの `Blob` として受け取れます。保存しておき、次回 `palettes` オプションにそのまま渡してください(データ形式は [palette-format.md](docs/specs/palette-format.md))
+  - 標準パレットに加えて、アプリケーションが用意したパレットを `library` オプションで名前付きで渡せます(`{ palettes: [{ name, image }] }`)。利用者は、パレットを編集・追加・削除・改名できます。パレットは標準パレットを含めて 32 個まで、ライブラリの大きさは 16 MiB までです
+  - 利用者がパレットを変更すると、`librarychange` イベントで、パレット等をまとめたライブラリを 1 つの `Blob` として受け取れます。保存しておき、次回 `library` オプションにそのまま渡してください(データ形式は [library-format.md](docs/specs/library-format.md))
 - 保存・読み込みの UI は含みません。`getPaint79()` で得たインスタンスの `exportPNG()` / `open()` 等を呼び出してください
 
 詳細は [Paint79Editor 仕様](docs/specs/editor.md) を参照してください。

@@ -51,14 +51,20 @@ import Paint79Editor, {
   type ColorScheme,
   type Paint79EditorEventMap,
   type Paint79EditorOptions,
+  type LibraryChangeEvent,
+  type LibraryInput,
   type PaletteInput,
 } from '@tomk79/paint79/editor';
 const scheme: ColorScheme = 'dark';
 const palettes: PaletteInput[] = [{ name: 'brand', image: 'palette.png' }];
-const options: Paint79EditorOptions = { width: 100, colorScheme: scheme, locale: 'en', palettes };
+const library: LibraryInput = { palettes };
+const options: Paint79EditorOptions = { width: 100, colorScheme: scheme, locale: 'en', library };
 const editor: Paint79Editor = new Paint79Editor(document.body, options);
-editor.on('palettechange', (event: Paint79EditorEventMap['palettechange']) => event.palettes.size);
-const loaded: Promise<void> = editor.setPalettes(new Blob());
+editor.on('librarychange', (event: LibraryChangeEvent) => event.library.size);
+editor.on('librarychange', (event: Paint79EditorEventMap['librarychange']) => event.library.size);
+const loaded: Promise<void> = editor.setLibrary(new Blob());
+// @ts-expect-error 配列を直接渡す形は受け付けない
+editor.setLibrary(palettes);
 const paint79: Paint79 = editor.getPaint79();
 paint79.setColor('#ff0000');
 editor.setLocale('ja');
@@ -72,9 +78,11 @@ const EDITOR_CJS_SOURCE = `
 import Paint79 = require('@tomk79/paint79');
 import Paint79Editor = require('@tomk79/paint79/editor');
 const palettes: Paint79Editor.PaletteInput[] = [{ name: 'brand', image: new Blob() }];
-const options: Paint79Editor.Paint79EditorOptions = { width: 100, colorScheme: 'light', palettes };
+const library: Paint79Editor.LibraryInput = { palettes };
+const options: Paint79Editor.Paint79EditorOptions = { width: 100, colorScheme: 'light', library };
 const editor: Paint79Editor = new Paint79Editor(document.body, options);
-editor.on('palettechange', (event: Paint79Editor.Paint79EditorEventMap['palettechange']) => event.palettes.size);
+editor.on('librarychange', (event: Paint79Editor.LibraryChangeEvent) => event.library.size);
+editor.on('librarychange', (event: Paint79Editor.Paint79EditorEventMap['librarychange']) => event.library.size);
 const paint79: Paint79 = editor.getPaint79();
 paint79.setColor('#ff0000');
 // @ts-expect-error 型が正しく解決されていれば、誤った引数はエラーになる

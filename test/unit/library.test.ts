@@ -1,62 +1,64 @@
-// パレットの一式のデータ形式(docs/specs/palette-format.md)
+// ライブラリのデータ形式(docs/specs/library-format.md)
 import { describe, expect, test } from 'vitest';
 import {
   bytesToDataUrl,
   decodeDataUrl,
-  PALETTE_SET_MAX_BYTES,
-  PALETTE_SET_MAX_PALETTES,
-  PaletteSetError,
-  parsePaletteSet,
-  serializePaletteSet,
+  LIBRARY_MAX_BYTES,
+  LIBRARY_MAX_PALETTES,
+  LibraryError,
+  parseLibrary,
+  serializeLibrary,
   utf8ByteLength,
   type PaletteEntry,
-} from '../../src/format/palette-set';
+} from '../../src/format/library';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const set = (palettes: unknown, extra: Record<string, unknown> = {}) =>
-  JSON.stringify({ format: 'paint79-palettes', version: 1, palettes, ...extra });
+  JSON.stringify({ format: 'paint79-library', version: 1, palettes, ...extra });
+/** 読み込んだライブラリのパレット */
+const palettesOf = (text: string) => parseLibrary(text).palettes;
 const standard: PaletteEntry = { id: 'standard', standard: true, name: null, image: null };
 
-describe('parsePaletteSet()', () => {
+describe('parseLibrary()', () => {
   test('標準パレットと名前付きのパレットを読み込む', () => {
     const text = set([
       { id: 'standard', standard: true, image: null },
       { id: 'a1', name: 'ブランド色', image: PNG },
     ]);
-    expect(parsePaletteSet(text)).toEqual([
+    expect(palettesOf(text)).toEqual([
       standard,
       { id: 'a1', standard: false, name: 'ブランド色', image: PNG },
     ]);
   });
 
   test('編集した標準パレットの画像を読み込む', () => {
-    expect(parsePaletteSet(set([{ id: 's', standard: true, image: PNG }]))).toEqual([
+    expect(palettesOf(set([{ id: 's', standard: true, image: PNG }]))).toEqual([
       { id: 's', standard: true, name: null, image: PNG },
     ]);
   });
 
   test('標準パレットの name は無視する', () => {
-    expect(parsePaletteSet(set([{ id: 's', standard: true, name: 'x', image: null }]))).toEqual([
+    expect(palettesOf(set([{ id: 's', standard: true, name: 'x', image: null }]))).toEqual([
       { id: 's', standard: true, name: null, image: null },
     ]);
   });
 
   test('標準パレットがない場合は、先頭に未編集の標準パレットを補う', () => {
-    expect(parsePaletteSet(set([{ id: 'a1', name: 'A', image: PNG }]))).toEqual([
+    expect(palettesOf(set([{ id: 'a1', name: 'A', image: PNG }]))).toEqual([
       standard,
       { id: 'a1', standard: false, name: 'A', image: PNG },
     ]);
   });
 
   test('標準パレットがない場合に補う id は、既存の id と重ならない', () => {
-    const result = parsePaletteSet(set([{ id: 'standard', name: 'A', image: PNG }]));
+    const result = palettesOf(set([{ id: 'standard', name: 'A', image: PNG }]));
     expect(result[0]!.standard).toBe(true);
     expect(result[0]!.id).not.toBe('standard');
     expect(new Set(result.map((p) => p.id)).size).toBe(2);
   });
 
   test('先頭以外にある標準パレットは、先頭に移す', () => {
-    const result = parsePaletteSet(
+    const result = palettesOf(
       set([
         { id: 'a1', name: 'A', image: PNG },
         { id: 'standard', standard: true, image: null },
@@ -65,15 +67,38 @@ describe('parsePaletteSet()', () => {
     expect(result.map((p) => p.id)).toEqual(['standard', 'a1']);
   });
 
-  test('未知のプロパティは無視する', () => {
-    const result = parsePaletteSet(
+  test('palettes の要素の未知のプロパティは無視する', () => {
+    const result = palettesOf(
       set([{ id: 'a1', name: 'A', image: PNG, extra: 1 }], { future: true }),
     );
     expect(result[1]).toEqual({ id: 'a1', standard: false, name: 'A', image: PNG });
   });
 
+  test('トップレベルの未知のプロパティは、値のまま extras に入れる', () => {
+    const presets = [{ tool: 'pencil', color: '#ff0000', lineWidth: 3, nested: { a: [1, null] } }];
+    const { extras } = parseLibrary(set([], { presets, flag: false, note: null }));
+    expect(extras).toEqual({ presets, flag: false, note: null });
+  });
+
+  test('未知のプロパティがない場合、extras は空のオブジェクト', () => {
+    expect(parseLibrary(set([])).extras).toEqual({});
+  });
+
+  test('解析した値を JSON として書き出せない場合(未知のプロパティの入れ子が深すぎる場合)は LibraryError を投げる', () => {
+    // JSON.parse は解析できるが、JSON.stringify はスタックが尽きて書き出せない深さ
+    const depth = 100_000;
+    const text = set([], { deep: 0 }).replace('0', '['.repeat(depth) + ']'.repeat(depth));
+    expect(() => JSON.parse(text)).not.toThrow();
+    expect(() => parseLibrary(text)).toThrow(LibraryError);
+  });
+
+  test('旧形式(paint79-palettes)は LibraryError を投げる', () => {
+    const text = JSON.stringify({ format: 'paint79-palettes', version: 1, palettes: [] });
+    expect(() => parseLibrary(text)).toThrow(LibraryError);
+  });
+
   test('data URL でない文字列の image も、そのまま読み込む(画像の判定は呼び出し側が行う)', () => {
-    expect(parsePaletteSet(set([{ id: 'a1', name: 'A', image: 'x' }]))[1]!.image).toBe('x');
+    expect(palettesOf(set([{ id: 'a1', name: 'A', image: 'x' }]))[1]!.image).toBe('x');
   });
 
   test.each([
@@ -82,13 +107,13 @@ describe('parsePaletteSet()', () => {
     ['format が違う', JSON.stringify({ format: 'x', version: 1, palettes: [] })],
     [
       'version が正の整数でない',
-      JSON.stringify({ format: 'paint79-palettes', version: 1.5, palettes: [] }),
+      JSON.stringify({ format: 'paint79-library', version: 1.5, palettes: [] }),
     ],
-    ['version が 0', JSON.stringify({ format: 'paint79-palettes', version: 0, palettes: [] })],
-    ['新しい version', JSON.stringify({ format: 'paint79-palettes', version: 2, palettes: [] })],
+    ['version が 0', JSON.stringify({ format: 'paint79-library', version: 0, palettes: [] })],
+    ['新しい version', JSON.stringify({ format: 'paint79-library', version: 2, palettes: [] })],
     [
       'palettes が配列でない',
-      JSON.stringify({ format: 'paint79-palettes', version: 1, palettes: {} }),
+      JSON.stringify({ format: 'paint79-library', version: 1, palettes: {} }),
     ],
     ['要素がオブジェクトでない', set([1])],
     ['id がない', set([{ name: 'A', image: PNG }])],
@@ -112,46 +137,53 @@ describe('parsePaletteSet()', () => {
         { id: 'b', standard: true, image: null },
       ]),
     ],
-  ])('%s: PaletteSetError を投げる', (_, text) => {
-    expect(() => parsePaletteSet(text)).toThrow(PaletteSetError);
+  ])('%s: LibraryError を投げる', (_, text) => {
+    expect(() => palettesOf(text)).toThrow(LibraryError);
   });
 
   test('パレットの個数が、標準パレットを含めて 32 個までなら読み込む', () => {
-    expect(PALETTE_SET_MAX_PALETTES).toBe(32);
+    expect(LIBRARY_MAX_PALETTES).toBe(32);
     const rest = Array.from({ length: 31 }, (_, i) => ({ id: `p${i}`, name: `p${i}`, image: PNG }));
     expect(
-      parsePaletteSet(set([{ id: 'standard', standard: true, image: null }, ...rest])),
+      palettesOf(set([{ id: 'standard', standard: true, image: null }, ...rest])),
     ).toHaveLength(32);
     // 標準パレットを補って 32 個になる場合も読み込む
-    expect(parsePaletteSet(set(rest))).toHaveLength(32);
+    expect(palettesOf(set(rest))).toHaveLength(32);
   });
 
-  test('パレットの個数が、標準パレットを補った後で 32 個を超える場合は PaletteSetError', () => {
+  test('パレットの個数が、標準パレットを補った後で 32 個を超える場合は LibraryError', () => {
     const rest = Array.from({ length: 32 }, (_, i) => ({ id: `p${i}`, name: `p${i}`, image: PNG }));
-    expect(() => parsePaletteSet(set(rest))).toThrow(PaletteSetError);
+    expect(() => palettesOf(set(rest))).toThrow(LibraryError);
     expect(() =>
-      parsePaletteSet(set([{ id: 'standard', standard: true, image: null }, ...rest])),
-    ).toThrow(PaletteSetError);
+      palettesOf(set([{ id: 'standard', standard: true, image: null }, ...rest])),
+    ).toThrow(LibraryError);
   });
 
-  test('一式の大きさが UTF-8 で 16 MiB までなら読み込み、超える場合は PaletteSetError', () => {
-    expect(PALETTE_SET_MAX_BYTES).toBe(16 * 1024 * 1024);
-    // 読み込めないパレットの image(data URL でない文字列)で、一式の大きさを調整する
+  test('ライブラリの大きさが UTF-8 で 16 MiB までなら読み込み、超える場合は LibraryError', () => {
+    expect(LIBRARY_MAX_BYTES).toBe(16 * 1024 * 1024);
+    // 読み込めないパレットの image(data URL でない文字列)で、ライブラリの大きさを調整する
     const sized = (bytes: number, char = 'x') => {
       const base = set([{ id: 'a', name: 'あ', image: '' }]);
       const room = bytes - utf8ByteLength(base);
       return set([{ id: 'a', name: 'あ', image: char.repeat(room / utf8ByteLength(char)) }]);
     };
-    expect(utf8ByteLength(sized(PALETTE_SET_MAX_BYTES))).toBe(PALETTE_SET_MAX_BYTES);
-    expect(parsePaletteSet(sized(PALETTE_SET_MAX_BYTES))).toHaveLength(2);
-    expect(() => parsePaletteSet(sized(PALETTE_SET_MAX_BYTES + 1))).toThrow(PaletteSetError);
+    expect(utf8ByteLength(sized(LIBRARY_MAX_BYTES))).toBe(LIBRARY_MAX_BYTES);
+    expect(palettesOf(sized(LIBRARY_MAX_BYTES))).toHaveLength(2);
+    expect(() => palettesOf(sized(LIBRARY_MAX_BYTES + 1))).toThrow(LibraryError);
+    // トップレベルの未知のプロパティも、大きさに含める
+    const withExtra = (bytes: number) => {
+      const base = set([], { future: '' });
+      return set([], { future: 'x'.repeat(bytes - utf8ByteLength(base)) });
+    };
+    expect(parseLibrary(withExtra(LIBRARY_MAX_BYTES)).palettes).toHaveLength(1);
+    expect(() => parseLibrary(withExtra(LIBRARY_MAX_BYTES + 1))).toThrow(LibraryError);
     // 文字数ではなく、UTF-8 のバイト数で数える(1 文字 4 バイトの文字で、文字数は上限の半分)
-    expect(() => parsePaletteSet(sized(PALETTE_SET_MAX_BYTES + 4, '😀'))).toThrow(PaletteSetError);
+    expect(() => palettesOf(sized(LIBRARY_MAX_BYTES + 4, '😀'))).toThrow(LibraryError);
   });
 
   test('新しい version の場合は、そのことがわかるエラーにする', () => {
-    const text = JSON.stringify({ format: 'paint79-palettes', version: 2, palettes: [] });
-    expect(() => parsePaletteSet(text)).toThrow(/version/);
+    const text = JSON.stringify({ format: 'paint79-library', version: 2, palettes: [] });
+    expect(() => palettesOf(text)).toThrow(/version/);
   });
 });
 
@@ -171,14 +203,11 @@ describe('utf8ByteLength()', () => {
   });
 });
 
-describe('serializePaletteSet()', () => {
+describe('serializeLibrary()', () => {
   test('形式・バージョン・パレットを書き出す。標準パレットには name を書かない', () => {
-    const text = serializePaletteSet([
-      standard,
-      { id: 'a1', standard: false, name: 'A', image: PNG },
-    ]);
+    const text = serializeLibrary([standard, { id: 'a1', standard: false, name: 'A', image: PNG }]);
     expect(JSON.parse(text)).toEqual({
-      format: 'paint79-palettes',
+      format: 'paint79-library',
       version: 1,
       palettes: [
         { id: 'standard', standard: true, image: null },
@@ -187,13 +216,59 @@ describe('serializePaletteSet()', () => {
     });
   });
 
+  test('extras を、format・version・palettes の後に値のまま書き出す', () => {
+    const extras = { presets: [{ tool: 'gpen', color: '#000000' }], flag: true };
+    const text = serializeLibrary([standard], extras);
+    expect(Object.keys(JSON.parse(text))).toEqual([
+      'format',
+      'version',
+      'palettes',
+      'presets',
+      'flag',
+    ]);
+    expect(JSON.parse(text)).toMatchObject(extras);
+  });
+
+  test('extras の format・version・palettes は書き出さない(既知のプロパティを上書きしない)', () => {
+    const text = serializeLibrary([standard], { format: 'x', version: 9, palettes: [], a: 1 });
+    expect(JSON.parse(text)).toEqual({
+      format: 'paint79-library',
+      version: 1,
+      palettes: [{ id: 'standard', standard: true, image: null }],
+      a: 1,
+    });
+  });
+
+  test('読み込んで書き出すと、トップレベルの未知のプロパティが等価なまま残る', () => {
+    const original = set([{ id: 'a1', name: 'A', image: PNG }], {
+      presets: [{ tool: 'pencil', settings: { grain: 0.5 } }],
+      future: { deep: [1, 'two', { three: 3 }] },
+    });
+    const { palettes, extras } = parseLibrary(original);
+    const written = JSON.parse(serializeLibrary(palettes, extras));
+    const expected = JSON.parse(original);
+    expected.palettes.unshift({ id: 'standard', standard: true, image: null });
+    expect(written).toEqual(expected);
+  });
+
+  test('__proto__ という名前の未知のプロパティも、値のまま残る', () => {
+    const original = '{"format":"paint79-library","version":1,"palettes":[],"__proto__":{"a":1}}';
+    const { palettes, extras } = parseLibrary(original);
+    expect(Object.keys(extras)).toEqual(['__proto__']);
+    expect(JSON.parse(serializeLibrary(palettes, extras))).toEqual(
+      JSON.parse(
+        '{"format":"paint79-library","version":1,"palettes":[{"id":"standard","standard":true,"image":null}],"__proto__":{"a":1}}',
+      ),
+    );
+  });
+
   test('書き出したものを読み込むと、元に戻る', () => {
     const entries: PaletteEntry[] = [
       { id: 'standard', standard: true, name: null, image: PNG },
       { id: 'a1', standard: false, name: 'A', image: PNG },
       { id: 'b2', standard: false, name: 'B', image: 'broken' },
     ];
-    expect(parsePaletteSet(serializePaletteSet(entries))).toEqual(entries);
+    expect(palettesOf(serializeLibrary(entries))).toEqual(entries);
   });
 });
 

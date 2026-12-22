@@ -1,16 +1,17 @@
-// パレットの一式の保持と、画像の読み込み・書き出し(DOM 依存)
-// 仕様: docs/specs/editor.md の「パレット」、docs/specs/palette-format.md
+// ライブラリの保持と、画像の読み込み・書き出し(DOM 依存)
+// 仕様: docs/specs/editor.md の「パレット」、docs/specs/library-format.md
 import {
   bytesToDataUrl,
   decodeDataUrl,
-  PALETTE_SET_MAX_BYTES,
-  PALETTE_SET_MAX_PALETTES,
-  parsePaletteSet,
-  serializePaletteSet,
+  LIBRARY_MAX_BYTES,
+  LIBRARY_MAX_PALETTES,
+  parseLibrary,
+  serializeLibrary,
   STANDARD_PALETTE_ID,
   utf8ByteLength,
+  type LibraryExtras,
   type PaletteEntry,
-} from '../format/palette-set.js';
+} from '../format/library.js';
 import {
   exceedsPaletteImageLimit,
   generatePaletteId,
@@ -19,10 +20,10 @@ import {
   pngHeaderExceedsPaletteImageLimit,
   STANDARD_PALETTE_SIZE,
   standardPaletteChips,
-  type PaletteInput,
+  type LibrarySource,
 } from './palette-logic.js';
 
-/** 一式に書き出すデータ。string は受け取った文字列(読み込めない場合も、そのまま書き出す) */
+/** ライブラリに書き出すデータ。string は受け取った文字列(読み込めない場合も、そのまま書き出す) */
 type PaletteData = { kind: 'string'; value: string } | { kind: 'blob'; blob: Blob };
 
 /** 表示と色の取得に使う画像 */
@@ -37,16 +38,16 @@ interface DataEntry {
 }
 
 /**
- * 保存すると上限を超える。kind は超える上限(一式の個数・一式の大きさ・パレットの画像の大きさ)。
+ * 保存すると上限を超える。kind は超える上限(ライブラリの個数・ライブラリの大きさ・パレットの画像の大きさ)。
  * image は、保存する画像を読み込めない場合を含む(保存すると読み込めないパレットになるため)
  */
 export class PaletteLimitError extends Error {
   constructor(readonly kind: 'count' | 'size' | 'image') {
     super(
       kind === 'count'
-        ? `パレットが ${PALETTE_SET_MAX_PALETTES} 個を超えます`
+        ? `パレットが ${LIBRARY_MAX_PALETTES} 個を超えます`
         : kind === 'size'
-          ? `一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`
+          ? `ライブラリの大きさが ${LIBRARY_MAX_BYTES} バイトを超えます`
           : `パレットの画像の大きさが ${PALETTE_IMAGE_MAX} ピクセルを超えるか、画像を読み込めません`,
     );
     this.name = 'PaletteLimitError';
@@ -121,11 +122,16 @@ export class PaletteStore {
   #loadWaiters: (() => void)[] = [];
   #destroyed = false;
   readonly #listeners = new Set<() => void>();
-  /** 書き出した一式を通知する(palettechange) */
+  /** 書き出したライブラリを通知する(librarychange) */
   readonly #onChange: (blob: Blob) => void;
   /** 書き出しの順序を保つ */
   #emitting: Promise<void> = Promise.resolve();
   readonly #standardImage = createStandardPaletteCanvas();
+  /**
+   * 読み込んだライブラリのトップレベルの未知のプロパティ。書き出すときに値のまま含める
+   * (docs/specs/library-format.md の「未知のプロパティ」)
+   */
+  #extras: LibraryExtras = {};
   /** Blob を data URL にした結果(同じ画像を何度も変換しないため) */
   readonly #dataUrls = new WeakMap<Blob, Promise<string>>();
 
@@ -138,7 +144,7 @@ export class PaletteStore {
     return this.#items;
   }
 
-  /** 読めない一式を渡された状態か */
+  /** 読めないライブラリを渡された状態か */
   get unreadable(): boolean {
     return this.#unreadable;
   }
@@ -147,7 +153,7 @@ export class PaletteStore {
     return this.#loading;
   }
 
-  /** パレットの編集・追加・削除ができるか(読み込み中と、読めない一式を渡された状態ではできない) */
+  /** パレットの編集・追加・削除ができるか(読み込み中と、読めないライブラリを渡された状態ではできない) */
   get editable(): boolean {
     return !this.#loading && !this.#unreadable;
   }
@@ -156,7 +162,7 @@ export class PaletteStore {
     return this.#items.find((p) => p.id === id);
   }
 
-  /** 一式・読み込み状態が変わったときに呼ぶ関数を登録する。戻り値で解除する */
+  /** ライブラリ・読み込み状態が変わったときに呼ぶ関数を登録する。戻り値で解除する */
   subscribe(fn: () => void): () => void {
     this.#listeners.add(fn);
     return () => this.#listeners.delete(fn);
@@ -182,31 +188,34 @@ export class PaletteStore {
   }
 
   /**
-   * 一式を読み込んで差し替える(palettes オプション、setPalettes())。
-   * 読めない一式の場合は、標準パレットだけにして reject する
+   * ライブラリを読み込んで差し替える(library オプション、setLibrary())。
+   * 読めないライブラリの場合は、標準パレットだけにして reject する
    */
-  async load(input: PaletteInput): Promise<void> {
+  async load(input: LibrarySource): Promise<void> {
     const generation = ++this.#generation;
     this.#loading = true;
     this.#notify();
     const current = () => generation === this.#generation && !this.#destroyed;
-    // 読めない一式: 標準パレットだけにして、reject する Error を返す
+    // 読めないライブラリ: 標準パレットだけにして、reject する Error を返す
     const unreadable = (reason: string, cause?: unknown): Error => {
       if (current()) {
         this.#replace([this.#standardItem(STANDARD_PALETTE_ID)]);
+        this.#extras = {};
         this.#unreadable = true;
       }
-      return new Error(`パレットの一式を読み込めません: ${reason}`, { cause });
+      return new Error(`ライブラリを読み込めません: ${reason}`, { cause });
     };
     try {
       let entries: DataEntry[];
-      if (input.kind === 'set') {
-        // 上限を超える大きさの一式は、内容を読まずに判定する
-        if (input.blob.size > PALETTE_SET_MAX_BYTES) {
-          throw unreadable(`一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えています`);
+      // LibraryInput で渡された場合は、保持するものがない
+      let extras: LibraryExtras = {};
+      if (input.kind === 'blob') {
+        // 上限を超える大きさのライブラリは、内容を読まずに判定する
+        if (input.blob.size > LIBRARY_MAX_BYTES) {
+          throw unreadable(`ライブラリの大きさが ${LIBRARY_MAX_BYTES} バイトを超えています`);
         }
         // Blob.text() は、UTF-8 として正しくないバイト列を U+FFFD に置き換えて読んでしまう。
-        // 一式は UTF-8 の JSON のため、正しくない場合は読めない一式とする(fatal で例外にする)
+        // ライブラリは UTF-8 の JSON のため、正しくない場合は読めないライブラリとする(fatal で例外にする)
         const buffer = await input.blob.arrayBuffer();
         let text: string;
         try {
@@ -216,7 +225,7 @@ export class PaletteStore {
         }
         let parsed: PaletteEntry[];
         try {
-          parsed = parsePaletteSet(text);
+          ({ palettes: parsed, extras } = parseLibrary(text));
         } catch (e) {
           throw unreadable(e instanceof Error ? e.message : String(e), e);
         }
@@ -227,14 +236,14 @@ export class PaletteStore {
           data: p.image === null ? null : { kind: 'string', value: p.image },
         }));
       } else {
-        // 配列で渡されたパレットには、そのたびに新しい id を振る
+        // LibraryInput で渡されたパレットには、そのたびに新しい id を振る
         const used = new Set([STANDARD_PALETTE_ID]);
         const ids = input.items.map(() => {
           const id = newId(used);
           used.add(id);
           return id;
         });
-        // 配列で渡された画像は、取得したバイト列を書き出す。URL を取得できない場合は、その文字列のまま
+        // LibraryInput で渡された画像は、取得したバイト列を書き出す。URL を取得できない場合は、その文字列のまま
         const data = await Promise.all(
           input.items.map((item): Promise<PaletteData> =>
             item.image instanceof Blob
@@ -252,10 +261,10 @@ export class PaletteStore {
           })),
         ];
       }
-      // 読み込んだ一式を書き出したときの大きさで判定する。Blob の場合も、標準パレットを補うと
-      // 元の Blob より大きくなることがある。上限以下の一式は、パレットを削除しても上限を超えない
-      if (!(await this.#withinSizeLimit(entries))) {
-        throw unreadable(`書き出すと、一式の大きさが ${PALETTE_SET_MAX_BYTES} バイトを超えます`);
+      // 読み込んだライブラリを書き出したときの大きさで判定する。Blob の場合も、標準パレットを補うと
+      // 元の Blob より大きくなることがある。上限以下のライブラリは、パレットを削除しても上限を超えない
+      if (!(await this.#withinSizeLimit(entries, extras))) {
+        throw unreadable(`書き出すと、ライブラリの大きさが ${LIBRARY_MAX_BYTES} バイトを超えます`);
       }
       const items = await Promise.all(entries.map((e) => this.#decode(e)));
       if (!current()) {
@@ -263,9 +272,10 @@ export class PaletteStore {
         return;
       }
       this.#replace(items);
+      this.#extras = extras;
       this.#unreadable = false;
     } catch (e) {
-      // 後の呼び出しに追い越された呼び出しは、読めない一式であっても、一式を反映せずに解決する
+      // 後の呼び出しに追い越された呼び出しは、読めないライブラリであっても、ライブラリを反映せずに解決する
       if (current()) throw e;
     } finally {
       if (current()) {
@@ -279,8 +289,8 @@ export class PaletteStore {
   /**
    * 編集画面での保存。id が null の場合は末尾に追加する。blob が null の場合は、標準パレットを
    * 未編集に戻す。undefined の場合は、画像を変えない(名前だけを変える)。
-   * 保存したパレットの id を返す。保存先のパレットが一式から消えていた場合は null。
-   * 保存すると一式の上限を超える場合は、保存せずに PaletteLimitError を投げる。
+   * 保存したパレットの id を返す。保存先のパレットがライブラリから消えていた場合は null。
+   * 保存するとライブラリの上限を超える場合は、保存せずに PaletteLimitError を投げる。
    * signal が中断された場合(編集画面を閉じた場合)は、保存せずに null を返す
    */
   async save(
@@ -303,14 +313,14 @@ export class PaletteStore {
       if (replacement && replacement.image !== this.#standardImage) closeImage(replacement.image);
     };
     let addedId: string | null = null;
-    // 書き出して大きさを確かめている間に一式が変わった場合は、変わった一式でやり直す
+    // 書き出して大きさを確かめている間にライブラリが変わった場合は、変わったライブラリでやり直す
     for (;;) {
-      // 読み込み中は、読み込み前の一式で palettechange を発生させないよう、読み込み後の一式に保存する
+      // 読み込み中は、読み込み前のライブラリで librarychange を発生させないよう、読み込み後のライブラリに保存する
       if (this.#loading && !this.#destroyed) {
         await new Promise<void>((resolve) => this.#loadWaiters.push(resolve));
         continue;
       }
-      // 破棄した場合、中断された場合と、読み込んだ一式が読めない一式だった場合は、保存しない
+      // 破棄した場合、中断された場合と、読み込んだライブラリが読めないライブラリだった場合は、保存しない
       if (this.#destroyed || signal?.aborted || this.#unreadable) {
         discard();
         return null;
@@ -319,7 +329,7 @@ export class PaletteStore {
       let next: PaletteItem[];
       let old: PaletteItem | null = null;
       if (id === null) {
-        if (base.length >= PALETTE_SET_MAX_PALETTES) {
+        if (base.length >= LIBRARY_MAX_PALETTES) {
           discard();
           throw new PaletteLimitError('count');
         }
@@ -347,13 +357,14 @@ export class PaletteStore {
         };
         next = base.map((p) => (p === target ? item : p));
       }
-      const text = await this.#serialize(next);
-      if (this.#items !== base || this.#loading) continue;
+      const extras = this.#extras;
+      const text = await this.#serialize(next, extras);
+      if (this.#items !== base || this.#extras !== extras || this.#loading) continue;
       if (this.#destroyed || signal?.aborted) {
         discard();
         return null;
       }
-      if (utf8ByteLength(text) > PALETTE_SET_MAX_BYTES) {
+      if (utf8ByteLength(text) > LIBRARY_MAX_BYTES) {
         discard();
         throw new PaletteLimitError('size');
       }
@@ -428,20 +439,21 @@ export class PaletteStore {
   }
 
   /**
-   * 利用者の操作で一式が変わった。表示を更新し、palettechange を発生させる。
-   * text は、書き出し済みの一式(保存で、上限を確かめるために書き出したもの)
+   * 利用者の操作でライブラリが変わった。表示を更新し、librarychange を発生させる。
+   * text は、書き出し済みのライブラリ(保存で、上限を確かめるために書き出したもの)
    */
   #changed(text?: string): void {
     this.#notify();
-    // 変わった時点の一式を書き出す(書き出しの途中に変わっても、その変化は次の通知に含める)
+    // 変わった時点のライブラリを書き出す(書き出しの途中に変わっても、その変化は次の通知に含める)
     const snapshot = this.#items;
-    // 通知するまでの間に読み込み(setPalettes())が始まった場合は、通知しない。読み込み前の一式で
-    // palettechange を発生させると、アプリケーションが渡した新しい一式を、古い一式で上書きさせるため
+    const extras = this.#extras;
+    // 通知するまでの間に読み込み(setLibrary())が始まった場合は、通知しない。読み込み前のライブラリで
+    // librarychange を発生させると、アプリケーションが渡した新しいライブラリを、古いライブラリで上書きさせるため
     const generation = this.#generation;
     this.#emitting = this.#emitting
       .then(async () => {
         if (generation !== this.#generation) return;
-        const out = text ?? (await this.#serialize(snapshot));
+        const out = text ?? (await this.#serialize(snapshot, extras));
         if (this.#destroyed || generation !== this.#generation) return;
         this.#onChange(new Blob([out], { type: 'application/json' }));
       })
@@ -450,19 +462,19 @@ export class PaletteStore {
       .catch((e: unknown) => reportError(e));
   }
 
-  async #serialize(entries: readonly DataEntry[]): Promise<string> {
-    return serializePaletteSet(await Promise.all(entries.map((p) => this.#entry(p))));
+  async #serialize(entries: readonly DataEntry[], extras: LibraryExtras): Promise<string> {
+    return serializeLibrary(await Promise.all(entries.map((p) => this.#entry(p))), extras);
   }
 
-  /** 一式を書き出したときの大きさが上限以下か */
-  async #withinSizeLimit(entries: readonly DataEntry[]): Promise<boolean> {
+  /** ライブラリを書き出したときの大きさが上限以下か */
+  async #withinSizeLimit(entries: readonly DataEntry[], extras: LibraryExtras): Promise<boolean> {
     // data URL は元のバイト列より長いため、画像の合計が上限を超えていれば、書き出さずに判定できる
     const images = entries.reduce(
       (n, e) => n + (e.data?.kind === 'blob' ? e.data.blob.size : 0),
       0,
     );
-    if (images > PALETTE_SET_MAX_BYTES) return false;
-    return utf8ByteLength(await this.#serialize(entries)) <= PALETTE_SET_MAX_BYTES;
+    if (images > LIBRARY_MAX_BYTES) return false;
+    return utf8ByteLength(await this.#serialize(entries, extras)) <= LIBRARY_MAX_BYTES;
   }
 
   async #entry(p: DataEntry): Promise<PaletteEntry> {

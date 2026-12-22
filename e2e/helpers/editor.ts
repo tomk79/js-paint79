@@ -26,8 +26,8 @@ export const COMPACT: Size = { width: 360, height: 640 };
  */
 export async function setupEditor(
   page: Page,
-  // palettes(Blob)はページに渡せないため、テストの中で setPalettes() 等を使う
-  options: Omit<Paint79EditorOptions, 'palettes'> = {},
+  // library(Blob)はページに渡せないため、テストの中で setLibrary() 等を使う
+  options: Omit<Paint79EditorOptions, 'library'> = {},
   size: Size = STANDARD,
 ): Promise<void> {
   await page.goto('/e2e/pages/editor.html');

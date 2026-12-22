@@ -4,7 +4,7 @@ import type { Locale } from '../model/locale.js';
 import { h, listen } from './dom.js';
 import type { ColorScheme } from './logic.js';
 import type { MessageKey } from './messages.js';
-import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
+import { LIBRARY_MAX_PALETTES } from '../format/library.js';
 import { PALETTE_IMAGE_MAX } from './palette-logic.js';
 import { PaletteLimitError, type PaletteItem, type PaletteStore } from './PaletteStore.js';
 
@@ -269,12 +269,12 @@ export class PaletteEditDialog {
     }
   }
 
-  /** 一式・読み込み状態の変化に合わせる(docs/specs/editor.md の「一式の差し替え」) */
+  /** ライブラリ・読み込み状態の変化に合わせる(docs/specs/editor.md の「ライブラリの差し替え」) */
   sync(): void {
     const target = this.#target;
     if (!target) return;
     const { store } = this.ctx;
-    // 読めない一式を渡された場合と、編集中のパレットが一式からなくなった場合は、破棄して閉じる。
+    // 読めないライブラリを渡された場合と、編集中のパレットがライブラリからなくなった場合は、破棄して閉じる。
     // id が同じでも、標準パレットかどうかが変わった場合は、なくなったものとする(名前の扱いが異なる)
     const item = target.id === null ? null : store.find(target.id);
     if (store.unreadable || (target.id !== null && item?.standard !== target.standard)) {
@@ -541,7 +541,7 @@ export class PaletteEditDialog {
       kind === null && this.#imageError
         ? this.ctx.t('paletteImageNotEditable')
         : kind === 'count'
-          ? this.ctx.t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
+          ? this.ctx.t('paletteLimit', { max: String(LIBRARY_MAX_PALETTES) })
           : kind === 'size'
             ? this.ctx.t('paletteSetTooLarge')
             : kind === 'image'

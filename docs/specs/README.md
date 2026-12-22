@@ -15,7 +15,7 @@
 | [psd.md](psd.md) | PSD 形式での書き出しと読み込み |
 | [i18n.md](i18n.md) | 対応言語、言語の決定、既定のレイヤー名 |
 | [editor.md](editor.md) | ツールバーとレイヤーパネルを備えた `Paint79Editor` クラス(UI、レイアウト、キーボード操作) |
-| [palette-format.md](palette-format.md) | `Paint79Editor` のパレットの一式のデータ形式 |
+| [library-format.md](library-format.md) | `Paint79Editor` のライブラリ(パレット等)のデータ形式 |
 
 ## 仕様の変更手順
 

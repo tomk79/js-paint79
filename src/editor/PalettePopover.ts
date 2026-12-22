@@ -1,6 +1,6 @@
 // パレットのポップオーバー(DOM 依存)。仕様: docs/specs/editor.md の「パレット」
 import type Paint79 from '../index.js';
-import { PALETTE_SET_MAX_PALETTES } from '../format/palette-set.js';
+import { LIBRARY_MAX_PALETTES } from '../format/library.js';
 import { pickedColor } from '../input/eyedropper.js';
 import { h, listen } from './dom.js';
 import type { MessageKey } from './messages.js';
@@ -204,7 +204,7 @@ export class PalettePopover {
     return item.standard ? this.ctx.t('standardPalette') : (item.name ?? '');
   }
 
-  /** 一式・選択・読み込み状態を表示に反映する */
+  /** ライブラリ・選択・読み込み状態を表示に反映する */
   render(): void {
     const { store, t, nested } = this.ctx;
     const items = store.items;
@@ -217,15 +217,15 @@ export class PalettePopover {
     this.#select.replaceChildren(...items.map((p) => h('option', { value: p.id }, [this.name(p)])));
     this.#select.value = item.id;
     this.#selectField.hidden = items.length < 2;
-    // 一式のパレットが上限の個数に達していると、新しいパレットを作れない
-    const full = items.length >= PALETTE_SET_MAX_PALETTES;
+    // ライブラリのパレットが上限の個数に達していると、新しいパレットを作れない
+    const full = items.length >= LIBRARY_MAX_PALETTES;
     // 読み込み状態と、上限に達していること(編集エリアでは、新しいパレットを作らないため表示しない)
     const status = store.unreadable
       ? t('paletteSetError')
       : store.loading
         ? t('loading')
         : full && !nested
-          ? t('paletteLimit', { max: String(PALETTE_SET_MAX_PALETTES) })
+          ? t('paletteLimit', { max: String(LIBRARY_MAX_PALETTES) })
           : '';
     this.#status.textContent = status;
     this.#status.hidden = status === '';
