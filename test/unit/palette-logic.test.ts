@@ -1,4 +1,5 @@
 // Paint79Editor のパレットの判断ロジック(docs/specs/editor.md の「パレット」)
+import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 import {
   exceedsPaletteImageLimit,
@@ -133,6 +134,15 @@ describe('validateLibraryInput()', () => {
     expect(validateLibraryInput({ palettes: undefined })).toEqual({ kind: 'input', items: [] });
   });
 
+  test('プロトタイプが null のオブジェクトと、別の realm のオブジェクトリテラルも受け付ける', () => {
+    const bare = Object.assign(Object.create(null) as object, { palettes: [] });
+    expect(validateLibraryInput(bare)).toEqual({ kind: 'input', items: [] });
+    // iframe 等の別の realm で作ったオブジェクトリテラルは、プロトタイプが別の Object.prototype になる
+    const foreign: unknown = runInNewContext('({ palettes: [] })');
+    expect(Object.getPrototypeOf(foreign)).not.toBe(Object.prototype);
+    expect(validateLibraryInput(foreign)).toEqual({ kind: 'input', items: [] });
+  });
+
   test('未知のプロパティは無視する', () => {
     expect(validateLibraryInput({ palettes: [], presets: [1] })).toEqual({
       kind: 'input',
@@ -146,6 +156,12 @@ describe('validateLibraryInput()', () => {
     ['undefined', undefined],
     // 配列を直接渡す形(以前の形)は受け付けない
     ['配列', []],
+    // プレーンなオブジェクトでない値を、空の LibraryInput として受け付けない
+    ['Promise', Promise.resolve(new Blob([]))],
+    ['ArrayBuffer', new ArrayBuffer(1)],
+    ['Uint8Array', new Uint8Array(1)],
+    ['Map', new Map()],
+    ['クラスのインスタンス', new (class Library {})()],
     ['palettes が null', { palettes: null }],
     ['palettes がオブジェクト', { palettes: {} }],
     ['palettes の要素が null', { palettes: [null] }],

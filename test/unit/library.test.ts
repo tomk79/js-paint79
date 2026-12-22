@@ -84,6 +84,14 @@ describe('parseLibrary()', () => {
     expect(parseLibrary(set([])).extras).toEqual({});
   });
 
+  test('解析した値を JSON として書き出せない場合(未知のプロパティの入れ子が深すぎる場合)は LibraryError を投げる', () => {
+    // JSON.parse は解析できるが、JSON.stringify はスタックが尽きて書き出せない深さ
+    const depth = 100_000;
+    const text = set([], { deep: 0 }).replace('0', '['.repeat(depth) + ']'.repeat(depth));
+    expect(() => JSON.parse(text)).not.toThrow();
+    expect(() => parseLibrary(text)).toThrow(LibraryError);
+  });
+
   test('旧形式(paint79-palettes)は LibraryError を投げる', () => {
     const text = JSON.stringify({ format: 'paint79-palettes', version: 1, palettes: [] });
     expect(() => parseLibrary(text)).toThrow(LibraryError);

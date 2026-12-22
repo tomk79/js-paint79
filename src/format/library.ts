@@ -129,7 +129,15 @@ export function parseLibrary(text: string): ParsedLibrary {
   if (rest.length + 1 > LIBRARY_MAX_PALETTES) {
     throw new LibraryError(`パレットが ${LIBRARY_MAX_PALETTES} 個を超えています`);
   }
-  return { palettes: [standard, ...rest], extras: unknownProperties(data) };
+  const extras = unknownProperties(data);
+  // 書き出せない値(入れ子が深すぎる等)を受け付けると、パレットを変更したときに書き出せず、
+  // 未知のプロパティを失わせることになるため、ここで読めないライブラリとする
+  try {
+    JSON.stringify(extras);
+  } catch (e) {
+    throw new LibraryError('JSON として書き出せません', { cause: e });
+  }
+  return { palettes: [standard, ...rest], extras };
 }
 
 /**

@@ -526,6 +526,44 @@ test.describe('読めないライブラリ・読み込めないパレット', ()
     await expect(popover.getByRole('button', { name: '編集' })).toBeDisabled();
   });
 
+  test('JSON として書き出せないライブラリ(入れ子が深すぎる未知のプロパティ)は、読めないライブラリとして扱う', async ({
+    page,
+  }) => {
+    // 前のライブラリが残らないことも確かめるため、先にパレットを渡しておく
+    await setRedBlue(page);
+    const result = await page.evaluate(async () => {
+      const depth = 200_000;
+      const text = JSON.stringify({
+        format: 'paint79-library',
+        version: 1,
+        palettes: [],
+        deep: 0,
+      }).replace('0', '['.repeat(depth) + ']'.repeat(depth));
+      // 書き出せる入れ子の深さはエンジンによる(Chromium は解析できるものをすべて書き出せる)
+      let writable = true;
+      try {
+        JSON.stringify(JSON.parse(text));
+      } catch {
+        writable = false;
+      }
+      const rejected = await window.editor.setLibrary(new Blob([text])).then(
+        () => false,
+        () => true,
+      );
+      return { writable, rejected };
+    });
+    // 書き出せない場合だけ、読めないライブラリとする
+    expect(result.rejected).toBe(!result.writable);
+    const popover = await openPalette(page);
+    if (result.writable) {
+      await expect(popover.getByText('パレットを読み込めません')).toBeHidden();
+      await expect(popover.getByRole('button', { name: '編集' })).toBeEnabled();
+    } else {
+      await expect(popover.getByText('パレットを読み込めません')).toBeVisible();
+      await expect(popover.getByRole('button', { name: '編集' })).toBeDisabled();
+    }
+  });
+
   test('library オプションで読めないライブラリを渡しても例外を投げず、編集を無効にする', async ({
     page,
   }) => {
@@ -664,6 +702,9 @@ test.describe('引数の検証', () => {
         // 配列を直接渡す形は受け付けない
         array: name(() => window.editor.setLibrary([] as never)),
         nullPalettes: name(() => window.editor.setLibrary({ palettes: null } as never)),
+        // await し忘れた Promise 等を、空の LibraryInput として受け付けない
+        promise: name(() => window.editor.setLibrary(Promise.resolve(new Blob([])) as never)),
+        optionPromise: name(create(Promise.resolve(new Blob([])))),
         optionArray: name(create([{ name: 'A', image: 'a' }])),
         nullName: name(() =>
           window.editor.setLibrary({ palettes: [{ name: null, image: 'a' }] as never }),
@@ -680,6 +721,8 @@ test.describe('引数の検証', () => {
       string: 'TypeError',
       array: 'TypeError',
       nullPalettes: 'TypeError',
+      promise: 'TypeError',
+      optionPromise: 'TypeError',
       optionArray: 'TypeError',
       nullName: 'TypeError',
       badImage: 'TypeError',

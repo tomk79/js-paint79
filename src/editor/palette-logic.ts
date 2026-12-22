@@ -102,13 +102,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * プレーンなオブジェクト(プロトタイプが null か、プロトタイプのプロトタイプが null)か。
+ * Promise や ArrayBuffer 等を、palettes を持たない空の LibraryInput として受け付けないため。
+ * iframe 等の別の realm のオブジェクトリテラルも受け付けるよう、Object.prototype とは比べない
+ */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
+}
+
+/**
  * library オプション・setLibrary() の引数を検証する(docs/specs/editor.md の「引数の検証」)。
  * LibraryInput の未知のプロパティは、データ形式の未知のプロパティと同じく無視する
  */
 export function validateLibraryInput(value: unknown, name = 'library'): LibrarySource {
   if (value instanceof Blob) return { kind: 'blob', blob: value };
-  if (!isRecord(value)) {
-    throw new TypeError(`${name} には Blob またはオブジェクト({ palettes })を指定してください`);
+  if (!isPlainObject(value)) {
+    throw new TypeError(
+      `${name} には Blob またはプレーンなオブジェクト({ palettes })を指定してください`,
+    );
   }
   const palettes = value.palettes;
   if (palettes === undefined) return { kind: 'input', items: [] };
